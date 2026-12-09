@@ -43,11 +43,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FloraCat526/geo-data-viz.git"
+    "url": "git+https://github.com/FloraCat526/GeoFlow.git"
   },
-  "homepage": "https://github.com/FloraCat526/geo-data-viz#readme",
+  "homepage": "https://github.com/FloraCat526/GeoFlow#readme",
   "bugs": {
-    "url": "https://github.com/FloraCat526/geo-data-viz/issues"
+    "url": "https://github.com/FloraCat526/GeoFlow/issues"
   },
   "keywords": [
     "agent-skill",

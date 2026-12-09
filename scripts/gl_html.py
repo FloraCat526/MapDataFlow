@@ -176,7 +176,7 @@ def build(data_path, spec_path, output, token_env=None, *, provider='mapbox', br
     substitutions = {'THEME':theme, 'LAYOUT':layout, 'TITLE': html.escape(base['title']), 'SDK_VERSION': SDK_VERSION, 'MODULE': module, 'PAYLOAD': inline_json(payload)}
     document = re.sub(r'__(TITLE|SDK_VERSION|MODULE|PAYLOAD|THEME|LAYOUT)__', lambda match: substitutions[match.group(1)], localize_template(TEMPLATE, locale))
     license_text = (Path(__file__).resolve().parents[1] / 'LICENSE').read_text(encoding='utf-8')
-    notice = '<!--\nGeo Data Viz template and bundled code\n' + license_text + '\nThird-party SDKs, basemaps and input data retain their own terms.\n-->\n'
+    notice = '<!--\nGeoFlow template and bundled code\n' + license_text + '\nThird-party SDKs, basemaps and input data retain their own terms.\n-->\n'
     document = document.replace('<!doctype html>', '<!doctype html>\n' + notice, 1)
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open('x', encoding='utf-8') as target:

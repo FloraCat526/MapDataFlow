@@ -1,4 +1,4 @@
-/** Geo Data Viz — MIT. MapLibre-native itinerary map layers; no routing or geocoding. */
+/** GeoFlow — MIT. MapLibre-native itinerary map layers; no routing or geocoding. */
 const collection = features => ({type: 'FeatureCollection', features});
 const idPattern = /^[A-Za-z][\w-]*$/;
 

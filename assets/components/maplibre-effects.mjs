@@ -1,4 +1,4 @@
-/** Geo Data Viz — MIT. MapLibre-only effects; deck.gl is injected, never loaded implicitly. */
+/** GeoFlow — MIT. MapLibre-only effects; deck.gl is injected, never loaded implicitly. */
 export const EFFECT_VERSIONS = Object.freeze({maplibre:'5.24.0',deck:'9.1.14'});
 const fc=features=>({type:'FeatureCollection',features});
 const point=(coordinates,properties)=>({type:'Feature',geometry:{type:'Point',coordinates},properties});

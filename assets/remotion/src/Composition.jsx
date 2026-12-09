@@ -90,7 +90,7 @@ export function GeoStory(){
    </svg>:null}
   </MapStage>
   <AbsoluteFill style={{pointerEvents:'none',background:'linear-gradient(90deg,rgba(5,13,22,.95),rgba(5,13,22,.55) 30%,transparent 62%),linear-gradient(0deg,rgba(5,13,22,.9),transparent 35%)'}}/>
-  <div style={{position:'absolute',left:48,top:36,fontSize:11,letterSpacing:3,color:'#9fb7bd'}}>GEO DATA VIZ / MAP STORY</div>
+  <div style={{position:'absolute',left:48,top:36,fontSize:11,letterSpacing:3,color:'#9fb7bd'}}>GeoFlow / MAP STORY</div>
   <div style={{position:'absolute',left:48,top:height*.19,width:width*.3,opacity:titleEnter,transform:`translateY(${(1-titleEnter)*18}px)`}}>
    <div style={{fontSize:12,color:ACCENT,letterSpacing:2,marginBottom:18}}>{{overview:'空间总览',track:'观测轨迹',events:'事件回放'}[config.mode]}</div>
    <h1 style={{fontSize:Math.max(28,width*.035),lineHeight:1.25,margin:'0 0 28px',fontWeight:600}}>{config.title}</h1>

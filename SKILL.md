@@ -3,7 +3,7 @@ name: geo-data-viz
 description: Analyze geographic CSV, Excel, JSON, or GeoJSON and generate runnable HTML maps, interactive globes, or Remotion map narratives. Use for geographic visualization, interactive map stories, and cinematic map animation or video. Default to MapLibre + OpenFreeMap; honor explicit providers and authorized imagery or terrain resources.
 ---
 
-# 地理数据可视化
+# GeoFlow · 地理数据可视化
 
 在 Agent 对话中分析数据并生成具体作品。交互浏览交付 HTML；用户要求地图短片、动画叙事或视频时，直接用 Remotion 编排和渲染，并交付可播放影片与可编辑工程。只有用户要求时才开发上传平台或加入多图商切换。
 
