@@ -1,4 +1,4 @@
-/** MapFlow — MIT. Frame-addressable map scenes for HTML and Remotion. */
+/** MapDataFlow — MIT. Frame-addressable map scenes for HTML and Remotion. */
 import {normalizeBasemap, applyBasemap} from '../shared/basemap.mjs';
 
 const providers = new Set(['maplibre','mapbox','maptiler','cesium','static']);

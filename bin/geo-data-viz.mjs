@@ -5,7 +5,7 @@ import {basename, dirname, extname, join, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const help = `MapFlow — install the independent skill
+const help = `MapDataFlow — install the independent skill
 
 Usage:
   geo-data-viz install [--project | --dir <skills-directory>] [--dry-run] [--force]

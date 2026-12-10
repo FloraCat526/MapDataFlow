@@ -1,4 +1,4 @@
-/** MapFlow — MIT. Pure numeric-time helpers; no Date parsing or timezone conversion. */
+/** MapDataFlow — MIT. Pure numeric-time helpers; no Date parsing or timezone conversion. */
 
 function finite(value, label) {
   if (typeof value !== 'number' || !Number.isFinite(value)) {

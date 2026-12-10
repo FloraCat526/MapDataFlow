@@ -1,4 +1,4 @@
-/** MapFlow — MIT. Narrative timeline rendered with MapLibre native layers. */
+/** MapDataFlow — MIT. Narrative timeline rendered with MapLibre native layers. */
 const fc = features => ({type: 'FeatureCollection', features});
 const idPattern = /^[A-Za-z][\w-]*$/;
 const clamp = value => Math.max(0, Math.min(1, value));

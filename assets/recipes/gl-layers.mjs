@@ -139,7 +139,7 @@ export function prepareRecipe(data, spec, prefix = 'geo-viz') {
 }
 
 const recipeNamespaces = new WeakMap();
-const recipeOwnerKey = 'mapflow:recipe-owner';
+const recipeOwnerKey = 'mapdataflow:recipe-owner';
 let recipeOwnerSequence = 0;
 
 function reserveRecipeNamespace(map, requested, fallback, layerSuffixes) {
