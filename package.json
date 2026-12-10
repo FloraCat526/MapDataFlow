@@ -50,11 +50,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FloraCat526/GeoFlow.git"
+    "url": "git+https://github.com/FloraCat526/MapFlow.git"
   },
-  "homepage": "https://github.com/FloraCat526/GeoFlow#readme",
+  "homepage": "https://github.com/FloraCat526/MapFlow#readme",
   "bugs": {
-    "url": "https://github.com/FloraCat526/GeoFlow/issues"
+    "url": "https://github.com/FloraCat526/MapFlow/issues"
   },
   "keywords": [
     "agent-skill",

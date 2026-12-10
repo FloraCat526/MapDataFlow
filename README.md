@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/brand/geo-data-viz.png" width="160" alt="GeoFlow：地图上的数据定位标记">
+  <img src="assets/brand/geo-data-viz.png" width="160" alt="MapFlow：地图上的数据定位标记">
 </p>
 
-<h1 align="center">GeoFlow</h1>
+<h1 align="center">MapFlow</h1>
 
 <p align="center"><strong>上传一份数据，让 AI 帮你看见空间里的故事。</strong></p>
 <p align="center">分析地理数据 · 生成交互地图 · 编排地理场景与视频</p>
@@ -15,7 +15,7 @@
   <a href="https://www.npmjs.com/package/@floracat/geo-data-viz">npm</a>
 </p>
 
-GeoFlow 是用于 **Codex、Claude Code 等 Agent 的地理数据可视化 Skill**。上传 CSV、Excel、JSON 或 GeoJSON，告诉 Agent 你想观察什么，它会检查数据、选择合适的地图表达，并生成可运行的 HTML 文件。做地图短片时，可以按原始观测时间播放轨迹或回放事件，生成可编辑的 Remotion 工程并导出 MP4。
+MapFlow 是用于 **Codex、Claude Code 等 Agent 的地理数据可视化 Skill**。上传 CSV、Excel、JSON 或 GeoJSON，告诉 Agent 你想观察什么，它会检查数据、选择合适的地图表达，并生成可运行的 HTML 文件。做地图短片时，可以按原始观测时间播放轨迹或回放事件，生成可编辑的 Remotion 工程并导出 MP4。
 
 未指定地图服务且没有已授权 Key 时，默认使用 **MapLibre + OpenFreeMap**，无需申请 Key。指定 Mapbox 等服务时，沿用对应图商及已授权配置。
 
@@ -44,8 +44,8 @@ GeoFlow 是用于 **Codex、Claude Code 等 Agent 的地理数据可视化 Skill
 | 场景叙事可视化 | 新加坡两日漫游、六章节故事、阿尔卑斯山地飞越 | 日期切换与地点详情；时间轴播放与轨迹展开；真实地形与 24 秒四章节镜头 |
 
 ```bash
-git clone https://github.com/FloraCat526/GeoFlow.git
-cd GeoFlow
+git clone https://github.com/FloraCat526/MapFlow.git
+cd MapFlow
 npm run examples
 ```
 
@@ -71,7 +71,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory examples
 
 需要 Node.js 20+。选择对应的技能目录：
 
-GeoFlow 沿用已发布的 npm 包名 `@floracat/geo-data-viz` 和 Skill 标识 `geo-data-viz`，已有安装和调用方式保持兼容。
+MapFlow 沿用已发布的 npm 包名 `@floracat/geo-data-viz` 和 Skill 标识 `geo-data-viz`，已有安装和调用方式保持兼容。
 
 **Codex**（默认安装至 `~/.agents/skills/geo-data-viz`）：
 
@@ -230,7 +230,7 @@ npm test
 
 浏览器测试从 npm 归档安装 Skill，用本地 MapLibre SDK 和固定测试底图验证 CSV 制图、类别筛选、图层切换和主题切换。
 
-欢迎通过 [GitHub Issues](https://github.com/FloraCat526/GeoFlow/issues) 提交问题或建议；反馈地图问题时，请提供脱敏数据样例、图商、预期效果和错误信息，不要附上私密凭证。
+欢迎通过 [GitHub Issues](https://github.com/FloraCat526/MapFlow/issues) 提交问题或建议；反馈地图问题时，请提供脱敏数据样例、图商、预期效果和错误信息，不要附上私密凭证。
 
 中国地图相关任务须遵循适用的地图合规要求，保留必要的版权、地图标识和审图信息；宿主提供内置地图合规 Skill 时，按其指导执行。示例数据的来源和许可单独记录在 [来源说明](examples/SOURCES.md)。
 

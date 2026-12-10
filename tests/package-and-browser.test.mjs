@@ -17,7 +17,7 @@ function run(binary, args) {
 }
 
 test('the packaged Skill turns a CSV into a working interactive map', {timeout: 90000}, async () => {
-  const work = await mkdtemp(join(tmpdir(), 'geoflow-package-test-'));
+  const work = await mkdtemp(join(tmpdir(), 'mapflow-package-test-'));
   try {
     const packArgs = ['pack', '--ignore-scripts', '--offline', '--json', '--pack-destination', work];
     const packOutput = process.env.npm_execpath
@@ -68,7 +68,7 @@ test('the packaged Skill turns a CSV into a working interactive map', {timeout: 
     assert.equal(result.sdkVersion, version, 'Update the test SDK together with the generator SDK');
     const sdkUrl = 'https://unpkg.com/maplibre-gl@' + version + '/dist/maplibre-gl';
     const browser = await chromium.launch({
-      executablePath: process.env.GEOFLOW_CHROMIUM_PATH,
+      executablePath: process.env.MAPFLOW_CHROMIUM_PATH,
       args: ['--use-gl=angle', '--use-angle=swiftshader'],
     });
     try {
