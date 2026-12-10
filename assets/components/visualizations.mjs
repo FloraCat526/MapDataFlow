@@ -7,7 +7,7 @@ import {mountAdditivePoints} from './point-glow.mjs';
 import {FlightLayer,PulsePointLayer,RadarScanLayer,HexagonLayer} from './maplibre-effects.mjs';
 
 function optionsFor(effect,options){
- const {data,provider='maplibre',id=`geo-${effect}`,theme='dark',onPick=()=>{},onError=()=>{},spec={},...effectOptions}=options;
+ const {data,provider='maplibre',id,theme='dark',onPick=()=>{},onError=()=>{},spec={},...effectOptions}=options;
  if(data==null)throw Error(`${effect} requires data`);
  if(typeof onPick!=='function'||typeof onError!=='function')throw Error('Callbacks must be functions');
  if(!spec || typeof spec!=='object' || Array.isArray(spec))throw Error('spec must be an object');
@@ -33,7 +33,7 @@ class GLViz extends VisualComponent{
   const layerSpec={...new.target.defaults,...spec,effect:layerEffect,theme};
   if(effect==='category-points'&&layerSpec.colorBy!=='category')throw Error('category-points requires categorical color');
   const mount=layerSpec.blendMode==='additive'?mountAdditivePoints:mountRecipe;
-  this.layer=mount(map,data,layerSpec,{provider,prefix:id,onError,onPick:result=>{
+  this.layer=mount(map,data,layerSpec,{provider,prefix:id,defaultPrefix:`geo-${effect}`,onError,onPick:result=>{
    if(result.loadLeaves)onPick({effect,kind:'cluster',items:[],...result});
    else onPick({effect,kind:'features',...result});
   }});
@@ -58,6 +58,34 @@ const MAPLIBRE_SPEC_OPTIONS=Object.freeze({
  hexagon:['cellSize','aggregation','valueField','mode','heightScale']
 });
 
+const specialVizNamespaces = new WeakMap();
+const specialVizResources = {
+ flight: {sources:[], layers:[]},
+ pulse: {sources:[''], layers:['-halo','-core']},
+ radar: {sources:['-scan','-static'], layers:['-sector','-rings','-beam-glow','-beam','-halo','-core']},
+ hexagon: {sources:[''], layers:['-fill','-edge','-3d']},
+};
+
+function reserveSpecialVizId(map, effect, requested) {
+ let ids = specialVizNamespaces.get(map);
+ if (!ids) {
+  ids = new Set();
+  specialVizNamespaces.set(map, ids);
+ }
+ const fallback = `geo-${effect}`;
+ const {sources,layers} = specialVizResources[effect];
+ const loaded = map.isStyleLoaded();
+ const inUse = id => ids.has(id) || (loaded && (
+  sources.some(suffix => map.getSource(id + suffix)) ||
+  layers.some(suffix => map.getLayer(id + suffix))
+ ));
+ let id = requested === undefined ? fallback : requested;
+ for (let index = 2; requested === undefined && inUse(id); index++) id = `${fallback}-${index}`;
+ if (inUse(id)) throw new Error(`Visualization ID conflict: ${id} already exists.`);
+ ids.add(id);
+ return {id, release: () => ids.delete(id)};
+}
+
 class MapLibreViz extends VisualComponent{
  constructor(map,options={}){
   super();const effect=new.target.effect,{data,provider,id,theme,onPick,spec,effectOptions}=optionsFor(effect,options);
@@ -69,8 +97,22 @@ class MapLibreViz extends VisualComponent{
    if(!MAPLIBRE_SPEC_OPTIONS[effect].includes(key))throw Error(`Unknown ${effect} spec option: ${key}`);
   }
   const Type=new.target.layerType;
-  this.layer=new Type(map,{...settings,provider,id,data,theme,onPick:item=>onPick({effect,kind:effect==='flight'?'record':effect==='hexagon'?'aggregate':'feature',items:[item],count:1})});
+  const namespace = reserveSpecialVizId(map, effect, id);
+  try {
+   this.layer=new Type(map,{...settings,provider,id:namespace.id,data,theme,onPick:item=>onPick({effect,kind:effect==='flight'?'record':effect==='hexagon'?'aggregate':'feature',items:[item],count:1})});
+  } catch (error) {
+   namespace.release();
+   throw error;
+  }
+  this.releaseNamespace = namespace.release;
   this.ready=Promise.resolve(true);
+ }
+ destroy() {
+  try {return super.destroy();}
+  finally {
+   this.releaseNamespace?.();
+   this.releaseNamespace = undefined;
+  }
  }
 }
 

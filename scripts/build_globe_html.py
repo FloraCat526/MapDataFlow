@@ -58,11 +58,16 @@ def prepare(data, effect, value_field=None, label_field=None):
     if not isinstance(data, dict) or data.get('type') != 'FeatureCollection' or not isinstance(data.get('features'), list):
         raise ValueError('choropleth and spikes require a GeoJSON FeatureCollection')
     result = []
+    found_value_field = False
     for index, feature in enumerate(data['features']):
         geometry, props = feature.get('geometry', {}), feature.get('properties', {})
         viz = props.get('__viz', {}) if isinstance(props.get('__viz', {}), dict) else {}
-        fallback = 'population' if effect == 'choropleth' else 'mag'
-        value = props.get(value_field) if value_field else viz.get('value', props.get('value', props.get(fallback)))
+        if value_field:
+            found_value_field = found_value_field or value_field in props
+            value = props.get(value_field)
+        else:
+            fallback = 'population' if effect == 'choropleth' else 'mag'
+            value = viz.get('value', props.get('value', props.get(fallback)))
         label = props.get(label_field) if label_field else viz.get('label', props.get('name', props.get('place', props.get('ADMIN', f'Record {index + 1}'))))
         if effect == 'choropleth':
             if geometry.get('type') not in ('Polygon', 'MultiPolygon') or not geometry.get('coordinates') or not polygon_coordinates(geometry):
@@ -77,6 +82,8 @@ def prepare(data, effect, value_field=None, label_field=None):
                        'properties': {'__viz': {'label': str(label), 'value': value}}})
     if not result:
         raise ValueError('no usable features')
+    if effect == 'choropleth' and value_field and not found_value_field:
+        raise ValueError(f'value field {value_field!r} is absent from every region')
     return {'type': 'FeatureCollection', 'features': result}
 
 

@@ -220,6 +220,16 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 
 仓库中，`scripts/` 提供数据分析、HTML 和视频工程生成入口，`references/` 提供选型和图商知识，`assets/components/visualizations.mjs` 提供平面可视化组件的统一注册表和接口，`assets/recipes/` 是组件内部复用的 SDK 图层实现，`assets/shared/` 保存颜色、图例/统计、主题和底图等公共逻辑；`assets/remotion/` 与 `assets/video/` 分别提供原生叙事与场景复用模板，`examples/` 保存可运行示例。
 
+在源码目录使用 Node.js 20+ 和 Python 3.10+ 运行回归测试。
+
+```bash
+npm ci
+npx playwright install chromium
+npm test
+```
+
+浏览器测试从 npm 归档安装 Skill，用本地 MapLibre SDK 和固定测试底图验证 CSV 制图、类别筛选、图层切换和主题切换。
+
 欢迎通过 [GitHub Issues](https://github.com/FloraCat526/GeoFlow/issues) 提交问题或建议；反馈地图问题时，请提供脱敏数据样例、图商、预期效果和错误信息，不要附上私密凭证。
 
 中国地图相关任务须遵循适用的地图合规要求，保留必要的版权、地图标识和审图信息；宿主提供内置地图合规 Skill 时，按其指导执行。示例数据的来源和许可单独记录在 [来源说明](examples/SOURCES.md)。

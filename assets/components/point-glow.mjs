@@ -31,9 +31,12 @@ export function mountAdditivePoints(map,data,spec,options={}){
  const appearance=pointStyle(spec),deck=globalThis.deck;
  if(['MapboxOverlay','ScatterplotLayer'].some(name=>typeof deck?.[name]!=='function'))throw Error(`Additive points require deck.gl ${POINT_DECK_VERSION} with MapboxOverlay and ScatterplotLayer; load it before creating the component`);
  // Validate before owning SDK resources; a failed replacement preserves the old component.
- const {prefix='geo-viz',onError=()=>{}}=options;
+ const {onError=()=>{}}=options;
+ const extraLayerSuffixes = ['-additive-core'];
+ if (appearance.glow) extraLayerSuffixes.unshift('-additive-halo');
  validatePointCoordinates(data);
- const native=mountRecipe(map,data,spec,{...options,pointSupplement:true});
+ const native=mountRecipe(map,data,spec,{...options,pointSupplement:true,extraLayerSuffixes});
+ const prefix = native.inspect().id;
  let overlay,added=false,loaded=false,destroyed=false,buffer,halo;
  let resolveReady;const ready=new Promise(resolve=>{resolveReady=resolve;});
  class SoftPointLayer extends deck.ScatterplotLayer{
@@ -66,6 +69,7 @@ export function mountAdditivePoints(map,data,spec,options={}){
   native.ready.then(ok=>{
    if(destroyed)return;
    if(!ok){destroy();return;}
+   if(layerIds().some(id=>map.getLayer(id))){fail();return;}
    try{added=true;map.addControl(overlay);}catch{fail();}
   });
  }catch(error){destroy();throw error;}

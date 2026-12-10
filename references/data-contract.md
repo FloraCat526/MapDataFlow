@@ -118,7 +118,7 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "visits.csv" --out-dir work/profile \
   --number-format-field visits --value-field visits --time-field timestamp --time-unit milliseconds
 ```
 
-源 CRS 声明与 `--crs` 冲突时输出 `status: needs_crs`、`dataCrs: unknown` 与 `source.crsResolution.action: unresolved`，生成器拒绝绘制。真正坐标转换应产出坐标副本和转换记录；如果是源声明错误，使用 `--crs-override-reason "来源证明与纠正依据"`，记录 action: correct-declaration、target、reason 与 coordinatesConverted: false。不能用该参数假装执行转换。
+源 CRS 声明与 `--crs` 冲突，或 `metadata.dataCrs` 与旧式顶层 `crs` 指向不同坐标系时，分析会输出 `status: needs_crs`、`dataCrs: unknown` 与 `source.crsResolution.action: unresolved`，生成器拒绝绘制。真正坐标转换应产出坐标副本和转换记录；如果是源声明错误，使用 `--crs-override-reason "来源证明与纠正依据"`，记录 action: correct-declaration、target、reason 与 coordinatesConverted: false。不能用该参数假装执行转换。
 
 ### 坐标声明解析
 

@@ -138,10 +138,62 @@ export function prepareRecipe(data, spec, prefix = 'geo-viz') {
   return {source,layers,lookup,legend};
 }
 
-export function mountRecipe(map, data, spec, {prefix='geo-viz',onPick=()=>{},onError=()=>{},provider='mapbox',pointSupplement=false}={}) {
+const recipeNamespaces = new WeakMap();
+const recipeOwnerKey = 'geoflow:recipe-owner';
+let recipeOwnerSequence = 0;
+
+function reserveRecipeNamespace(map, requested, fallback, layerSuffixes) {
+  let reserved = recipeNamespaces.get(map);
+  if (!reserved) {
+    reserved = {sources: new Set(), layers: new Set()};
+    recipeNamespaces.set(map, reserved);
+  }
+  const loaded = map.isStyleLoaded();
+  const conflict = (id, layers) => {
+    if (reserved.sources.has(id) || (loaded && map.getSource(id))) return `source ${id}`;
+    const layer = layers.find(id => reserved.layers.has(id) || (loaded && map.getLayer(id)));
+    return layer ? `layer ${layer}` : null;
+  };
+  const names = id => layerSuffixes.map(suffix => id + suffix);
+  let id = requested ?? fallback;
+  let layers = names(id);
+  let collision = conflict(id, layers);
+  for (let index = 2; requested === undefined && collision; index++) {
+    id = `${fallback}-${index}`;
+    layers = names(id);
+    collision = conflict(id, layers);
+  }
+  if (collision) throw new Error(`Visualization ID conflict: ${collision} already exists.`);
+  reserved.sources.add(id);
+  layers.forEach(layer => reserved.layers.add(layer));
+  return {id, release() {
+    reserved.sources.delete(id);
+    layers.forEach(layer => reserved.layers.delete(layer));
+  }};
+}
+
+export function mountRecipe(map, data, spec, {prefix:requested,defaultPrefix='geo-viz',onPick=()=>{},onError=()=>{},provider='mapbox',pointSupplement=false,extraLayerSuffixes=[]}={}) {
   if (!['mapbox','maplibre'].includes(provider)) throw Error('Unsupported GL provider');
   if(spec.blendMode==='additive'&&!pointSupplement)throw Error('Use PointViz/createViz for additive points; native circle layers alone cannot render additive blending');
-  let recipe=prepareRecipe(data,spec,prefix);
+  const base = requested ?? defaultPrefix;
+  if (requested !== undefined && (typeof requested !== 'string' || !requested)) throw new Error('Visualization ID must be nonempty text.');
+  let recipe=prepareRecipe(data,spec,base);
+  const suffixes = recipe.layers.map(layer => layer.id.slice(base.length));
+  const namespace = reserveRecipeNamespace(map, requested, defaultPrefix, [...suffixes, ...extraLayerSuffixes]);
+  const prefix = namespace.id;
+  if (prefix !== base) {
+    recipe.layers = recipe.layers.map((layer, index) => ({...layer, id: prefix + suffixes[index], source: prefix}));
+  }
+  // Mapbox returns a serialized layer from getLayer. Use metadata for ownership
+  // so a new style reusing one of our IDs is never mistaken for our layer.
+  const owner = ++recipeOwnerSequence;
+  let ownedSource;
+  const getOwnedSource = () => ownedSource && map.getSource(prefix) === ownedSource ? ownedSource : undefined;
+  const getOwnedLayer = id => {
+    if (!ownedSource) return undefined;
+    const layer = map.getLayer(id);
+    return layer?.metadata?.[recipeOwnerKey] === owner ? layer : undefined;
+  };
   let disposed=false, installing=false, current=recipe.source.data, revision=0;
   let selected=new Set(),activeFilter=()=>true;
   const motion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -162,7 +214,7 @@ export function mountRecipe(map, data, spec, {prefix='geo-viz',onPick=()=>{},onE
     return paint;
   }
   function applyEntrance(progress,scale=progress){
-    for(const layer of recipe.layers)if(map.getLayer(layer.id))
+    for(const layer of recipe.layers)if(getOwnedLayer(layer.id))
       for(const [key,value] of Object.entries(entrancePaint(layer,progress,scale)))map.setPaintProperty(layer.id,key,value);
   }
   function finishEntrance(){
@@ -193,24 +245,45 @@ export function mountRecipe(map, data, spec, {prefix='geo-viz',onPick=()=>{},onE
   let resolveReady;
   const ready=new Promise(resolve=>{resolveReady=resolve;});
   const events=['style.load','styledata','sourcedata','idle'];
-  const report=()=>{resolveReady(false);onError(new Error('Map layer operation failed; check SDK compatibility and data.'));};
+  const report=(error=new Error('Map layer operation failed; check SDK compatibility and data.'))=>{resolveReady(false);onError(error);};
+  let installationError;
   const install=()=>{
     if(disposed || installing || !map.isStyleLoaded())return;
     installing=true;
     try {
-      if(!map.getSource(prefix))map.addSource(prefix,{...recipe.source,data:current});
-      for(const l of recipe.layers)if(!map.getLayer(l.id))map.addLayer(entranceFinished?l:{...l,paint:{...l.paint,...entrancePaint(l,0)}});
+      const source = map.getSource(prefix);
+      if (source && source !== ownedSource) throw new Error(`Visualization ID conflict: source ${prefix} already exists.`);
+      for (const {id} of recipe.layers) {
+        if (map.getLayer(id) && !getOwnedLayer(id)) throw new Error(`Visualization ID conflict: layer ${id} already exists.`);
+      }
+      if (!source) {
+        map.addSource(prefix, {...recipe.source, data:current});
+        ownedSource = map.getSource(prefix);
+        if (!ownedSource) throw new Error(`Unable to add visualization source ${prefix}.`);
+      }
+      for (const layer of recipe.layers) {
+        if (getOwnedLayer(layer.id)) continue;
+        const paint = entranceFinished ? layer.paint : {...layer.paint, ...entrancePaint(layer, 0)};
+        map.addLayer({...layer, paint, metadata: {[recipeOwnerKey]:owner}});
+        if (!getOwnedLayer(layer.id)) throw new Error(`Unable to add visualization layer ${layer.id}.`);
+      }
+      installationError = null;
       if(map.isSourceLoaded?.(prefix)!==false)resolveReady(true);
-    }catch{report();}finally{installing=false;}
+    } catch (error) {
+      if (installationError !== error.message) {
+        installationError = error.message;
+        report(error);
+      }
+    } finally {installing=false;}
   };
   const click=e=>{
     if(disposed)return;
-    const ids=recipe.layers.filter(l=>l.type!=='heatmap' && map.getLayer(l.id)).map(l=>l.id);
+    const ids=recipe.layers.filter(l=>l.type!=='heatmap' && getOwnedLayer(l.id)).map(l=>l.id);
     const hits=ids.length ? map.queryRenderedFeatures(e.point,{layers:ids}) : [];
     const cluster=hits.find(f=>f.properties?.cluster_id != null);
     if(cluster) {
-      const source=map.getSource(prefix), rev=revision, id=cluster.properties.cluster_id;
-      const active=()=>!disposed && revision===rev && map.getSource(prefix)===source;
+      const source=getOwnedSource(), rev=revision, id=cluster.properties.cluster_id;
+      const active=()=>!disposed && !!source && revision===rev && getOwnedSource()===source;
       onPick({count:cluster.properties.point_count, loadLeaves:(offset=0,limit=50)=>new Promise((resolve,reject)=>{
         if(!active())return resolve([]);
         const complete=(error,leaves)=>{
@@ -236,8 +309,29 @@ export function mountRecipe(map, data, spec, {prefix='geo-viz',onPick=()=>{},onE
       if(items.length)onPick({items,count:items.length});
     }
   };
-  for(const event of events)map.on(event,install);map.on('click',click);
-  install();ready.then(ok=>{if(ok && !disposed)startEntrance();});
+  function dispose(removeResources) {
+    if(disposed)return;
+    disposed=true;revision++;resolveReady(false);finishEntrance();
+    if(animated){motion?.removeEventListener?.('change',motionChange);globalThis.document?.removeEventListener('visibilitychange',visibilityChange);}
+    for(const event of events)map.off(event,install);
+    map.off('click',click);map.off('remove',onRemove);
+    try {
+      if (removeResources && ownedSource) {
+        for (const layer of [...recipe.layers].reverse()) if (getOwnedLayer(layer.id)) map.removeLayer(layer.id);
+        if (getOwnedSource()) map.removeSource(prefix);
+      }
+    } finally {namespace.release();}
+  }
+  const onRemove = () => dispose(false);
+  try {
+    for (const event of events) map.on(event,install);
+    map.on('click',click);map.on('remove',onRemove);
+    install();
+  } catch (error) {
+    dispose(true);
+    throw error;
+  }
+  ready.then(ok=>{if(ok && !disposed)startEntrance();});
   return {
     ready,
     get legend(){return recipe.legend;},
@@ -250,8 +344,8 @@ export function mountRecipe(map, data, spec, {prefix='geo-viz',onPick=()=>{},onE
       for(const f of next.source.data.features)f.properties.selected=selected.has(f.properties.viz_id);
       if(!entranceFinished)finishEntrance();
       recipe=next;spec={...spec,theme};current={...next.source.data,features:next.source.data.features.filter(f=>keep.has(f.properties.viz_id))};revision++;
-      map.getSource(prefix)?.setData(current);
-      for(const l of recipe.layers)if(map.getLayer(l.id))for(const [property,value] of Object.entries(l.paint))map.setPaintProperty(l.id,property,value);
+      getOwnedSource()?.setData(current);
+      for(const l of recipe.layers)if(getOwnedLayer(l.id))for(const [property,value] of Object.entries(l.paint))map.setPaintProperty(l.id,property,value);
     },
     setData(nextData){
       if(disposed)return;
@@ -260,20 +354,20 @@ export function mountRecipe(map, data, spec, {prefix='geo-viz',onPick=()=>{},onE
       for(const f of next.source.data.features)f.properties.selected=selected.has(f.properties.viz_id);
       if(!entranceFinished)finishEntrance();
       data=nextData;recipe=next;current={...next.source.data,features:visible};revision++;
-      map.getSource(prefix)?.setData(current);
-      for(const l of recipe.layers)if(map.getLayer(l.id))for(const [property,value] of Object.entries(l.paint))map.setPaintProperty(l.id,property,value);
+      getOwnedSource()?.setData(current);
+      for(const l of recipe.layers)if(getOwnedLayer(l.id))for(const [property,value] of Object.entries(l.paint))map.setPaintProperty(l.id,property,value);
       return visible.length;
     },
     inspect(){
-      const source=map.getSource(prefix);
-      const layers=recipe.layers.map(l=>({id:l.id,expectedType:l.type,actualType:map.getLayer(l.id)?.type ?? null}));
+      const source=!disposed && getOwnedSource();
+      const layers=recipe.layers.map(l=>({id:l.id,expectedType:l.type,actualType:source ? getOwnedLayer(l.id)?.type ?? null : null}));
       return {id:prefix,effect:spec.effect,count:current.features.length,paused:null,destroyed:disposed,provider,selectedIds:[...selected],rendererOwner:'provider-native',sourceId:prefix,sourceType:source?.type ?? null,layers,
         registered:!disposed && source?.type==='geojson' && layers.every(l=>l.actualType===l.expectedType && l.actualType!=='custom')};
     },
     setSelected(ids=[]){
       if(disposed)return;selected=new Set(ids);
       for(const f of recipe.source.data.features)f.properties.selected=selected.has(f.properties.viz_id);
-      map.getSource(prefix)?.setData(current);
+      getOwnedSource()?.setData(current);
     },
     setFilter(predicate=()=>true){
       if(disposed)return;
@@ -281,16 +375,10 @@ export function mountRecipe(map, data, spec, {prefix='geo-viz',onPick=()=>{},onE
       const next=recipe.source.data.features.filter(f=>predicate(recipe.lookup.get(f.properties.viz_id)));
       activeFilter=predicate;
       current={type:'FeatureCollection',features:next};revision++;
-      map.getSource(prefix)?.setData(current);
+      getOwnedSource()?.setData(current);
       return next.length;
     },
-    destroy(){
-      if(disposed)return;disposed=true;revision++;resolveReady(false);finishEntrance();
-      if(animated){motion?.removeEventListener?.("change",motionChange);globalThis.document?.removeEventListener("visibilitychange",visibilityChange);}
-      for(const event of events)map.off(event,install);map.off('click',click);
-      for(const l of [...recipe.layers].reverse())if(map.getLayer(l.id))map.removeLayer(l.id);
-      if(map.getSource(prefix))map.removeSource(prefix);
-    }
+    destroy(){dispose(true);}
   };
 }
 

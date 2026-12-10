@@ -8,7 +8,7 @@ import os
 import re
 from pathlib import Path
 from visual_bundle import bundle_visualizations
-from profile_geo import validate_geometry, spatial_summary
+from profile_geo import normalize_crs, spatial_summary, validate_geometry
 from build_errors import BuildError, read_object, diagnostic
 from visual_spec import validate_color, validate_spec_keys, validate_point_style, EFFECT_KEYS
 from ui_locale import localize_template
@@ -76,7 +76,15 @@ def build(data_path, spec_path, output, token_env=None, *, provider='mapbox', br
     if data.get('type') != 'FeatureCollection' or not isinstance(data.get('features'), list) or not data['features']:
         raise BuildError('EMPTY_DATA', 'No features to render.', 'Profile the source and inspect invalidRows or the active filter.')
     metadata = data.get('metadata') or {}
-    if not isinstance(metadata, dict) or not isinstance(metadata.get('source', {}), dict) or not isinstance(metadata.get('source', {}).get('crsResolution', {}), dict) or metadata.get('dataCrs') != 'wgs84' or metadata.get('status') == 'needs_crs' or metadata.get('source', {}).get('crsResolution', {}).get('action') == 'unresolved':
+    if (
+        not isinstance(metadata, dict)
+        or not isinstance(metadata.get('source', {}), dict)
+        or not isinstance(metadata.get('source', {}).get('crsResolution', {}), dict)
+        or metadata.get('dataCrs') != 'wgs84'
+        or normalize_crs(data.get('crs')) not in (None, 'wgs84')
+        or metadata.get('status') == 'needs_crs'
+        or metadata.get('source', {}).get('crsResolution', {}).get('action') == 'unresolved'
+    ):
         raise BuildError('CRS_UNRESOLVED', 'Input must be profiled with verified WGS84 coordinates; transform other datums first.', 'Resolve source CRS conflicts; transform coordinates or document a verified declaration correction.')
     if not isinstance(spec.get('title'), str) or not isinstance(spec.get('description'), str):
         raise BuildError('SPEC_DESCRIPTION_REQUIRED', 'Spec requires title and description explaining the actual data and choice.', 'Add string title and description fields.')

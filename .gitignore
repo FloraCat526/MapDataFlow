@@ -73,8 +73,6 @@ runtime-config.*.json
 /docs/verification-history.md
 /evals/reports/
 
-# Local npm credentials and verification resources are not published
+# Local npm credentials and internal evaluation resources
 .npmrc
-/tests/
 /evals/
-/.github/

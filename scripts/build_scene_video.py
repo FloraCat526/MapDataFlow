@@ -66,7 +66,12 @@ def build(data_path, out_dir, *, provider=None, config_path=None, token_env=None
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.geo-video-', dir=out_dir.parent) as temporary:
         stage = Path(temporary) / 'project'
-        shutil.copytree(ROOT / 'assets/video', stage)
+        # Copy only the maintained template files.
+        for relative in ('package.json', 'remotion.config.ts', 'tsconfig.json', 'gitignore.txt',
+                         'src/index.jsx', 'src/SceneComposition.jsx', 'scripts/record-render.mjs'):
+            target = stage / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / 'assets/video' / relative, target)
         shutil.copyfile(ROOT / 'LICENSE', stage / 'LICENSE')
         (stage / 'gitignore.txt').rename(stage / '.gitignore')
         public = stage / 'public'

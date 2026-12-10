@@ -12,7 +12,7 @@
 new PointViz(map, {
   data,                    // 必填，符合该类几何与字段要求的数据
   provider: 'maplibre',    // 默认 maplibre；前九类也可选 mapbox
-  id: 'geo-points',        // 可选，图层/资源命名空间，不得与已有组件冲突
+  id: 'geo-points',        // 可选，省略时分配可用的图层和资源命名空间
   theme: 'dark',           // dark | light；默认 dark
   spec: {},               // 效果专属视觉参数，默认 {}
   onPick: result => {},   // 可选，点击回调

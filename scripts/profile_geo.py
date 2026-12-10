@@ -139,12 +139,13 @@ def load_input(path, sheet=None, delimiter=None):
         raise ValueError("Input is neither UTF-8 nor GB18030. Export a UTF-8 file.")
     if suffix in {".json", ".geojson"} or text.lstrip().startswith(("{", "[")):
         root = json.loads(text)
-        if isinstance(root, dict) and root.get("type") == "FeatureCollection":
+        kind = root.get("type") if isinstance(root, dict) else None
+        if kind == "FeatureCollection":
             if not isinstance(root.get("features"), list):
                 raise ValueError("FeatureCollection.features must be an array.")
             return root["features"], root, {"format": "geojson", "encoding": encoding}
-        if isinstance(root, dict) and (root.get("type") == "Feature" or root.get("type") in GEO_TYPES):
-            feat = root if root["type"] == "Feature" else {"type": "Feature", "geometry": root, "properties": {}}
+        if isinstance(kind, str) and (kind == "Feature" or kind in GEO_TYPES):
+            feat = root if kind == "Feature" else {"type": "Feature", "geometry": root, "properties": {}}
             return [feat], root, {"format": "geojson", "encoding": encoding}
         records = root
         if isinstance(root, dict):
@@ -268,7 +269,8 @@ def inspect_fields(records, decimal_separator=".", thousands_separator=None, tim
 def validate_geometry(geometry):
     """Validate basic geometry structure; does not certify polygon topology."""
     points, warnings = [], []
-    if not isinstance(geometry, dict) or geometry.get("type") not in GEO_TYPES:
+    kind = geometry.get("type") if isinstance(geometry, dict) else None
+    if not isinstance(kind, str) or kind not in GEO_TYPES:
         raise ValueError("missing or unsupported geometry type")
     def position(p, path):
         if not isinstance(p, list) or len(p) < 2:
@@ -298,6 +300,8 @@ def validate_geometry(geometry):
         if not isinstance(g, dict):
             raise ValueError(f"{path}: geometry must be an object")
         kind, coords = g.get("type"), g.get("coordinates")
+        if not isinstance(kind, str):
+            raise ValueError(f"{path}: geometry type must be a string")
         if kind == "Point":
             position(coords, path)
         elif kind == "LineString":
@@ -441,19 +445,28 @@ def profile(path, out_dir, crs=None, fields=None, sheet=None, *, delimiter=None,
     if candidates["value"] and not roles["value"]:
         warnings.append("numeric_value_unbound: select a meaningful metric with --value-field; identifiers are excluded from suggestions")
     declared = declared_crs(root)
-    data_crs = crs or (normalize_crs(declared) if declared is not None else ("wgs84" if root is not None else "unknown"))
+    declared_datum = normalize_crs(declared)
+    legacy_crs = root.get("crs") if root is not None else None
+    legacy_datum = normalize_crs(legacy_crs)
+    declarations_disagree = legacy_datum is not None and legacy_datum != declared_datum
+    data_crs = crs or declared_datum or ("wgs84" if root is not None else "unknown")
     if declared is not None:
         source["declaredCrs"] = declared
-        if normalize_crs(declared) != "wgs84":
+        if declarations_disagree:
+            source["legacyCrs"] = legacy_crs
+        if declared_datum != "wgs84" or (legacy_datum is not None and legacy_datum != "wgs84"):
             warnings.append("non_rfc7946_crs: source declares a non-WGS84 or unrecognized CRS; source coordinates retained")
-        if crs and normalize_crs(declared) != crs:
+        if declarations_disagree or (crs and declared_datum != crs):
             if crs_override_reason:
                 source["crsResolution"] = {"action": "correct-declaration", "reason": crs_override_reason.strip(), "target": crs, "coordinatesConverted": False}
                 warnings.append("crs_declaration_corrected: source-based correction recorded; no coordinates converted")
             else:
                 data_crs = "unknown"
                 source["crsResolution"] = {"action": "unresolved", "requested": crs}
-                warnings.append("crs_conflict: source and --crs disagree; transform coordinates or supply --crs-override-reason for a verified metadata correction")
+                if declarations_disagree:
+                    warnings.append("crs_conflict: metadata.dataCrs and top-level crs disagree; verify the source datum before correcting the declarations")
+                else:
+                    warnings.append("crs_conflict: source and --crs disagree; transform coordinates or supply --crs-override-reason for a verified metadata correction")
     if data_crs == "unknown":
         warnings.append("unknown_crs: numeric coordinate ranges cannot identify WGS84, GCJ-02 or BD-09; establish source provenance")
     invalid, features, all_points = [], [], []
