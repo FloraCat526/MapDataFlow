@@ -41,6 +41,6 @@ python3 SKILL_DIR/scripts/build_globe_html.py WORK/events.geojson \
 
 直接用源字段时传 `--value-field`、`--label-field`；已绑定 `properties.__viz` 时无需再传。`--center LAT LNG ALT` 控制初始球面视角；`--unit` 让详情和指标柱图例标明单位；`--count-label` 可调整统计文案。`spikes` 可加 `--min-value`、`--max-value` 固定指标域；未指定时从数据计算，单一数值也可生成。类别颜色、飞线图例及指标柱色阶根据实际数据形成，不使用演示数据的固定震级阈值。已有输出需明确传 `--overwrite`；输出路径不能与输入数据相同。输出 HTML 内嵌数据与组件业务代码，但 Globe.GL 固定版本和地球纹理仍需联网；无需地图 Key。离线或生产部署时需按第三方许可自行托管并重新验收依赖资源。
 
-自定义页面可调用 `createGlobe(host)`，再用 `createGlobeViz(globe, {effect: 'flight', data: rows, onPick})` 创建图层。`effect` 取自 `GLOBE_COMPONENTS`。组件支持 `inspect()`、`pause()`、`play()` 和 `destroy()`。暂停控制自动旋转与飞线流光。球面飞线端点与指标柱共享点通道，后写入的数据会替换前一组点。图层销毁时只清空自己仍持有的通道。`assets/components/globe-effects.mjs` 保留原有导出。
+自定义页面可调用 `createGlobe(host)`，再用 `createGlobeViz(globe, {effect: 'flight', data: rows, onPick})` 创建图层。`effect` 取自 `GLOBE_COMPONENTS`。组件支持 `inspect()`、`pause()`、`play()` 和 `destroy()`。暂停控制自动旋转与飞线流光。球面飞线端点与指标柱共享点通道，后写入的数据会替换前一组点。图层销毁时只清空自己仍持有的通道。从 `assets/components/globe/index.mjs` 导入地球组件。
 
 浏览器验收应覆盖地球纹理、弧线/面/柱的实际可见性、另一半球旋转、拾取、暂停、复位、窄屏布局与 GPU 负载。全球数据量大时先按已说明的业务规则聚合或抽样，不静默丢点。

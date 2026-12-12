@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """Export MapLibre effects with embedded component and data; no build step required."""
-import argparse
 import html
 import json
 import math
 import re
 from effect_input import prepare
+from html_output import check_output, write_html
 from effect_locale import translate
-from visual_bundle import bundle_visualizations
-from build_errors import diagnostic
-from basemap_config import normalize_basemap, read_basemap_file
+from visual_bundle import bundle_effects
+from basemap_config import normalize_basemap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def build(data_path, out, *, effect, title='地图可视化', theme='dark', cell_size=500, aggregation='count', value_field=None, height_scale=10, radius_meters=18000, scan_period=6000, sweep_angle=100, opacity=.58, color='#38bdf8', detail_fields=(), locale='zh-CN', basemap=None, overwrite=False):
-    if Path(data_path).resolve() == Path(out).resolve(): raise ValueError('Output must not replace input data')
-    if Path(out).exists() and not overwrite: raise ValueError('Output already exists; choose another path or explicitly use overwrite')
+    check_output(out, data_path, overwrite=overwrite)
+    if not isinstance(title, str):
+        raise ValueError('Title must be text')
     if locale not in ('zh-CN','en') or theme not in ('dark','light'): raise ValueError('Unsupported locale or theme')
     if effect not in ('flight', 'pulse', 'radar', 'hexagon'): raise ValueError('Unknown effect')
     if effect == 'hexagon':
@@ -39,8 +39,8 @@ def build(data_path, out, *, effect, title='地图可视化', theme='dark', cell
     if effect in ('pulse','radar','hexagon') and (not isinstance(data, dict) or data.get('type') != 'FeatureCollection'):
         raise ValueError('Expected GeoJSON FeatureCollection')
     data, bounds = prepare(data, effect, aggregation, value_field, detail_fields, radar_radius_meters=radius_meters)
-    config = json.dumps({'basemap':basemap, 'bounds':bounds, 'locale':locale, 'effect': effect, 'title': title, 'theme': theme, 'data': data, 'cellSize':cell_size, 'aggregation':aggregation, 'valueField':value_field, 'heightScale':height_scale, 'radiusMeters':radius_meters, 'scanPeriod':scan_period, 'sweepAngle':sweep_angle, 'opacity':opacity, 'color':color}, ensure_ascii=False).replace('<', '\\u003c')
-    module = bundle_visualizations(ROOT)
+    config = json.dumps({'basemap':basemap, 'bounds':bounds, 'locale':locale, 'effect': effect, 'title': title, 'theme': theme, 'data': data, 'cellSize':cell_size, 'aggregation':aggregation, 'valueField':value_field, 'heightScale':height_scale, 'radiusMeters':radius_meters, 'scanPeriod':scan_period, 'sweepAngle':sweep_angle, 'opacity':opacity, 'color':color}, ensure_ascii=False, allow_nan=False).replace('<', '\\u003c')
+    module = bundle_effects(ROOT)
     license_text = (ROOT/'LICENSE').read_text()
     doc = '''<!doctype html><!-- __LICENSE__ --><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITLE__</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
@@ -82,23 +82,5 @@ try{
     replacements={'__LICENSE__':license_text,'__TITLE__':html.escape(title),'__CONFIG__':config,'__MODULE__':module,'__DECK__':'<script src="https://unpkg.com/deck.gl@9.1.14/dist.min.js"></script>' if effect == 'flight' else ''}
     # Substitute in one pass so user strings cannot be interpreted as template markers.
     doc=re.sub('|'.join(map(re.escape,replacements)),lambda m:replacements[m.group()],doc)
-    Path(out).parent.mkdir(parents=True,exist_ok=True)
-    with Path(out).open('w' if overwrite else 'x', encoding='utf-8') as handle:
-        handle.write(doc)
+    write_html(out, doc, overwrite=overwrite)
     return Path(out)
-
-if __name__ == '__main__':
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('data');parser.add_argument('--effect',choices=['flight','pulse','radar','hexagon'],required=True)
-    parser.add_argument('--out',required=True);parser.add_argument('--title',default='地图可视化');parser.add_argument('--theme',choices=['dark','light'],default='dark')
-    parser.add_argument('--cell-size',type=float,default=500);parser.add_argument('--aggregation',choices=['count','sum','mean'],default='count');parser.add_argument('--value-field');parser.add_argument('--height-scale',type=float,default=10)
-    parser.add_argument('--radius-meters',type=float,default=18000);parser.add_argument('--scan-period',type=float,default=6000)
-    parser.add_argument('--sweep-angle',type=float,default=100);parser.add_argument('--opacity',type=float,default=.58);parser.add_argument('--color',default='#38bdf8')
-    parser.add_argument('--basemap',type=Path,help='JSON basemap configuration with authorized imagery/DEM resources')
-    parser.add_argument('--locale',choices=['zh-CN','en'],default='zh-CN');parser.add_argument('--detail-field',action='append',default=[]);parser.add_argument('--overwrite',action='store_true')
-    args=parser.parse_args()
-    try:
-        build(args.data,args.out,effect=args.effect,title=args.title,theme=args.theme,cell_size=args.cell_size,aggregation=args.aggregation,value_field=args.value_field,height_scale=args.height_scale,radius_meters=args.radius_meters,scan_period=args.scan_period,sweep_angle=args.sweep_angle,opacity=args.opacity,color=args.color,detail_fields=args.detail_field,locale=args.locale,basemap=read_basemap_file(args.basemap),overwrite=args.overwrite)
-    except (ValueError,TypeError,OSError) as exc:
-        parser.exit(2,diagnostic(exc))
-    print(f'Generated {args.out}; browser verification required. SDK and basemap require internet.')

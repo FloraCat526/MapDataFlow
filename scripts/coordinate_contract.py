@@ -3,15 +3,15 @@ from build_errors import BuildError
 from profile_geo import normalize_crs
 
 
-def require_wgs84(data):
-    """Require an explicit normalized datum, respecting unresolved profile decisions."""
-    metadata = data.get('metadata') if isinstance(data, dict) else None
+def require_wgs84(data, *, optional=False):
+    """Allow omitted metadata in OD and itinerary formats, never conflicting declarations."""
+    metadata = data.get('metadata', {}) if isinstance(data, dict) else None
     source = metadata.get('source', {}) if isinstance(metadata, dict) else {}
     # The gallery also accepts a citation string in place of a profile source object.
     resolution = source.get('crsResolution', {}) if isinstance(source, dict) else {}
     if (
         not isinstance(metadata, dict)
-        or metadata.get('dataCrs') != 'wgs84'
+        or metadata.get('dataCrs', 'wgs84' if optional else None) != 'wgs84'
         or metadata.get('status') == 'needs_crs'
         or normalize_crs(data.get('crs')) not in (None, 'wgs84')
         or not isinstance(source, (dict, str))
@@ -20,6 +20,11 @@ def require_wgs84(data):
     ):
         raise BuildError('CRS_UNRESOLVED', 'Input must have verified WGS84 coordinates.',
                          'Resolve source CRS conflicts and provide normalized metadata.dataCrs=wgs84.')
+
+
+def display_geometry(geometry):
+    """Only export validated GeoJSON coordinates. Foreign members can contain source records."""
+    return {'type': geometry['type'], 'coordinates': geometry['coordinates']}
 
 
 MAINLAND_DATUM = {'amap': 'gcj02', 'baidu': 'bd09', 'tencent': 'gcj02'}

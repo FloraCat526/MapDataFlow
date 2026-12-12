@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {conversionMetadata, transformCoordinate} from '../assets/adapters/coords.mjs';
+import {map, globe, scene} from '../assets/components/index.mjs';
+import {aggregateHexagons} from '../assets/components/map/maplibre-effects.mjs';
+import {conversionMetadata, transformCoordinate} from '../assets/components/map/index.mjs';
 
 test('a coarse bounding box cannot silently shift Seoul or Osaka', () => {
   for (const point of [[126.978, 37.5665], [135.5023, 34.6937]]) {
@@ -30,4 +32,33 @@ test('explicit mainland conversion uses a display copy and remains reversible', 
   const singapore = [103.82, 1.35];
   assert.deepEqual(transformCoordinate(singapore, 'wgs84', 'gcj02'), singapore);
   assert.throws(() => transformCoordinate(singapore, 'wgs84', 'gcj02', options), /mainland/);
+});
+
+test('conflicting coordinate declarations fail at the public map, globe and scene entries', () => {
+  const geo = {
+    type: 'FeatureCollection', metadata: {dataCrs: 'wgs84'},
+    features: [{id: 'one', geometry: {type: 'Point', coordinates: [12, 34]}, properties: {value: 1}}],
+  };
+  for (const problem of [
+    {crs: 'EPSG:3857'},
+    {crs: {type: 'EPSG', properties: {code: 3857}}},
+    {metadata: {dataCrs: 'wgs84', source: {crsResolution: {action: 'unresolved'}}}},
+    {metadata: {dataCrs: 'wgs84', status: 'needs_crs'}},
+  ]) {
+    const data = {...geo, ...problem};
+    for (const run of [
+      () => map.projectMapData(data, {provider: 'maplibre'}),
+      () => map.prepareRecipe(data, {effect: 'points'}),
+      () => aggregateHexagons(data),
+      () => globe.normalizeGlobeSpikes(data),
+      () => globe.normalizeGlobeFlights({...problem, routes: []}),
+      () => scene.normalizeItinerary({...problem, days: [{}]}),
+      () => scene.normalizeStory({...problem, events: [{}]}),
+      () => scene.normalizeScene({...problem, schemaVersion: 1}),
+    ]) assert.throws(run, /WGS84/);
+  }
+  for (const crs of ['EPSG:4326', {type: 'name', properties: {name: 'urn:ogc:def:crs:OGC:1.3:CRS84'}}]) {
+    assert.equal(map.projectMapData({...geo, crs}, {provider: 'google'}).metadata.dataCrs, 'wgs84');
+  }
+  assert.deepEqual(globe.normalizeGlobeFlights({routes: []}), []);
 });

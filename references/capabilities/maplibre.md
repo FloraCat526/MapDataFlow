@@ -24,7 +24,7 @@
 | 已知站点的雷达扫描示意 | `fill` / `line` / `circle` 加时间驱动的 GeoJSON source 更新 | 复用 `RadarScanViz`；扫描半径只作视觉参数，除非数据有真实覆盖依据 |
 | OD 三维弧线、轨迹尾迹等 | `FlyLineViz` 使用 deck.gl 三维路径与尾迹 | 见 [视觉组件](../maplibre-effects.md)，third-party，不能把 custom layer 标成原生效果 |
 
-原生配方模块 `assets/recipes/maplibre-layers.mjs` 与 Mapbox 模块共用 `gl-layers.mjs` 中的样式逻辑；与 `assets/shared/color-scale.mjs` 必须一起分发。MapLibre 的 `getClusterLeaves` 和 `getClusterExpansionZoom` 返回 **Promise**，Mapbox 配方使用 callback，不能直接交换 SDK 全局变量。模块已分别适配，并避免过滤/销毁后的迟到结果更新页面或相机。
+从 `assets/components/map/index.mjs` 使用 `createViz` 或 `createVizSwitcher`。GL 图层和 Mapbox 共用 `assets/recipes/gl-layers.mjs` 的样式逻辑。MapLibre 的 `getClusterLeaves` 和 `getClusterExpansionZoom` 返回 **Promise**，Mapbox 配方使用 callback，不能直接交换 SDK 全局变量。模块已分别适配，并避免过滤/销毁后的迟到结果更新页面或相机。
 
 ## 生成单文件 HTML
 

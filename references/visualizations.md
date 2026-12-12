@@ -97,4 +97,4 @@ HTML 作品统一使用 `scripts/build_visual_html.py DATA --spec SPEC --out OUT
 {"effect":"category-points","title":"地点类别","description":"按类别查看位置","colorBy":"category"}
 ```
 
-飞线的 spec 可用 `{"effect":"flight","title":"航线连接"}`，输入改为已核实 WGS84 的 OD JSON；雷达、蜂窝的专有选项见[效果细节](maplibre-effects.md)。点线面参数及规范化数据见[图层参数](mapbox-recipes.md)和[数据契约](data-contract.md)。旧的 `build_map_html.py` / `build_effect_html.py` 保留供既有作品和内部打包调用，新作品从统一入口开始。高德、百度、Google 与腾讯使用各自的 SDK 模板。若指定图商不支持该效果，生成器返回 `PROVIDER_COMPONENT_REQUIRED`。
+飞线的 spec 可用 `{"effect":"flight","title":"航线连接"}`，输入改为已核实 WGS84 的 OD JSON；雷达、蜂窝的专有选项见[效果细节](maplibre-effects.md)。点线面参数及规范化数据见[图层参数](mapbox-recipes.md)和[数据契约](data-contract.md)。地图效果均使用 `build_visual_html.py`，通过 `effect` 选择组件。高德、百度、Google 与腾讯使用各自的 SDK 模板。若指定图商不支持该效果，生成器返回 `PROVIDER_COMPONENT_REQUIRED`。

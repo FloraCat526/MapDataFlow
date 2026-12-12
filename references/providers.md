@@ -22,14 +22,14 @@ MapLibre 和 Mapbox 支持 `weight: "count"` 及 `weight: "value"`。高德和�
 - 未指定图商，也没有为本次任务显式传入图商配置时，使用 MapLibre + OpenFreeMap。生成器不会扫描历史项目、凭据目录或其他环境变量。
 - `--provider`、页面 `spec.provider` 和配置文件中的 `provider` 必须一致。冲突时先核对用户选择。缺少凭据、效果或资源时保留图商，报告缺项。
 - 通过 `--config FILE` 显式传入单个命名配置，如 `{"amap":{"region":"mainland"}}`，即选择该服务。文件包含多个图商配置时需明确指定其中一个。命名配置和顶层参数不能混用，顶层可保留 `provider` 作为选择器。
-- 直接配置也可写成 `{"provider":"amap","region":"mainland"}`。浏览器凭据可放在相应配置内，或通过 `--token-env NAME` 只读取一个获授权的环境变量。两种来源不能同时提供。Mapbox 使用 `token`，兼容旧的 `mapboxToken`。地图入口单独传入旧参数 `--token-env NAME` 而无图商选择时仍按 Mapbox 处理，建议始终写明图商。
+- 直接配置也可写成 `{"provider":"amap","region":"mainland"}`。浏览器凭据可放在相应配置内，或通过 `--token-env NAME` 只读取一个获授权的环境变量。两种来源不能同时提供。Mapbox 使用 `token`。使用环境变量时仍需通过命令行、请求或配置明确图商。
 - 高德可按授权要求提供 HTTPS `serviceHost`，服务端密钥留在代理服务。海外显示开关 `showOversea` 是布尔值，独立于坐标地域和实际海外底图权限。生成时传入的浏览器凭据会写入 HTML，分享前请重新生成不含凭据的版本。
 
 ### 坐标与页面参数
 
 地图要素集必须提供已核实的 `metadata.dataCrs: "wgs84"`。若来源声明冲突、`status` 为 `needs_crs` 或 `source.crsResolution.action` 为 `unresolved`，先按[数据契约](data-contract.md)解决。不要只改坐标系标签。已核实的飞线起终点可沿用 OD 数组格式。
 
-高德、百度和腾讯要求按实际地域与 SDK 契约选择 `region`。`mainland` 下高德和腾讯派生 GCJ-02 显示副本，百度派生 BD-09 副本。`overseas` 保留 WGS84。混合地域数据先拆分，无法确认时等待补充。`assets/adapters/coords.mjs` 提供本地近似转换，矩形范围只能用于排除，不能据此认定某个点应转换。MapLibre、Mapbox 和 Google 直接使用 WGS84。
+高德、百度和腾讯要求按实际地域与 SDK 契约选择 `region`。`mainland` 下高德和腾讯派生 GCJ-02 显示副本，百度派生 BD-09 副本。`overseas` 保留 WGS84。混合地域数据先拆分，无法确认时等待补充。`assets/basemaps/coordinates.mjs` 提供本地近似转换，矩形范围只能用于排除，不能据此认定某个点应转换。MapLibre、Mapbox 和 Google 直接使用 WGS84。
 
 高德、百度、Google 和腾讯的地图 HTML 支持单个效果，底图可省略或写为 `{"type":"vector"}`。在页面 spec 指定 `title`、`description` 和 `effect`，按数据补充 `unit`、`sourceLabel`、`detailFields`、`theme`、`locale`。点线面支持 `colorBy`、`color`、`colorScale`、`missingColor` 和 `opacity`。点可配 `pointRadius`，线可配 `lineWidth`。面板主题与各家底图风格分别生效。请确认纬度在 ±85.051129° 内。GL 主题切换、`alternatives`、自定义 GL 样式、卫星影像和地形不适用于这四个模板。
 
@@ -45,7 +45,11 @@ MapLibre 和 Mapbox 支持 `weight: "count"` 及 `weight: "value"`。高德和�
 
 ## 浏览器 SDK 与原生接入
 
-`assets/providers/browser.mjs` 负责高德、百度、Google 和腾讯的 SDK 加载和地图创建，`assets/renderers/native.mjs` 挂载原生图层或所需的官方扩展。自定义页面可从 `assets/components/map/index.mjs` 调用 `createViz`，将 `provider`、已加载的 `SDK`、所需 `region` 与规范化 `data` 放在组件选项顶层，视觉参数放入 `spec`。切换图商时重建相应地图实例。
+从 `assets/components/map/index.mjs` 调用 `createProviderMap(host, options)` 即可加载 MapLibre、Mapbox、高德、百度、Google 或腾讯的 SDK 并创建二维地图。已有地图实例可直接使用 `createViz`。高德、百度、Google 和腾讯通过 `assets/renderers/native.mjs` 挂载原生图层或官方扩展。切换图商时重建相应地图实例。
+
+- `options` 包含 `provider`、`config`、`region`、`data`、`camera`、`theme` 和 `effect`。省略 `provider` 时使用 MapLibre。Mapbox 的浏览器令牌放入 `config.token`，其余商业服务的浏览器密钥放入 `config.key`。高德、百度和腾讯需要声明 `region` 为 `mainland` 或 `overseas`。
+- 传入 `data` 时使用已确认 WGS84 的规范化 GeoJSON。句柄的 `projected` 为显示坐标副本。`camera`、`getView()` 和 `setView({center, zoom})` 中的 `center`，以及 `project([lng, lat])` 的输入，均使用句柄标明的 `dataCrs`。`project` 返回像素坐标 `{x, y}`。
+- `onChange(fn)` 返回取消监听函数。可以调用 `resize()` 适配容器大小，卸载图层后调用 `destroy()`。挂载原生图层时，`createViz` 的选项顶层传入 `provider`、`SDK`、所需 `region` 与原始 `data`，视觉参数放入 `spec`。
 
 | 提供商 | 本仓库地图页面的绘制路径 | 生命周期与参考 |
 | --- | --- | --- |
@@ -75,8 +79,6 @@ MapLibre 和 Mapbox 支持 `weight: "count"` 及 `weight: "value"`。高德和�
 - [Google](capabilities/google.md)、[Mapbox](capabilities/mapbox.md)。
 - [MapTiler 场景](capabilities/maptiler.md)、[Cesium 三维场景](capabilities/cesium.md)。
 - [百度](capabilities/baidu.md)、[高德](capabilities/amap.md)、[腾讯](capabilities/tencent.md)。
-
-`assets/adapters/providers.mjs` 仅为历史二维投影接口保留。新作品优先通过统一生成器调用已接入的图商图层。
 
 ## 来源与实现检查入口
 

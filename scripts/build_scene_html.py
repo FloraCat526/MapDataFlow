@@ -1,31 +1,35 @@
 #!/usr/bin/env python3
 """Generate an interactive narrative HTML from a validated scene plan."""
 import argparse
-import base64
 import hashlib
 import html
 import json
 import re
 from pathlib import Path
+from urllib.parse import quote
 
 from scene_plan import PROVIDERS, resolve_scene_target
-from scene_runtime import BASEMAP_MODULE, read_scene_narrative
+from scene_runtime import inline_narrative, local_media_file
+from html_output import check_output, write_html
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def safe_json(value):
-    return json.dumps(value, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+    return json.dumps(value, ensure_ascii=False, allow_nan=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
 
 
 def build(data_path, out, *, provider=None, config_path=None, token_env=None, media_root=None, theme=None, overwrite=False):
+    check_output(out, data_path, config_path, overwrite=overwrite)
+    scene, config = resolve_scene_target(data_path, provider=provider, config_path=config_path,
+                                         token_env=token_env)
+    return render(data_path, out, scene, config, media_root=media_root, theme=theme, overwrite=overwrite)
+
+
+def render(data_path, out, data, config, *, media_root=None, theme=None, overwrite=False):
+    """Write one already validated scene, using its source directory to resolve local media."""
     source, target = Path(data_path), Path(out)
-    if source.resolve() == target.resolve():
-        raise ValueError('Output must not replace input data')
-    if target.exists() and not overwrite:
-        raise ValueError('Output exists; pass --overwrite')
-    data, config = resolve_scene_target(source, provider=provider, config_path=config_path,
-                                        token_env=token_env)
+    check_output(target, source, overwrite=overwrite)
     theme = theme or data['theme']
     if theme not in ('dark', 'light'):
         raise ValueError('Theme must be dark or light')
@@ -35,15 +39,14 @@ def build(data_path, out, *, provider=None, config_path=None, token_env=None, me
     media_directory = Path(media_root or source.parent).resolve()
 
     def asset(value):
-        if re.match(r'^https?://', value, re.I):
+        path = local_media_file(media_directory, value)
+        if path is None:
             return value
-        path = (media_directory / value).resolve()
-        if media_directory not in path.parents or not path.is_file():
-            raise ValueError('Local scene asset does not exist or is outside the media folder; use --media-root for an explicitly selected folder')
+        check_output(target, path, overwrite=overwrite)
         content = path.read_bytes()
         name = f'{hashlib.sha256(content).hexdigest()[:12]}{path.suffix.lower()}'
         copies[name] = content
-        return f'{assets_name}/{name}'
+        return quote(f'{assets_name}/{name}')
 
     for collection in ('locations', 'chapters'):
         for item in data[collection]:
@@ -54,13 +57,7 @@ def build(data_path, out, *, provider=None, config_path=None, token_env=None, me
     if selected == 'static':
         config['imageUrl'] = asset(config['imageUrl'])
     assets = ROOT / 'assets'
-    basemap = (assets / BASEMAP_MODULE).read_text(encoding='utf-8')
-    if re.search(r'^import\s', basemap, re.M):
-        raise ValueError('Basemap module has new dependencies; update the standalone scene bundler')
-    component = read_scene_narrative(assets, '')
-    # Separate inline modules with a data-URL import to avoid shared top-level identifier collisions.
-    basemap_url = 'data:text/javascript;base64,' + base64.b64encode(basemap.encode('utf-8')).decode('ascii')
-    component = f'import {{normalizeBasemap,applyBasemap}} from "{basemap_url}";\n' + component
+    component = inline_narrative(assets)
     component = component.replace('</script', '<\\/script')
     document = '''<!doctype html><!-- __LICENSE__ -->
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITLE__</title>
@@ -81,12 +78,22 @@ catch(error){$('status').textContent='场景无法显示：'+error.message;docum
                     '__COMPONENT__': component, '__THEME__': theme, '__THEME_JSON__': json.dumps(theme)}
     document = re.sub('|'.join(map(re.escape, replacements)), lambda match: replacements[match.group()], document)
     target.parent.mkdir(parents=True, exist_ok=True)
-    for name, content in copies.items():
+    if copies:
         assets = target.parent / assets_name
+        if assets.is_symlink():
+            raise ValueError('Scene media directory cannot be a symbolic link')
         assets.mkdir(exist_ok=True)
-        (assets / name).write_bytes(content)
-    with target.open('w' if overwrite else 'x', encoding='utf-8') as handle:
-        handle.write(document)
+        for name, content in copies.items():
+            destination = assets / name
+            if destination.is_symlink():
+                raise ValueError('Scene media copy cannot be a symbolic link')
+            if destination.exists():
+                if not destination.is_file() or destination.read_bytes() != content:
+                    raise ValueError('Existing scene media does not match its content hash')
+            else:
+                with destination.open('xb') as handle:
+                    handle.write(content)
+    write_html(target, document, overwrite=overwrite)
     return target
 
 

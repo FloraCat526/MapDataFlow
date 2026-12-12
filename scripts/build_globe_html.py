@@ -8,11 +8,12 @@ import re
 from pathlib import Path
 
 from build_errors import diagnostic
-from coordinate_contract import require_wgs84
+from visual_bundle import bundle_modules
+from html_output import check_output, write_html
+from coordinate_contract import display_geometry, require_wgs84
 from provider_config import CATALOG, resolve_provider
 
 ROOT = Path(__file__).resolve().parent.parent
-COMPONENT = ROOT / 'assets/components/globe/index.mjs'
 GLOBE_VERSION = '2.46.2'
 GLOBE_EFFECTS = tuple(CATALOG['globe']['providers']['globe.gl']['effects'])
 
@@ -45,25 +46,31 @@ def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
     requested = data.get('provider') if isinstance(data, dict) else None
     resolve_provider(domain='globe', effect=effect, provider=provider, requested=requested)
     if effect == 'flight':
-        metadata = data.get('metadata', {}) if isinstance(data, dict) else {}
-        if (not isinstance(metadata, dict) or metadata.get('status') == 'needs_crs'
-                or metadata.get('dataCrs', 'wgs84') != 'wgs84'):
-            raise ValueError('globe input must be verified WGS84; reproject before generation')
+        if isinstance(data, dict):
+            require_wgs84(data, optional=True)
         rows = data if isinstance(data, list) else data.get('routes', []) if isinstance(data, dict) else []
         if not isinstance(rows, list) or not rows:
             raise ValueError('flight needs an OD array or a routes array')
-        origin = data.get('origin', {}).get('position') if isinstance(data, dict) else None
+        origin = data.get('origin') if isinstance(data, dict) else None
+        origin = origin.get('position') if isinstance(origin, dict) else None
         result, ids = [], set()
         for index, row in enumerate(rows):
+            if not isinstance(row, dict):
+                raise ValueError(f'invalid OD row {index + 1}')
+            airport = row.get('airport')
+            airport = airport if isinstance(airport, dict) else {}
             src = row.get('source', origin)
-            dst = row.get('target', row.get('airport', {}).get('position'))
-            item_id = str(row.get('id', index))
-            if not coordinate(src) or not coordinate(dst) or item_id in ids:
+            dst = row.get('target', airport.get('position'))
+            item_id = row.get('id', index)
+            label = row.get(label_field) if label_field else row.get('label', row.get('name', airport.get('name')))
+            category = row.get('category', row.get('region'))
+            if (not coordinate(src) or not coordinate(dst) or item_id is None or str(item_id) in ids
+                    or any(isinstance(field, (list, dict)) for field in (item_id, label, category))):
                 raise ValueError(f'invalid or duplicate OD row {index + 1}')
-            ids.add(item_id)
-            result.append({'id': item_id, 'source': src[:2], 'target': dst[:2],
-                           'label': row.get(label_field) if label_field else row.get('label', row.get('name', row.get('airport', {}).get('name', item_id))),
-                           'category': row.get('category', row.get('region', 'Other'))})
+            ids.add(str(item_id))
+            result.append({'id': str(item_id), 'source': src[:2], 'target': dst[:2],
+                           'label': label if label is not None else str(item_id),
+                           'category': category if category is not None else 'Other'})
         return result
     if not isinstance(data, dict) or data.get('type') != 'FeatureCollection' or not isinstance(data.get('features'), list):
         raise ValueError('choropleth and spikes require a GeoJSON FeatureCollection')
@@ -71,8 +78,15 @@ def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
     result = []
     found_value_field = False
     for index, feature in enumerate(data['features']):
-        geometry, props = feature.get('geometry', {}), feature.get('properties', {})
-        viz = props.get('__viz', {}) if isinstance(props.get('__viz', {}), dict) else {}
+        if not isinstance(feature, dict) or not isinstance(feature.get('geometry'), dict):
+            raise ValueError(f'invalid feature at row {index + 1}')
+        geometry = feature['geometry']
+        props = feature.get('properties')
+        if props is None:
+            props = {}
+        if not isinstance(props, dict) or not isinstance(props.get('__viz', {}), dict):
+            raise ValueError(f'invalid properties at row {index + 1}')
+        viz = props.get('__viz', {})
         if value_field:
             found_value_field = found_value_field or value_field in props
             value = props.get(value_field)
@@ -80,6 +94,8 @@ def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
             fallback = 'population' if effect == 'choropleth' else 'mag'
             value = viz.get('value', props.get('value', props.get(fallback)))
         label = props.get(label_field) if label_field else viz.get('label', props.get('name', props.get('place', props.get('ADMIN', f'Record {index + 1}'))))
+        if isinstance(label, (list, dict)) or isinstance(feature.get('id'), (list, dict)):
+            raise ValueError(f'invalid label or ID at row {index + 1}')
         if effect == 'choropleth':
             if geometry.get('type') not in ('Polygon', 'MultiPolygon') or not geometry.get('coordinates') or not polygon_coordinates(geometry):
                 raise ValueError(f'country row {index + 1} needs Polygon/MultiPolygon')
@@ -89,7 +105,7 @@ def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
             if geometry.get('type') != 'Point' or not coordinate(geometry.get('coordinates')) or not scalar(value):
                 raise ValueError(f'spike row {index + 1} needs valid Point and numeric value')
             geometry = {'type': 'Point', 'coordinates': geometry['coordinates'][:2]}
-        result.append({'type': 'Feature', 'id': str(feature.get('id', index)), 'geometry': geometry,
+        result.append({'type': 'Feature', 'id': str(feature.get('id', index)), 'geometry': display_geometry(geometry),
                        'properties': {'__viz': {'label': str(label), 'value': value}}})
     if not result:
         raise ValueError('no usable features')
@@ -102,17 +118,18 @@ def build(data_path, out_path, *, effect, title, description='', note='', credit
           value_field=None, label_field=None, center=None, min_value=None, max_value=None,
           unit='', count_label=None, provider=None, overwrite=False):
     data_path, out_path = Path(data_path), Path(out_path)
-    if data_path.resolve() == out_path.resolve():
-        raise ValueError('Output must not replace input data')
-    if out_path.exists() and not overwrite:
-        raise ValueError('output already exists; choose another path or --overwrite')
+    check_output(out_path, data_path, overwrite=overwrite)
+    if not all(isinstance(text, str) for text in (title, description, note, credit, source_url, unit)):
+        raise ValueError('Globe titles, descriptions, credit, source URL and units must be text')
+    if any(value is not None and not isinstance(value, str) for value in (label_field, value_field, count_label)):
+        raise ValueError('Globe field names and count labels must be text')
     if source_url and not source_url.startswith(('https://', 'http://')):
         raise ValueError('source URL must use https:// or http://')
     data = prepare(json.loads(data_path.read_text(encoding='utf-8')), effect, value_field, label_field,
                    provider=provider)
     if center is None:
         center = {'flight': [25, 103, 2.2], 'choropleth': [22, 15, 2.1], 'spikes': [15, 145, 2.2]}[effect]
-    if len(center) != 3 or not coordinate([center[1], center[0]]) or not scalar(center[2]) or center[2] <= 0:
+    if not isinstance(center, (list, tuple)) or len(center) != 3 or not coordinate([center[1], center[0]]) or not scalar(center[2]) or center[2] <= 0:
         raise ValueError('center must be latitude longitude positive-altitude')
     values = [f['properties']['__viz']['value'] for f in data['features']] if effect != 'flight' else []
     if effect == 'spikes':
@@ -120,20 +137,22 @@ def build(data_path, out_path, *, effect, title, description='', note='', credit
         explicit_min, explicit_max = min_value is not None, max_value is not None
         min_value = observed_min if min_value is None else min_value
         max_value = observed_max if max_value is None else max_value
+        if not scalar(min_value) or not scalar(max_value):
+            raise ValueError('spike metric range must be numeric')
         if min_value == max_value and not (explicit_min and explicit_max):
             margin = max(1, abs(observed_min) * .1)
             if not explicit_min:
                 min_value -= margin
             if not explicit_max:
                 max_value += margin
-        if not scalar(min_value) or not scalar(max_value) or min_value >= max_value:
+        if min_value >= max_value:
             raise ValueError('spike metric range must increase')
     count = len(data if effect == 'flight' else data['features'])
     populated = sum(feature['properties']['__viz']['value'] is not None for feature in data['features']) if effect == 'choropleth' else count
     source = (f'<a href="{html.escape(source_url, quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(credit or "数据来源")}</a>'
               if source_url else html.escape(credit))
     config = {'effect': effect, 'center': center, 'minValue': min_value, 'maxValue': max_value, 'unit': unit}
-    component = COMPONENT.read_text()
+    component = bundle_modules(ROOT, ('shared/crs.mjs', 'components/globe/index.mjs'))
     page = '''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITLE__</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#0b1020;color:#f3f7fc}#globe{position:fixed;inset:0;background:radial-gradient(ellipse at 58% 48%,#172741 0,#0b1020 62%)}.globe-container canvas{outline:none}.veil{pointer-events:none;position:fixed;inset:0;background:linear-gradient(90deg,rgba(7,13,26,.9),rgba(7,13,26,.38) 27%,transparent 58%)}.panel{position:fixed;left:clamp(18px,3.4vw,58px);top:clamp(18px,4vh,52px);width:min(345px,calc(100vw - 36px));padding:22px 23px;background:rgba(15,25,43,.7);border:1px solid rgba(151,193,230,.18);border-radius:21px;box-shadow:0 24px 70px rgba(0,0,0,.19);backdrop-filter:blur(18px)}.eyebrow{color:#77d7ef;letter-spacing:.18em;text-transform:uppercase;font-size:10px;font-weight:800}.panel h1{margin:13px 0 8px;font-size:clamp(23px,2vw,32px);line-height:1.15;letter-spacing:-.04em}.description{color:#a9bbce;font-size:13px;line-height:1.65;margin:0}.number{display:block;margin:25px 0 2px;font-size:36px;font-weight:750;letter-spacing:-.055em}.measure{color:#91a7bc;font-size:12px}.rule{height:1px;background:rgba(171,201,229,.15);margin:20px 0}.note{color:#b6c8d8;font-size:12px;line-height:1.55;margin:0}.actions{display:flex;gap:9px;margin-top:19px}.actions button{border:1px solid #2b4660;background:#1a3047;color:#d8edf8;border-radius:10px;padding:9px 13px;font:inherit;font-size:12px;cursor:pointer}.actions button:hover{background:#244463}.detail{margin-top:15px;min-height:30px;color:#e8d49a;font-size:12px;line-height:1.55}.credit{position:fixed;bottom:19px;left:clamp(18px,3.4vw,58px);font-size:11px;color:#8aa0b7;background:rgba(11,18,31,.7);padding:7px 11px;border-radius:8px}.credit a{color:#bdd9ea}.legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:17px;color:#a9bbce;font-size:11px}.swatch{width:10px;height:10px;border-radius:50%;display:inline-block}.gradient{height:7px;width:100%;border-radius:9px;background:linear-gradient(90deg,#496b83,#f4be65,#e75d40)}#status{color:#83d7ef;font-size:11px;margin-top:12px}@media(max-width:700px){.panel{left:12px;top:auto;bottom:26px;width:calc(100vw - 24px);padding:12px 15px}.panel h1{font-size:20px;margin:7px 0 4px}.description{font-size:11px;line-height:1.4}.number{font-size:25px;margin-top:7px}.rule,.note{display:none}.legend{margin-top:8px}.actions{margin-top:8px}.actions button{padding:6px 9px}.detail{margin-top:8px;min-height:15px}#status{margin-top:4px}.veil{background:linear-gradient(0deg,rgba(7,13,26,.8),transparent 50%)}.credit{left:12px;bottom:5px;font-size:9px;padding:2px 5px}}
@@ -221,8 +240,7 @@ try {
     page = re.sub('|'.join(map(re.escape, replacements)), lambda match: replacements[match.group()], page)
     license_text = (ROOT / 'LICENSE').read_text()
     page = page.replace('<!doctype html>', f'<!doctype html><!--\n{license_text}\n-->', 1)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(page)
+    write_html(out_path, page, overwrite=overwrite)
     return {'effect': effect, 'count': count, 'output': str(out_path), 'provider': 'globe.gl', 'rendererOwner': 'third-party', 'library': f'globe.gl@{GLOBE_VERSION}'}
 
 

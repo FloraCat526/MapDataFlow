@@ -1,4 +1,5 @@
 /** MapDataFlow — MIT. Narrative timeline rendered with MapLibre native layers. */
+import {requireWgs84} from '../../shared/crs.mjs';
 const fc = features => ({type: 'FeatureCollection', features});
 const idPattern = /^[A-Za-z][\w-]*$/;
 const clamp = value => Math.max(0, Math.min(1, value));
@@ -21,10 +22,7 @@ export function normalizeStory(input) {
     throw new Error('This component requires the maplibre provider');
   }
   if (!input || !Array.isArray(input.events) || !input.events.length) throw new Error('Story requires at least one event');
-  if (input.metadata?.dataCrs !== 'wgs84' || input.metadata.status === 'needs_crs' ||
-      input.metadata.source?.crsResolution?.action === 'unresolved') {
-    throw new Error('Story requires verified WGS84 coordinates');
-  }
+  requireWgs84(input);
   const seen = new Set();
   const events = input.events.map((event, index) => {
     if (!event || typeof event !== 'object') throw new Error('Each event must be an object');

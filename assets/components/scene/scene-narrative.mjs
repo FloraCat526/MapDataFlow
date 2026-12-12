@@ -1,7 +1,16 @@
 /** MapDataFlow — MIT. Frame-addressable map scenes for HTML and Remotion. */
+import {requireWgs84} from '../../shared/crs.mjs';
+import {waitForSceneMapFrame} from '../../shared/map-frame.mjs';
 import {normalizeBasemap, applyBasemap} from '../../shared/basemap.mjs';
 
-const providers = new Set(['maplibre','mapbox','maptiler','cesium','static']);
+const glSettings = ['basemap', 'style', 'interactive', 'timeout'];
+const providers = new Map([
+  ['maplibre', glSettings],
+  ['mapbox', [...glSettings, 'token']],
+  ['maptiler', [...glSettings, 'apiKey']],
+  ['cesium', ['imagery', 'terrain', 'tiles3d', 'ionToken', 'timeout', 'interactive']],
+  ['static', ['imageUrl', 'geoBounds', 'attribution', 'baseZoom', 'projection']],
+]);
 const normalized = new WeakSet();
 const ids = /^[A-Za-z][\w-]*$/;
 const clamp = n => Math.max(0, Math.min(1, n));
@@ -58,10 +67,7 @@ export function normalizeScene(input,{provider:override} = {}) {
   const provider = override ?? input.provider ?? 'maplibre';
   if (!providers.has(provider)) throw new Error('Unknown scene provider');
   if (input.schemaVersion !== 1) throw new Error('scene.schemaVersion must be 1');
-  if (input.metadata?.dataCrs !== 'wgs84' || input.metadata.status === 'needs_crs' ||
-      input.metadata.source?.crsResolution?.action === 'unresolved') {
-    throw new Error('Scene requires verified WGS84 coordinates');
-  }
+  requireWgs84(input);
   const duration = number(input.duration ?? 20,'duration',.1,3600);
   const theme=input.theme ?? 'dark';
   if(!['dark','light'].includes(theme))throw new Error('Scene theme must be dark or light');
@@ -160,56 +166,6 @@ function partialRoute(coordinates,fraction) {
 const pointFeature = (location) => ({type:'Feature',properties:{id:location.id,name:location.name},geometry:{type:'Point',coordinates:location.coordinates}});
 const routeFeature = (route,progress=1) => ({type:'Feature',properties:{id:route.id,kind:route.kind},geometry:{type:'LineString',coordinates:partialRoute(route.coordinates,progress)}});
 
-/** A frame must be drawn after its mutation, with sources/tiles ready.
- * idle is sufficient when emitted; render plus loaded checks also covers GL
- * engines whose own crossfade loop keeps emitting render without reaching idle.
- */
-export function waitForSceneMapFrame(map,mutate=()=>{},timeout=30000,{stage='map frame',sources}={}) {
-  return new Promise((resolve,reject) => {
-    let timer,mutated=false,renderEvents=0,idleEvents=0,terrainSettled=false,terrainRefreshRender=-1;
-    const invoke=(name,...args)=>{try{return typeof map[name]==='function'?map[name](...args):null;}catch{return false;}};
-    const readiness=()=>{
-      const sourceIds=[...new Set([...(sources ?? []),...Object.keys(invoke('getStyle')?.sources ?? {})])];
-      return {stage,renderEvents,idleEvents,terrainSettled,styleLoaded:invoke('isStyleLoaded'),mapLoaded:invoke('loaded'),tilesLoaded:invoke('areTilesLoaded'),
-        // MapLibre exposes loaded() before final symbol placement in its render
-        // callback. If that internal flag is available, wait for placement too.
-        placementReady:typeof map._placementDirty==='boolean'?!map._placementDirty:null,moving:invoke('isMoving'),zoom:invoke('getZoom'),
-        sourceReady:Object.fromEntries(sourceIds.map(id=>[id,invoke('isSourceLoaded',id)]))};
-    };
-    const cleanup = () => {clearTimeout(timer);map.off('idle',idle);map.off('render',render);map.off('error',error);map.off('remove',removed);};
-    const finish=()=>{cleanup();resolve();};
-    const ready=(state,fromIdle)=>{
-      if(state.styleLoaded===false||state.mapLoaded===false||state.tilesLoaded===false||state.placementReady===false||Object.values(state.sourceReady).some(value=>value===false))return false;
-      // Unsupported loaded APIs may use the SDK's idle event, never the render
-      // shortcut. Real GL SDKs supply all three readiness APIs.
-      return fromIdle || state.styleLoaded===true&&state.mapLoaded===true&&state.tilesLoaded===true&&Object.values(state.sourceReady).every(value=>value===true);
-    };
-    const present=fromIdle=>{
-      if(!mutated||!ready(readiness(),fromIdle))return;
-      // A new DEM may adjust the camera elevation after the SDK has planned
-      // raster coverage. Refresh that coverage once using the now-loaded native
-      // elevation, then wait for its tiles/render too. Never change scene poses.
-      const elevation=invoke('getCameraTargetElevation'),center=invoke('getCenter');
-      if(!terrainSettled&&invoke('getTerrain')&&Number.isFinite(elevation)&&center&&
-        ['jumpTo','getZoom','getPitch','getBearing'].every(name=>typeof map[name]==='function')){
-        terrainSettled=true;terrainRefreshRender=renderEvents;
-        try{map.jumpTo({center:[center.lng,center.lat],zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing(),elevation});map.triggerRepaint();}
-        catch(err){cleanup();reject(err);}
-        return;
-      }
-      if(terrainSettled&&renderEvents<=terrainRefreshRender)return;
-      finish();
-    };
-    const idle = () => {idleEvents++;present(true);};
-    const render = () => {renderEvents++;present(false);};
-    const error = e => {cleanup();reject(e.error ?? new Error('Map resource failed to load'));};
-    const removed = () => {cleanup();reject(new Error('Map was removed during scene rendering'));};
-    map.on('idle',idle);map.on('render',render);map.on('error',error);map.on('remove',removed);
-    timer = setTimeout(() => {const state=readiness();cleanup();reject(new Error(`Map frame timed out while waiting for tiles, fonts or GeoJSON (${JSON.stringify(state)})`));},timeout);
-    try {mutate();mutated=true;map.triggerRepaint();} catch (e) {cleanup();reject(e);}
-  });
-}
-
 /** Keep the last complete terrain frame visible while the native SDK draws
  * incomplete tiles. Copy GPU output once per hold, not through a data URL.
  * Nested holds let a finite camera preflight use the same map and tile cache.
@@ -269,6 +225,7 @@ const svgNS = 'http://www.w3.org/2000/svg';
 function createStaticTarget(container,config) {
   const imageUrl = sceneResourceUrl(config.imageUrl,'static.imageUrl'),bounds = config.geoBounds;
   if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isFinite) || bounds[0] >= bounds[2] || bounds[1] >= bounds[3] || bounds[0] < -180 || bounds[2] > 180 || bounds[1] < -90 || bounds[3] > 90) throw new Error('Static map requires geoBounds [west,south,east,north] without antimeridian crossing');
+  if (config.baseZoom !== undefined) number(config.baseZoom,'static.baseZoom',0,22);
   const projection=config.projection ?? 'mercator';
   if(!['mercator','equirectangular'].includes(projection))throw new Error('Static projection must be mercator or equirectangular');
   if(projection==='mercator' && (bounds[1]<-85.051129||bounds[3]>85.051129))throw new Error('Mercator image bounds must lie within ±85.051129 degrees');
@@ -287,13 +244,12 @@ export async function createSceneTarget(container,{provider:requested,config={},
   if (requested !== undefined && config.provider !== undefined && requested !== config.provider) {
     throw new Error('Scene configuration conflicts with the requested provider');
   }
-  const provider = requested ?? config.provider ?? (config.mapboxToken !== undefined ? 'mapbox' : 'maplibre');
+  const provider = requested ?? config.provider ?? 'maplibre';
   if (!providers.has(provider)) throw new Error('Unknown scene provider');
-  if (config.mapboxToken !== undefined) {
-    if (provider !== 'mapbox' || config.token !== undefined) throw new Error('Conflicting Mapbox credentials');
-    config = {...config, token:config.mapboxToken};
+  const fields = providers.get(provider);
+  if (Object.keys(config).some(key => key !== 'provider' && !fields.includes(key))) {
+    throw new Error('Unsupported scene settings for this provider. Select the provider explicitly and use its documented fields.');
   }
-  if (config.token !== undefined && provider !== 'mapbox') throw new Error('Mapbox token requires the mapbox provider');
   if(interactive!=null&&typeof interactive!=='boolean')throw new Error('interactive must be boolean');
   if(config.interactive!=null&&typeof config.interactive!=='boolean')throw new Error('config.interactive must be boolean');
   if(config.timeout!=null&&(!Number.isFinite(config.timeout)||config.timeout<1000||config.timeout>300000))throw new Error('config.timeout must be milliseconds between 1000 and 300000');
@@ -301,7 +257,11 @@ export async function createSceneTarget(container,{provider:requested,config={},
   const firstCamera=initialCamera==null?{center:[0,0],zoom:2}:camera(initialCamera,'initialCamera',provider);
   const element = typeof container === 'string' ? document.getElementById(container) : container;
   if (!element) throw new Error('Scene container was not found');
-  if (provider === 'static') {const target=createStaticTarget(element,config);await target.ready;return target;}
+  if (provider === 'static') {
+    const target = createStaticTarget(element,config);
+    try {await target.ready; return target;}
+    catch (error) {target.destroy(); throw error;}
+  }
   if (provider === 'mapbox' && (typeof config.token !== 'string' || !config.token.startsWith('pk.'))) {
     throw new Error('Mapbox requires an authorized public browser token');
   }

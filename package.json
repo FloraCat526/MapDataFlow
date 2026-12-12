@@ -12,7 +12,6 @@
     "agents/*.yaml",
     "scripts/*.py",
     "references/**/*.md",
-    "assets/adapters/*.mjs",
     "assets/providers/*.mjs",
     "assets/providers/capabilities.json",
     "assets/providers/map-page.html",
@@ -25,19 +24,17 @@
     "assets/components/**/*.mjs",
     "assets/video/package.json",
     "assets/video/remotion.config.ts",
-    "assets/video/tsconfig.json",
     "assets/video/gitignore.txt",
     "assets/video/src/*.jsx",
-    "assets/video/scripts/*.mjs",
     "assets/remotion/package.json",
     "assets/remotion/remotion.config.ts",
-    "assets/remotion/tsconfig.json",
     "assets/remotion/gitignore.txt",
     "assets/remotion/src/index.jsx",
     "assets/remotion/src/Composition.jsx",
     "assets/remotion/src/MapStage.jsx",
     "assets/remotion/src/timing.mjs",
-    "assets/remotion/scripts/record-render.mjs"
+    "assets/video-common/record-render.mjs",
+    "assets/video-common/tsconfig.json"
   ],
   "engines": {
     "node": ">=20"

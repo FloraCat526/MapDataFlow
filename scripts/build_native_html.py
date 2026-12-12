@@ -9,15 +9,16 @@ from urllib.parse import urlsplit
 from build_errors import BuildError, read_object
 from coordinate_contract import target_crs
 from map_input import prepare_map
+from html_output import check_output, write_html
 from provider_config import CATALOG
 from visual_bundle import bundle_modules
 from visual_spec import validate_spec_keys
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = (
-    'adapters/coords.mjs', 'basemaps/coordinates.mjs', 'shared/color-scale.mjs',
+    'shared/crs.mjs', 'basemaps/coordinates.mjs', 'shared/color-scale.mjs',
     'recipes/official-layers.mjs', 'renderers/native.mjs', 'renderers/provider-layer.mjs',
-    'providers/browser.mjs',
+    'providers/runtime.mjs',
 )
 PAGE_FIELDS = {'provider', 'basemap', 'title', 'description', 'theme', 'locale', 'unit',
                'effect', 'sourceLabel', 'detailFields'}
@@ -28,7 +29,7 @@ def _check_spec(spec):
     validate_spec_keys(spec)
     effect = spec['effect']
     allowed = PAGE_FIELDS | ({'weight'} if effect == 'heatmap' else COLOR_FIELDS)
-    if effect in ('points', 'point-color'):
+    if effect in ('points', 'category-points', 'point-color'):
         allowed.add('pointRadius')
     if effect == 'line':
         allowed.add('lineWidth')
@@ -69,9 +70,8 @@ def _browser_config(settings, token_env):
     return config
 
 
-def build(data_path, spec, output, provider, settings, token_env):
-    if output.exists():
-        raise BuildError('OUTPUT_EXISTS', 'Output already exists.', 'Use a new output filename.')
+def build(data_path, spec, output, provider, settings, token_env, *, overwrite=False):
+    check_output(output, data_path, overwrite=overwrite)
     _check_spec(spec)
     data = read_object(data_path, 'Data')
     clean, points, configs = prepare_map(data, spec, 'vector', native=True)
@@ -101,9 +101,7 @@ def build(data_path, spec, output, provider, settings, token_env):
         'MODULE': bundle_modules(ROOT, MODULES),
     }
     document = re.sub(r'__(TITLE|LANG|THEME|LICENSE|PAYLOAD|MODULE)__', lambda m: parts[m[1]], template)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open('x', encoding='utf-8') as handle:
-        handle.write(document)
+    write_html(output, document, overwrite=overwrite)
     extension = entry.get('extensions', {}).get(spec['effect'])
     return {
         'html': str(output.resolve()), 'features': len(clean), 'effects': [spec['effect']],

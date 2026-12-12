@@ -131,9 +131,13 @@ test('browser creation binds one SDK key, fits coordinates and cleans the host o
     head: {appendChild(script) {
       const url = new URL(script.src);
       urls.push(url);
-      globalThis.AMap = {Map: class {
+      globalThis.AMap = {LngLat: class {constructor(x, y) {Object.assign(this, {x, y});}}, Map: class {
         constructor(container, options) {this.options = options;}
-        on(event, callback) {assert.equal(event, 'complete'); queueMicrotask(callback);}
+        on(event, callback) {if (event === 'complete') queueMicrotask(callback);}
+        setZoomAndCenter(zoom, center) {Object.assign(this.options, {zoom, center});}
+        getCenter() {return this.options.center;}
+        getZoom() {return this.options.zoom;}
+        lngLatToContainer(point) {return point;}
         off() {}
         destroy() {this.dead = true;}
       }};
@@ -147,13 +151,35 @@ test('browser creation binds one SDK key, fits coordinates and cleans the host o
     for (const url of urls) delete globalThis[url.searchParams.get('callback')];
   });
   const config = {key: 'fake-test-key', showOversea: true, serviceHost: 'https://example.test/_AMapService'};
-  const options = {provider: 'amap', config, data: points, effect: 'points'};
+  const options = {provider: 'amap', config, data: points, region: 'overseas', effect: 'points'};
   const handle = await createProviderMap(host, options);
   assert.equal(urls[0].hostname, 'webapi.amap.com');
   assert.equal(handle.map.options.showOversea, true);
+  for (const override of [{}, {showOversea: false}]) {
+    const other = await createProviderMap(host, {...options, config: {
+      key: config.key, serviceHost: config.serviceHost, ...override,
+    }});
+    assert.equal(other.map.options.showOversea, false);
+    assert.deepEqual(other.getView(), handle.getView());
+    other.destroy();
+  }
   assert.ok(Math.abs(handle.map.options.center[0] - 103.5) < 1e-9);
   assert.ok(Math.abs(handle.map.options.center[1] - 1) < 1e-9);
   assert.equal(globalThis._AMapSecurityConfig.serviceHost, config.serviceHost);
+  assert.equal(handle.dataCrs, 'wgs84');
+  assert.deepEqual(handle.projected.features, points.features);
+  const camera = {center: [102, 3], zoom: 7};
+  handle.setView(camera);
+  assert.deepEqual(handle.getView(), camera);
+  assert.deepEqual(handle.project(camera.center), {x: 102, y: 3});
+  const domestic = await createProviderMap(host, {...options, region: 'mainland', data: {
+    ...points, features: [{...points.features[0], geometry: {type: 'Point', coordinates: [116.4, 39.9]}}],
+  }});
+  assert.equal(domestic.dataCrs, 'gcj02');
+  const x = domestic.projected.features[0].geometry.coordinates[0];
+  assert.notEqual(x, 116.4);
+  assert.ok(Math.abs(domestic.map.options.center[0] - x) < 1e-7);
+  domestic.destroy();
   await assert.rejects(createProviderMap(host, {...options, config: {key: 'other'}}), /Map unavailable/);
   assert.equal(urls.length, 1);
   assert.equal(host.children.size, 1);
@@ -181,7 +207,9 @@ test('the public facade keeps original features when AMap data is projected and 
   }))};
   const original = structuredClone(data);
   let picked;
+  const errors = [];
   const layer = createViz(map, {provider: 'amap', region: 'mainland', SDK, data,
+    onError: error => errors.push(error),
     effect: 'category-points', onPick: event => {picked = event.items[0];}});
   await layer.ready;
   const [first, second] = [...mounted];
@@ -200,6 +228,162 @@ test('the public facade keeps original features when AMap data is projected and 
   assert.ok([...mounted][1].hidden);
   assert.equal(layer.setFilter(), 2);
   assert.ok(![...mounted][1].hidden);
+  const [a, b] = mounted;
+  b.hide = () => { throw Error('SDK operation failed with private details'); };
+  assert.throws(() => layer.setFilter(() => false), /Provider filter update failed/);
+  assert.equal(a.hidden, false);
+  assert.equal(b.hidden, false);
+  assert.equal(layer.inspect().count, 2);
+  await layer.setTheme('dark');
+  assert.equal(layer.inspect().count, 2);
+  const [, bad] = mounted;
+  bad.hide = bad.show = b.hide;
+  assert.throws(() => layer.setFilter(() => false), /Provider filter update failed/);
+  assert.equal(errors.length, 2);
+  assert.equal(layer.inspect().destroyed, true);
+  assert.equal(mounted.size, 0);
+  assert.throws(() => layer.setTheme('light'), /destroyed/);
   layer.destroy();
   assert.equal(mounted.size, 0);
+});
+
+test('map host validates region and browser credentials before SDK requests', async t => {
+  let requests = 0;
+  globalThis.document = {createElement: () => ({style: {}, remove() {}}), head: {appendChild() {requests++;}}};
+  t.after(() => {delete globalThis.document;});
+  const host = {appendChild() {}};
+  for (const options of [
+    {provider: 'baidu', config: {key: 'browser'}},
+    {provider: 'tencent', region: 'mainland', config: {region: 'overseas'}},
+    {provider: 'mapbox', config: {token: 'sk.secret'}},
+    {provider: 'mapbox', config: {key: 'pk.other'}},
+    {provider: 'maplibre', config: {sdkUrl: 'javascript:alert(1)'}},
+    {provider: 'amap', region: 'mainland', config: {key: 'browser', securityJsCode: 'unavailable'}},
+  ]) await assert.rejects(createProviderMap(host, options));
+  assert.equal(requests, 0);
+});
+
+test('the public map host owns GL and native cameras, projections, listeners and disposal', async t => {
+  const {createProviderMap: create} = await import('../assets/components/map/index.mjs');
+  const globals = {maplibre: 'maplibregl', mapbox: 'mapboxgl', baidu: 'BMapGL', google: 'google', tencent: 'TMap'};
+  const requests = [];
+  const host = {nodes: new Set(), appendChild(node) {this.nodes.add(node);}};
+  let provider, detached = 0;
+  class Point {
+    constructor(lng, lat) {Object.assign(this, {lng, lat});}
+  }
+  const pixel = point => ({x: point.lng, y: point.lat});
+  class BrowserMap {
+    events = new Map();
+    constructor(container, options = container) {this.options = options;}
+    getCenter() {return this.options.center;}
+    getZoom() {return this.options.zoom;}
+    setCenter(center) {this.options.center = center;}
+    setZoom(zoom) {this.options.zoom = zoom;}
+    jumpTo(camera) {Object.assign(this.options, camera);}
+    project([x, y]) {return {x, y};}
+    pointToPixel = pixel;
+    projectToContainer = pixel;
+    centerAndZoom(center, zoom) {this.jumpTo({center, zoom});}
+    enableScrollWheelZoom() {}
+    setMapStyleV2(style) {this.style = style;}
+    resize() {this.resized = true;}
+    on(name, fn) {
+      this.events.set(name, fn);
+      if (['load', 'idle', 'tilesloaded'].includes(name)) queueMicrotask(fn);
+    }
+    off(name) {this.events.delete(name);}
+    addListener(name, fn) {this.on(name, fn); return {remove: () => this.off(name)};}
+    addEventListener(name, fn) {this.on(name, fn);}
+    removeEventListener(name) {this.off(name);}
+    remove() {this.dead = true;}
+    unbindAll() {this.remove();}
+  }
+  const SDK = {
+    Map: BrowserMap, Point, LatLng: class extends Point {constructor(lat, lng) {super(lng, lat);}},
+    OverlayView: class {
+      setMap(map) {if (map) this.draw(); else this.onRemove();}
+      getProjection() {return {fromLatLngToContainerPixel: pixel};}
+    },
+  };
+  globalThis.ResizeObserver = class {observe() {} disconnect() {detached++;}};
+  globalThis.document = {
+    createElement: () => ({style: {}, remove() {host.nodes.delete(this);}}),
+    head: {appendChild(node) {
+      const url = new URL(node.src || node.href);
+      requests.push(url);
+      if (node.src) globalThis[globals[provider]] = provider === 'google' ? {maps: SDK} : SDK;
+      const callback = url.searchParams.get('callback');
+      if (callback) globalThis[callback]();
+      else node.onload();
+    }},
+  };
+  t.after(() => {
+    for (const name of ['document', 'ResizeObserver', ...Object.values(globals)]) delete globalThis[name];
+    for (const url of requests) if (url.searchParams.has('callback')) delete globalThis[url.searchParams.get('callback')];
+  });
+  const camera = {center: [104, 4], zoom: 6};
+  for (provider of Object.keys(globals)) {
+    const config = {
+      maplibre: {},
+      mapbox: {token: 'pk.synthetic', sdkUrl: 'https://sdk.test/map.js', cssUrl: 'https://sdk.test/map.css'},
+      baidu: {key: 'synthetic', style: 'night', region: 'overseas'},
+      google: {key: 'synthetic', mapId: 'custom-id'},
+      tencent: {key: 'synthetic', style: 'custom-id', region: 'overseas'},
+    }[provider];
+    const handle = await create(host, provider === 'maplibre' ? {camera} : {provider, config, camera});
+    const {map} = handle;
+    if (provider === 'maplibre') assert.equal(map.options.style, 'https://tiles.openfreemap.org/styles/dark');
+    if (provider === 'mapbox') {
+      assert.equal(map.options.accessToken, config.token);
+      assert.deepEqual(requests.slice(-2).map(url => url.href), [config.sdkUrl, config.cssUrl]);
+    }
+    if (provider === 'baidu') assert.deepEqual(map.style, {styleId: 'night'});
+    if (provider === 'google') assert.equal(map.options.mapId, config.mapId);
+    if (provider === 'tencent') assert.equal(map.options.mapStyleId, config.style);
+    assert.equal(handle.dataCrs, 'wgs84');
+    assert.deepEqual(handle.getView(), camera);
+    assert.deepEqual(handle.project(camera.center), {x: 104, y: 4});
+    const next = {center: [103, 5], zoom: 8};
+    handle.setView(next);
+    assert.deepEqual(handle.getView(), next);
+    let changes = 0;
+    const unsubscribe = handle.onChange(() => {changes++;});
+    const notify = map.events.values().next().value;
+    notify();
+    handle.resize();
+    assert.equal(changes, 2);
+    unsubscribe();
+    notify();
+    assert.equal(changes, 2);
+    handle.destroy();
+    handle.destroy();
+    assert.equal(map.events.size, 0);
+    assert.equal(map.dead, true);
+    assert.equal(host.nodes.size, 0);
+    assert.throws(() => handle.getView(), /destroyed/);
+  }
+  assert.equal(detached, 5);
+  // GL uses a 512px world at zoom zero. The native SDKs use a different zoom basis.
+  const data = {...points, features: points.features.map((feature, i) => ({
+    ...feature, geometry: {type: 'Point', coordinates: [i ? 50 : -50, 0]},
+  }))};
+  host.clientWidth = 800;
+  host.clientHeight = 480;
+  for (const [provider, config] of [
+    ['maplibre', {}],
+    ['mapbox', {token: 'pk.synthetic', sdkUrl: 'https://sdk.test/map.js', cssUrl: 'https://sdk.test/map.css'}],
+  ]) {
+    const view = await create(host, {provider, config, data});
+    const {center, zoom} = view.getView();
+    assert.deepEqual(center, [0, 0]);
+    const projectedWidth = 100 / 360 * 512 * 2 ** zoom;
+    assert.ok(projectedWidth <= host.clientWidth, 'Both endpoints must be visible');
+    // A caller may pitch the map for the 3D hexagon and extrusion layers.
+    assert.ok((view.map.options.maxPitch ?? 60) >= 45);
+    view.map.options.pitch = 45;
+    view.setView(camera);
+    assert.equal(view.map.options.pitch, 45);
+    view.destroy();
+  }
 });

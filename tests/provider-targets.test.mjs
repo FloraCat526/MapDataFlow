@@ -16,6 +16,18 @@ test('a mismatched scene fails before a target SDK is fetched', async () => {
   await assert.rejects(createSceneTarget({}, {config: {provider: 'google'}}), /Unknown scene provider/);
 });
 
+test('scene credentials are provider-specific and cannot silently select a target', async () => {
+  for (const config of [
+    {mapboxToken: 'pk.synthetic'},
+    {provider: 'mapbox', mapboxToken: 'pk.synthetic'},
+    {token: 'pk.synthetic'},
+    {provider: 'mapbox', apiKey: 'synthetic'},
+  ]) {
+    await assert.rejects(createSceneTarget({}, {config}), /Unsupported scene settings/);
+  }
+  await assert.rejects(createSceneTarget({}, {config: {provider: 'mapbox'}}), /public browser token/);
+});
+
 test('globe GeoJSON requires a resolved WGS84 datum', () => {
   const data = {
     type: 'FeatureCollection',

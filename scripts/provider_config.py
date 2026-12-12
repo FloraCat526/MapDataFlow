@@ -10,6 +10,14 @@ CATALOG = json.loads((Path(__file__).resolve().parents[1] /
 DOMAINS = ('map', 'globe', 'scene')
 MAP_PROVIDERS = tuple(CATALOG['map']['providers'])
 SERVICES = {name for domain in DOMAINS for name in CATALOG[domain]['providers']}
+_GL_FIELDS = {'basemap', 'style', 'interactive', 'timeout'}
+_SCENE_FIELDS = {
+    'maplibre': _GL_FIELDS,
+    'mapbox': _GL_FIELDS | {'token'},
+    'maptiler': _GL_FIELDS | {'apiKey'},
+    'cesium': {'imagery', 'terrain', 'tiles3d', 'ionToken', 'timeout', 'interactive'},
+    'static': {'imageUrl', 'geoBounds', 'attribution', 'baseZoom', 'projection'},
+}
 
 
 def _invalid(message):
@@ -37,27 +45,28 @@ def _config_selection(raw, explicit):
             _invalid('Missing or invalid profile for the selected provider.')
         if set(raw) - SERVICES - {'provider'}:
             _invalid('Do not mix nested provider profiles with top-level settings.')
+        if raw[chosen].get('provider', chosen) != chosen:
+            _invalid('Selected profile declares a different provider.')
         return chosen
-    if 'mapboxToken' in raw:
-        if (explicit or selected) not in (None, 'mapbox'):
-            _invalid('Mapbox credentials cannot be used by another provider.')
-        return 'mapbox'
     return explicit or selected
 
 
 def config_for_provider(raw, provider):
-    """Only expose the selected profile to the domain-specific validator."""
-    if not isinstance(raw, dict):
-        _invalid('Expected a configuration object.')
-    _config_selection(raw, provider)
+    """Copy only the already-resolved profile. Runtime validators may add authorized fields."""
     chosen = dict(raw.get(provider, raw))
-    if chosen.pop('provider', provider) != provider:
-        _invalid('Selected profile declares a different provider.')
-    if 'mapboxToken' in chosen:
-        if provider != 'mapbox' or 'token' in chosen:
-            _invalid('Use one Mapbox browser token field.')
-        chosen['token'] = chosen.pop('mapboxToken')
+    chosen.pop('provider', None)
     return chosen
+
+
+def merge_provider(provider, requested):
+    """Combine two explicit selections without choosing a default."""
+    for name in (provider, requested):
+        if name is not None and (not isinstance(name, str) or name not in SERVICES):
+            raise BuildError('UNKNOWN_PROVIDER', 'Unknown provider.', 'Choose a provider from the capability catalog.')
+    if requested and provider and requested != provider:
+        raise BuildError('PROVIDER_CONFLICT', 'The command and input select different providers.',
+                         'Align the provider options before generating.')
+    return provider or requested
 
 
 def resolve_provider(*, domain, effect, provider=None, requested=None, config=None,
@@ -66,21 +75,15 @@ def resolve_provider(*, domain, effect, provider=None, requested=None, config=No
     raw = {} if config is None else config
     if not isinstance(raw, dict):
         _invalid('Expected a configuration object.')
-    for name in (provider, requested):
-        if name is not None and (not isinstance(name, str) or name not in SERVICES):
-            raise BuildError('UNKNOWN_PROVIDER', 'Unknown provider.', 'Choose a provider from the capability catalog.')
-    if requested and provider and requested != provider:
-        raise BuildError('PROVIDER_CONFLICT', 'The command and input select different providers.',
-                         'Align the provider options before generating.')
-    chosen = _config_selection(raw, provider or requested)
+    chosen = _config_selection(raw, merge_provider(provider, requested))
     if domain not in DOMAINS:
         _invalid('Unknown visualization domain.')
     if token_env is not None and (not isinstance(token_env, str) or
                                   not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', token_env)):
         _invalid('Invalid browser credential environment variable name.')
-    # Retain the documented flat map --token-env shorthand for Mapbox.
-    if not chosen and domain == 'map' and token_env:
-        chosen = 'mapbox'
+    if token_env and not chosen:
+        raise BuildError('PROVIDER_REQUIRED', 'A credential variable does not select a map provider.',
+                         'Choose a provider in the command, spec, input or profile before using --token-env.')
     if not chosen and set(raw) - {'provider', 'timeout', 'interactive', 'basemap', 'style'}:
         _invalid('Provider-specific configuration requires an explicit provider.')
     catalog = CATALOG[domain]
@@ -93,6 +96,10 @@ def resolve_provider(*, domain, effect, provider=None, requested=None, config=No
         raise BuildError('PROVIDER_COMPONENT_REQUIRED',
                          f'No matching {output} implementation for {selected} in {domain}.',
                          'Preserve the requested service. Check its available effects and output formats.')
+    if domain == 'scene' and effect == 'narrative':
+        # The plan generator only chooses the target. Check field names here without reading credentials.
+        if set(raw.get(selected, raw)) - {'provider'} - _SCENE_FIELDS[selected]:
+            _invalid('Unknown scene settings. Use token for Mapbox, apiKey for MapTiler or ionToken for Cesium.')
     if token_env and selected in ('maplibre', 'static', 'globe.gl'):
         _invalid('The selected service does not accept a credential environment variable.')
     return selected
@@ -110,7 +117,7 @@ def resolve_map(spec, *, provider=None, config=None, token_env=None):
     if selected == 'amap':
         allowed.update({'serviceHost', 'showOversea'})
     if set(settings) - allowed:
-        _invalid('Settings not recognized for the selected map. Supply styles in the visual spec.')
+        _invalid('Unknown map settings. Use token for Mapbox, key for other commercial maps and styles in the visual spec.')
     field = entry.get('credential')
     if field in settings:
         if token_env:

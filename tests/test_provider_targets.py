@@ -5,6 +5,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -16,6 +17,8 @@ import build_scene_video
 import build_story_html
 import create_remotion_project
 import prepare_scene
+import build_visual_html
+import scene_plan
 from build_errors import BuildError
 from scene_plan import resolve_scene_target
 
@@ -57,7 +60,7 @@ class ProviderTargetTests(unittest.TestCase):
             prepare_scene.prepare({**source, 'provider': 'mapbox'}, provider='maplibre')
 
     def test_config_selects_the_same_provider_for_html_and_video(self):
-        config = self.write('settings.json', {'provider': 'mapbox', 'mapboxToken': 'pk.synthetic'})
+        config = self.write('settings.json', {'provider': 'mapbox', 'token': 'pk.synthetic'})
         page = build_scene_html.build(self.scene, self.root / 'scene.html', config_path=config)
         document = page.read_text(encoding='utf-8')
         data = json.loads(re.search(r'<script id="scene-data"[^>]*>(.*?)</script>', document).group(1))
@@ -67,6 +70,47 @@ class ProviderTargetTests(unittest.TestCase):
         self.assertEqual(manifest['provider'], data['provider'])
         runtime = json.loads((project / 'src/runtime-config.json').read_text(encoding='utf-8'))
         self.assertEqual(runtime, {'token': 'pk.synthetic'})
+
+    def test_scene_profile_rejects_retired_credentials(self):
+        config = self.write('old.json', {'provider': 'mapbox', 'mapboxToken': 'pk.synthetic'})
+        with self.assertRaises(BuildError) as error:
+            resolve_scene_target(self.scene, config_path=config)
+        self.assertEqual(error.exception.code, 'INVALID_PROVIDER_CONFIG')
+        source = {'metadata': {'dataCrs': 'wgs84'}, 'days': [{'stops': [{'coordinates': [0, 0]}]}]}
+        with self.assertRaises(BuildError) as error:
+            prepare_scene.prepare(source, config={'mapbox': {'mapboxToken': 'pk.synthetic'}})
+        self.assertEqual(error.exception.code, 'INVALID_PROVIDER_CONFIG')
+
+    def test_unified_scene_entry_resolves_input_and_settings_once(self):
+        request = self.write('request.json', {'domain': 'scene', 'effect': 'narrative', 'provider': 'mapbox'})
+        profile = self.write('profile.json', {'mapbox': {'token': 'pk.synthetic'}})
+        out = self.root / 'unified.html'
+        inputs = []
+        read_text = Path.read_text
+
+        def track(path, *args, **kwargs):
+            if path in (profile, self.scene):
+                inputs.append(path)
+            return read_text(path, *args, **kwargs)
+
+        with patch.object(Path, 'read_text', track), patch.object(
+            scene_plan, 'resolve_provider', wraps=scene_plan.resolve_provider
+        ) as resolver:
+            result = build_visual_html.build(self.scene, request, out, config_path=profile)
+        self.assertCountEqual(inputs, [self.scene, profile])
+        resolver.assert_called_once()
+        self.assertEqual(result['provider'], 'mapbox')
+        self.assertTrue(out.is_file())
+
+    def test_unified_scene_provider_must_agree_across_all_inputs(self):
+        request = self.write('request.json', {'domain': 'scene', 'effect': 'narrative', 'provider': 'mapbox'})
+        source = self.write('bound.json', {**self.spec, 'provider': 'maplibre'})
+        out = self.root / 'conflict.html'
+        for data, args in [(source, {}), (self.scene, {'provider': 'maplibre'})]:
+            with self.assertRaises(BuildError) as error:
+                build_visual_html.build(data, request, out, **args)
+            self.assertEqual(error.exception.code, 'PROVIDER_CONFLICT')
+            self.assertFalse(out.exists())
 
     def test_profile_resolution_only_embeds_the_selected_settings(self):
         config = self.write('profiles.json', {

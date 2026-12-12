@@ -22,7 +22,7 @@ layer.setFilter(feature => feature.properties.visible !== false);
 // 卸载时调用 layer.destroy()
 ```
 
-这四个适配器提供 `ready`、`legend`、`setData`、`setTheme`、`setFilter`、`inspect` 和 `destroy`。若需要一并创建地图，可先用 `map.projectMapData(data, {provider, region})` 取得视野定位副本，再传给 `map.createProviderMap(host, {provider, config, data: projected, theme, effect})`。返回的 `map` 和 `SDK` 用于挂载图层，图层输入仍传原始数据。卸载图层后再调用地图句柄的 `destroy()`。
+这四个适配器提供 `ready`、`legend`、`setData`、`setTheme`、`setFilter`、`inspect` 和 `destroy`。需要同时创建地图时，调用 `map.createProviderMap(host, {provider, config, region, data, theme, effect})`，传入已确认 WGS84 的原始规范化数据。地图内部计算显示坐标和初始视野。返回的 `map` 和 `SDK` 用于挂载图层，图层输入仍传原始数据。卸载图层后再调用地图句柄的 `destroy()`。
 
 ### GL 类的统一构造与公共方法
 

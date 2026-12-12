@@ -9,8 +9,8 @@ export {
   normalizeScene,
   sampleScene,
   sceneResourceUrl,
-  waitForSceneMapFrame,
 } from './scene-narrative.mjs';
+export {waitForSceneMapFrame} from '../../shared/map-frame.mjs';
 export {normalizeStory} from './story-timeline.mjs';
 export {itineraryGeoJSON, normalizeItinerary} from './travel-itinerary.mjs';
 

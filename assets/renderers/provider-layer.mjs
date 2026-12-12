@@ -5,7 +5,7 @@ import {mountNativeLayer} from './native.mjs';
 export function mountProviderLayer(map, {
   provider, SDK, region, data, effect, spec = {}, theme = 'dark', id,
   onPick = () => {}, onError = () => {},
-}) {
+}, initialProjection) {
   if (!map || !SDK) throw new Error('Pass an initialized provider map and its SDK');
   if (!spec || typeof spec !== 'object' || Array.isArray(spec) ||
       Object.hasOwn(spec, 'provider') || (spec.effect && spec.effect !== effect)) {
@@ -18,44 +18,53 @@ export function mountProviderLayer(map, {
     ? {...spec, effect: 'points', colorBy: 'category'}
     : {...spec, effect};
   let active, filter, disposed = false;
-  function replace(nextData, nextTheme) {
+  function replace(nextData, nextTheme, projection) {
     if (disposed) throw new Error('Layer is already destroyed');
     if (!['light','dark'].includes(nextTheme)) throw new Error('Unsupported theme');
-    const projected = projectMapData(nextData, {provider, region});
+    const projected = projection ?? projectMapData(nextData, {provider, region});
     const source = new Map(nextData.features.map(item => [item.id, item]));
-    const next = mountNativeLayer({
-      provider, map, SDK, data: projected, spec: {...style, theme: nextTheme}, onError,
-      onPick: result => {
-        if (disposed || active?.layer !== next) return;
-        const items = result.items.map(item => source.get(item.id)).filter(Boolean);
-        onPick({...result, effect, kind: 'features', items, count: items.length});
-      },
-    });
+    let next;
     try {
+      next = mountNativeLayer({
+        provider, map, SDK, data: projected, spec: {...style, theme: nextTheme},
+        onPick: result => {
+          if (disposed || active?.layer !== next) return;
+          const items = result.items.map(item => source.get(item.id)).filter(Boolean);
+          onPick({...result, effect, kind: 'features', items, count: items.length});
+        },
+      });
       if (filter) next.setFilter(item => filter(source.get(item.id)));
     } catch (error) {
-      next.destroy();
+      next?.destroy();
+      onError(error);
       throw error;
     }
     const previous = active;
-    active = {layer: next, source};
+    active = {layer: next, source, projected};
     data = nextData;
     theme = nextTheme;
     previous?.layer.destroy();
     return next.ready;
   }
-  replace(data, theme);
+  replace(data, theme, initialProjection);
   return {
     get ready() {return active.layer.ready;},
     get legend() {return active.layer.legend;},
     setData(next) {return replace(next, theme);},
-    setTheme(next) {return replace(data, next);},
+    setTheme(next) {return replace(data, next, active.projected);},
     setFilter(predicate = () => true) {
       if (disposed) return 0;
       if (typeof predicate !== 'function') throw new Error('Expected a feature predicate');
-      const count = active.layer.setFilter(item => predicate(active.source.get(item.id)));
-      filter = predicate;
-      return count;
+      try {
+        const count = active.layer.setFilter(item => predicate(active.source.get(item.id)));
+        filter = predicate;
+        return count;
+      } catch (error) {
+        // A failed SDK rollback invalidates the underlying overlays and their listeners.
+        if (active.layer.inspect().destroyed) disposed = true;
+        onError(error);
+        throw error;
+      }
     },
     inspect() {return {...active.layer.inspect(), id, effect, theme, destroyed: disposed};},
     destroy() {

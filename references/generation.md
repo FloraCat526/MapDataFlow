@@ -80,19 +80,17 @@ python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson -
 
 用户要求短片或动画叙事时，复杂时间数据和定制视觉优先用[原生 Remotion](remotion-narratives.md)及 `create_remotion_project.py`；已有 `scene.json` 用 `build_scene_video.py` 复用并实际渲染。scene 工程与 HTML 共享数据和地图采样，字幕/卡片布局并非自动像素一致；要求一致时还需对齐布局并比对同时间截图。工程生成不等于视频导出成功。保留媒体与地图许可，分享源工程前清除浏览器凭据；画面保留可见署名。
 
-镜头叙事与地图入口都支持命名配置 `{"mapbox":{"token":"<已授权的浏览器 Token>"}}`，也接受旧字段 `mapboxToken`。若 `scene.json` 已声明图商，页面 spec、命令行与配置必须匹配。只在本任务显式传入 `--token-env NAME` 时读取指定变量。
+镜头叙事与地图入口都支持命名配置 `{"mapbox":{"token":"<已授权的浏览器 Token>"}}`。若 `scene.json` 已声明图商，页面 spec、命令行与配置必须匹配。只在本任务显式传入 `--token-env NAME` 时读取指定变量。
 
-## Mapbox 兼容入口
+## 地图参数与图商选择
 
-Mapbox 已支持效果的底层参数见[图层实现](mapbox-recipes.md)。`assets/recipes/mapbox-layers.mjs` 与 `scripts/build_mapbox_html.py` 保留为兼容入口；新任务先从统一组件清单和生成入口开始。布局与选型仍由 Agent 决定。
+所有地图效果都通过 `build_visual_html.py` 生成。Mapbox 请显式选择 `--provider mapbox`，配置使用 `token`。矢量底图缺少浏览器 Token 时生成待授权页面。只有 `--token-env` 未明确选择图商时返回 `PROVIDER_REQUIRED`。参数细节见[Mapbox 图层实现](mapbox-recipes.md)。
 
-旧入口只生成 Mapbox。矢量底图缺 Token 时返回 `pending-key`，默认免 Key 任务使用上方统一入口。
+MapLibre 和 Mapbox 的普通地图可在 `alternatives` 中列出备选效果。主效果和备选项都使用同一套组件标识。例如，在带类别的点数据上使用 `{"effect":"points","title":"门店","description":"每个点代表一家门店。","alternatives":[{"effect":"category-points"}]}` 可切换统一颜色和分类颜色。
 
-## 历史接入辅助代码的边界
+底图配置可写入地图 spec 的 `basemap`，也可通过 `--basemap FILE` 传入独立 JSON 文件，二者选一。默认保护已存在的文件。明确需要重建同一页面时使用 `--overwrite`，生成器会先写好新页面，再替换已有页面。不得把输出指向数据、配置、场景引用的本地资源或符号链接。
 
-`assets/adapters/providers.mjs` 是保留兼容旧作品的北向二维 SDK 加载/投影封装，不包含各家原生数据图层，也未提供完整原生图层接入接口。它本身不是数据渲染器；原生路线不能照搬 project → 自绘流程。能力不足需要二维 Canvas 补充时，可核验这些接口后复用；当前封装锁定北向二维，不适合直接作为通用 3D/全平台补充层。新作品优先使用[统一生成器已支持的组合](providers.md)，未接入的组合再核查图商能力文档。
-
-复用 `assets/adapters/coords.mjs` 时，跨坐标系转换应显式传入已核实的 `region`。高德海外显示需另核实 `showOversea` 开关和 Key 权限，并查看真实底图。跨图商视野按地理范围恢复，不复制各家的 zoom 数字。
+坐标转换调用 `map.transformCoordinate`，跨坐标系转换需传入已核实的 `region`。高德海外显示还需核实 `showOversea` 和 Key 权限。视角控制与原生图层接入见[地图服务](providers.md)。
 
 ## 验收重点
 

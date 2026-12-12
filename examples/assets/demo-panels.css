@@ -58,22 +58,6 @@
 :root[data-demo-kind="extended"] .flight-legend button { padding: 7px 6px; font-size: 10px; }
 :root[data-demo-kind="extended"] .foot { margin-top: 10px; font-size: 10px; }
 
-/* Flight and hexagon demos with their own controls. */
-:root[data-demo-kind="effect"] body > aside {
-  top: 14px;
-  left: 14px;
-  width: min(240px, calc(100vw - 28px));
-  box-sizing: border-box;
-  max-height: calc(100dvh - 76px);
-  padding: 14px;
-}
-:root[data-demo-kind="effect"] aside h1 { margin-bottom: 8px; }
-:root[data-demo-kind="effect"] aside :is(button, select) { min-height: 30px; padding: 5px 8px; }
-:root[data-demo-kind="effect"] aside label { margin-top: 9px; }
-:root[data-demo-kind="effect"] aside small { font-size: 10px; line-height: 1.5; margin: 9px 0; }
-:root[data-demo-kind="effect"] #legend div { margin: 5px 0; }
-:root[data-demo-kind="effect"] #detail { font-size: 11px; line-height: 1.5; }
-
 /* Globe cards use a compact metric row and retain scrollable details. */
 :root[data-demo-kind="globe"] .panel {
   top: 16px;
@@ -146,15 +130,6 @@
     top: auto;
     bottom: 48px;
     left: 12px;
-    max-height: 32dvh;
-  }
-}
-@media (max-width: 900px) {
-  :root[data-demo-kind="effect"] body > aside {
-    top: auto;
-    bottom: 42px;
-    left: 12px;
-    right: auto;
     max-height: 32dvh;
   }
 }

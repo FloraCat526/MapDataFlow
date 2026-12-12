@@ -32,7 +32,14 @@ test('the installed Skill generates map, globe and scene pages and runs map and 
     run(process.execPath, [join(unpacked, 'package', 'bin', 'geo-data-viz.mjs'), 'install', '--dir', skills]);
     const scripts = join(skills, 'geo-data-viz', 'scripts');
     const components = join(skills, 'geo-data-viz', 'assets', 'components');
-    const {COMPONENTS, getCapabilities} = await import(pathToFileURL(join(components, 'index.mjs')));
+    const {COMPONENTS, getCapabilities, map: maps} = await import(pathToFileURL(join(components, 'index.mjs')));
+    for (const symbol of ['createProviderMap', 'createViz', 'createVizSwitcher', 'providerCrs',
+                          'projectMapData', 'transformCoordinate', 'mountRecipe', 'effectExplanation']) {
+      assert.equal(typeof maps[symbol], 'function', symbol);
+    }
+    assert.equal(maps.providerCrs('amap', 'mainland'), 'gcj02');
+    assert.equal(maps.providerCrs('baidu', 'overseas'), 'wgs84');
+    assert.match(maps.effectExplanation({effect: 'category-points'}), /类别/);
     const catalog = await getCapabilities();
     assert.deepEqual(catalog.map.providers.amap.heatWeights, ['count']);
     assert.equal(COMPONENTS.map.points.name, 'PointViz');
@@ -74,6 +81,26 @@ test('the installed Skill generates map, globe and scene pages and runs map and 
     assert.equal(profile.counts.validFeatures, 3);
     assert.equal(profile.counts.invalidRecords, 1);
 
+    // Both independently deployable video templates must work from the installed package.
+    const frame = 'src/runtime/shared/map-frame.mjs';
+    for (const [entry, inputPath] of [
+      ['create_remotion_project.py', join(profileDir, 'normalized.geojson')],
+      ['build_scene_video.py', join(repo, 'examples', 'specs', 'mountain-flyover.scene.json')],
+    ]) {
+      const folder = join(work, entry + '-project');
+      run('python3', [join(scripts, entry), inputPath, '--out-dir', folder]);
+      for (const file of [frame, 'scripts/record-render.mjs', 'tsconfig.json']) {
+        assert.ok((await readFile(join(folder, file))).length, file);
+      }
+      const scenePath = join(folder, 'src/runtime/components/scene/scene-narrative.mjs');
+      if (entry === 'build_scene_video.py') {
+        const module = await import(pathToFileURL(scenePath));
+        assert.equal(typeof module.sampleScene, 'function');
+      } else {
+        await assert.rejects(readFile(scenePath), {code: 'ENOENT'});
+      }
+    }
+
     const spec = join(work, 'visual-spec.json');
     await writeFile(spec, JSON.stringify({
       title: 'Store locations',
@@ -81,14 +108,14 @@ test('the installed Skill generates map, globe and scene pages and runs map and 
       effect: 'points',
       colorBy: 'category',
       unit: 'visits',
-      alternatives: [{effect: 'bubble'}],
+      alternatives: [{effect: 'bubble'}, {effect: 'category-points', pointRadius: 5}],
     }));
     const map = join(work, 'map.html');
     const result = JSON.parse(run('python3', [join(scripts, 'build_visual_html.py'),
       join(profileDir, 'normalized.geojson'), '--spec', spec, '--out', map,
     ]));
     assert.equal(result.provider, 'maplibre');
-    assert.deepEqual(result.effects, ['points', 'bubble']);
+    assert.deepEqual(result.effects, ['points', 'bubble', 'category-points']);
 
     const {version} = JSON.parse(await readFile(join(dirname(maplibreScript), '..', 'package.json'), 'utf8'));
     assert.equal(result.sdkVersion, version, 'Update the test SDK together with the generator SDK');
@@ -130,6 +157,28 @@ test('the installed Skill generates map, globe and scene pages and runs map and 
       await waitForMap({effect: 'bubble', filteredCount: 2});
       await page.locator('button[data-theme="light"]').click();
       await waitForMap({effect: 'bubble', filteredCount: 2, theme: 'light'});
+
+      const categoryTab = page.locator('[data-effect-index="2"]');
+      assert.doesNotMatch(await categoryTab.textContent(), /undefined/);
+      await categoryTab.click();
+      await waitForMap({effect: 'category-points', filteredCount: 2, theme: 'light'});
+
+      // Exercise the separate effects bundle from the installed Skill in the same browser.
+      const pulse = join(work, 'pulse.html');
+      await writeFile(spec, JSON.stringify({effect: 'pulse', title: '位置'}));
+      run('python3', [join(scripts, 'build_visual_html.py'), join(profileDir, 'normalized.geojson'),
+        '--spec', spec, '--out', pulse]);
+      await page.goto(pathToFileURL(pulse).href);
+      await page.waitForFunction(() => document.querySelector('#pause')?.onclick != null,
+        undefined, {timeout: 10000});
+      assert.equal(await page.locator('#status').textContent(), '');
+      const pause = page.locator('#pause');
+      const label = await pause.textContent();
+      await pause.click();
+      assert.notEqual(await pause.textContent(), label);
+      await pause.click();
+      assert.equal(await pause.textContent(), label);
+
       await page.goto(pathToFileURL(story).href);
       const waitForChapter = index => page.waitForFunction(title =>
         document.querySelector('#event-title')?.textContent === title,

@@ -32,23 +32,6 @@ test('the domain registries agree with the Python generators and keep flight sco
   }
 });
 
-test('legacy modules resolve to the same constructors and helpers', async () => {
-  const paths = {
-    visualizations: 'map/index',
-    'maplibre-effects': 'map/maplibre-effects',
-    'point-glow': 'map/point-glow',
-    'globe-effects': 'globe/index',
-    'travel-itinerary': 'scene/travel-itinerary',
-    'story-timeline': 'scene/story-timeline',
-    'scene-narrative': 'scene/scene-narrative',
-  };
-  for (const [old, current] of Object.entries(paths)) {
-    const legacy = await import('../assets/components/' + old + '.mjs');
-    const canonical = await import('../assets/components/' + current + '.mjs');
-    for (const name of Object.keys(canonical)) assert.equal(legacy[name], canonical[name], old + ': ' + name);
-  }
-});
-
 test('catalog entries refer to real components and preserve class names', async () => {
   const catalog = await getCapabilities();
   for (const [domain, registry] of Object.entries(COMPONENTS)) {

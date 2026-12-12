@@ -73,7 +73,7 @@ python3 SKILL_DIR/scripts/build_itinerary_html.py WORK/itinerary.json \
 用户要求影像或地形时可加 `--basemap WORK/basemap.json`，配置见[底图](basemaps.md)。需要相机、图片、旁白或 MP4 时，将这些已提供的站点、日期和真实/示意路径编排为[场景镜头数据](scene-narrative.md)，再用场景 HTML/视频入口；`TravelItineraryLayer` 自身仍负责交互行程浏览，不自动导出视频。
 
 ```js
-import {TravelItineraryLayer} from './travel-itinerary.mjs';
+import {TravelItineraryLayer} from './assets/components/scene/index.mjs';
 map.on('load', () => {
   const itinerary = new TravelItineraryLayer(map, {data, onSelect: stop => showDetails(stop)});
   itinerary.fit();

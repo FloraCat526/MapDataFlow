@@ -6,7 +6,6 @@ import hashlib
 import json
 import math
 import re
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -15,7 +14,7 @@ from build_errors import BuildError, diagnostic, read_object
 from build_scene_video import run_project
 from coordinate_contract import require_wgs84
 from provider_config import resolve_provider
-from scene_runtime import copy_scene_runtime
+from scene_runtime import copy_video_project
 
 ROOT = Path(__file__).resolve().parents[1]
 ISO_TIME = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$')
@@ -145,17 +144,7 @@ def build(data_path, out_dir, *, provider=None, mode='overview', data_crs=None, 
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.geo-remotion-', dir=out_dir.parent) as temporary:
         stage = Path(temporary) / 'project'
-        # Copy a maintained template, never workspace dependencies or generated outputs.
-        for relative in ('package.json', 'remotion.config.ts', 'tsconfig.json', 'gitignore.txt',
-                         'src/index.jsx', 'src/Composition.jsx', 'src/MapStage.jsx', 'src/timing.mjs',
-                         'scripts/record-render.mjs'):
-            target = stage / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / 'assets/remotion' / relative, target)
-        shutil.copyfile(ROOT / 'LICENSE', stage / 'LICENSE')
-        (stage / 'gitignore.txt').rename(stage / '.gitignore')
-        (stage / 'public').mkdir()
-        copy_scene_runtime(ROOT / 'assets', stage / 'src/runtime')
+        copy_video_project(ROOT, stage, 'remotion')
         for name, content in [('data.json', data), ('background.json', background), ('project-config.json', config)]:
             (stage / 'src' / name).write_text(json.dumps(content, ensure_ascii=False, allow_nan=False), encoding='utf-8')
         manifest = {'schemaVersion': 1, 'engine': 'remotion', 'template': 'native', 'provider': selected,

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Breaking change. Import `map`, `globe` and `scene` from `assets/components/index.mjs` or use the corresponding domain entry point. Use `map.createProviderMap` for SDK loading and camera controls, `map.createViz` for layers and `map.createVizSwitcher` for switching effects.
+- Generate map HTML with `scripts/build_visual_html.py DATA --spec REQUEST.json --out PAGE.html`. Put effect settings in the request. Select Mapbox explicitly and use `token` in its configuration or `--token-env NAME`. Separate map, Mapbox and effects commands have been removed.
+- Split map exports by renderer and share video configuration, frame readiness and render records across both video project generators.
+
 ## 0.4.0 — 2026-11-14
 
 - Add a native Remotion + MapLibre project generator for GeoJSON overviews, observed tracks, and timed event playback. Keep the existing scene JSON video workflow and ship both templates with the installer.

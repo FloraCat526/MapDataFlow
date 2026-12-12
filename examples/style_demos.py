@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 LINK = '<link rel="stylesheet" href="../assets/demo-panels.css">'
-STANDARD = {'housing', 'point-glow', 'imagery'}
+STANDARD = {'housing', 'point-glow'}
 
 
 def apply_demo_styles(root: Path, *, page_names=None):

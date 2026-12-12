@@ -49,7 +49,7 @@ python3 SKILL_DIR/scripts/build_visual_html.py WORK/stations.geojson \
 复制模块随作品分发（服务器须为 .mjs 提供 JavaScript MIME），或像导出脚本一样内嵌到 module script。按需加载 deck.gl，呼吸点无需它：
 
 ```js
-import {FlyLineViz} from './visualizations.mjs';
+import {FlyLineViz} from './assets/components/map/index.mjs';
 map.on('load', () => {
   const flights = new FlyLineViz(map, {
     provider: 'maplibre', data: routes, spec: {deck: window.deck},
@@ -60,7 +60,7 @@ map.on('load', () => {
 });
 ```
 
-示例页由 `examples/build_map.py` 从组件源码复制模块，勿单独维护第二份逻辑。新任务用统一 `build_visual_html.py` 生成；`build_effect_html.py` 保留为内部打包和旧作品兼容入口。
+示例中心由 `examples/build_map.py` 从同一组特效组件构建。通过 `scripts/build_visual_html.py` 生成独立页面，参数写在效果 spec 中。
 
 ## 雷达扫描 RadarScanViz
 
@@ -86,7 +86,7 @@ MapLibre 原生 `fill` / `fill-extrusion`，无需 deck.gl。WGS84 Point Feature
 本地等距近似投影：限定距原点 500 km 内、原点纬度不超过 75° 的区域数据；不是等面积全球网格。跨日期变更线或大范围数据先拆分或采用合适的地理索引方案，不宣称严格每平方公里密度。网格原点在筛选和调整边长时固定；setData 时重新确定。筛选后重新统计，但保留全量颜色域；调整边长后重新计算颜色域。
 
 ```js
-import {HexagonViz} from './visualizations.mjs';
+import {HexagonViz} from './assets/components/map/index.mjs';
 const hex = new HexagonViz(map, {data: points,
   spec: {cellSize: 500, aggregation: 'sum', valueField: 'capacity',
     heightScale: .03, mode: 'flat'},

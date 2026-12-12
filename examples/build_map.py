@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 
 from build_visual_html import build as build_visual
-from visual_bundle import bundle_visualizations
+from visual_bundle import bundle_effects
 
 ROOT = Path(__file__).resolve().parent
 
@@ -142,12 +142,8 @@ def build_point_glow():
         (ROOT / 'maps/point-glow.html').write_bytes(output.read_bytes())
 
 
-def build_extended():
-    build_point_glow()
-    (ROOT / 'assets/visualizations.js').write_text(bundle_visualizations(ROOT.parent), encoding='utf-8')
-    return ['point-glow', *(build_case(key).stem for key, *_ in CASES)]
-
-
 def build():
     build_housing()
-    return ['housing', *build_extended()]
+    build_point_glow()
+    (ROOT / 'assets/visualizations.js').write_text(bundle_effects(ROOT.parent, standalone=False), encoding='utf-8')
+    return ['housing', 'point-glow', *(build_case(key).stem for key, *_ in CASES)]

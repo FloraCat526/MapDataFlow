@@ -41,7 +41,7 @@
 
 ## 海外数据的接入门槛与实测
 
-- 使用包内适配器时，将布尔值 `showOversea: true` 放入传给 `createProvider('amap', ...)` 的运行配置；适配器会转交给 `AMap.Map`，默认保持关闭。
+- 使用包内适配器时，将布尔值 `showOversea: true` 放入传给 `map.createProviderMap(host, {provider: 'amap', config, region: 'overseas', data})` 的运行配置；适配器会转交给 `AMap.Map`，默认保持关闭。
 - 新加坡、意大利等海外案例，除 JSAPI Key 和安全配置外，还需世界地图能力。创建 `AMap.Map` 时显式设置 `showOversea:true`；这只是启用开关，不会给 Key 自动开通权限。官方将世界地图列为高级能力，通过工单申请：[世界地图指南](https://lbs.amap.com/api/javascript-api-v2/guide/map/world-map)。官方页面的完整示例可核对 `showOversea` 参数。
 - **`complete` 不代表底图可用**：2026-09-13 使用用户提供的 Key / securityJsCode，本地 JSAPI 2.0 的北京底图实际显示道路与标注；新加坡未开 `showOversea` 时仅显示网格，但仍触发 `complete`，且 89 条原生 Polyline 可画。开启后 SDK 返回 `FlyDataAuthTask error: INSUFFICIENT_PRIVILEGES`，因此这组 Key 未通过海外底图验收。不能把“覆盖物可见 + complete”记成地图成功。
 - 此情况下保持已有供应商的可用结果，报告海外能力未获准；不要把新加坡数据移动到中国、伪造背景、或把空网格当成海外地图。Key 获得权限后，再验收海外真实底图和 A→B→A 状态保留。

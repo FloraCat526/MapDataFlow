@@ -1,3 +1,4 @@
+import {requireWgs84} from '../shared/crs.mjs';
 import {colorMapping} from '../shared/color-scale.mjs';
 export const HEAT_STOPS = Object.freeze([[0,'rgba(36,70,150,0)'],[0.12,'rgba(46,110,220,0.25)'],[0.32,'rgba(28,180,220,0.65)'],[0.55,'rgba(60,215,168,0.85)'],[0.70,'rgba(245,219,96,0.95)'],[0.84,'rgba(250,145,66,0.98)'],[0.94,'rgba(225,70,65,1)'],[1,'rgba(225,70,65,1)']].map(stop=>Object.freeze(stop)));
 // Estimate overlap on a Mercator grid once from the full dataset. The resulting
@@ -55,7 +56,7 @@ export function prepareRecipe(data, spec, prefix = 'geo-viz') {
   const supported = {points:['Point'], 'point-color':['Point'], bubble:['Point'], cluster:['Point'], heatmap:['Point'], line:['LineString','MultiLineString'], fill:['Polygon','MultiPolygon'], extrusion:['Polygon','MultiPolygon']};
   if (!supported[spec.effect]) throw Error('Unknown recipe effect');
   if (data.type !== 'FeatureCollection' || !Array.isArray(data.features) || !data.features.length) throw Error('No features to render');
-  if (data.metadata?.dataCrs !== 'wgs84') throw Error('Recipe requires verified WGS84 data');
+  requireWgs84(data);
   const lookup = new Map();
   const features = data.features.map(f => {
     if (!supported[spec.effect].includes(f.geometry?.type)) throw Error('Geometry does not match recipe; explicitly transform or select a layer first');
@@ -172,7 +173,7 @@ function reserveRecipeNamespace(map, requested, fallback, layerSuffixes) {
   }};
 }
 
-export function mountRecipe(map, data, spec, {prefix:requested,defaultPrefix='geo-viz',onPick=()=>{},onError=()=>{},provider='mapbox',pointSupplement=false,extraLayerSuffixes=[]}={}) {
+export function mountRecipe(map, data, spec, {prefix:requested,defaultPrefix='geo-viz',onPick=()=>{},onError=()=>{},provider='maplibre',pointSupplement=false,extraLayerSuffixes=[]}={}) {
   if (!['mapbox','maplibre'].includes(provider)) throw Error('Unsupported GL provider');
   if(spec.blendMode==='additive'&&!pointSupplement)throw Error('Use PointViz/createViz for additive points; native circle layers alone cannot render additive blending');
   const base = requested ?? defaultPrefix;
@@ -332,6 +333,32 @@ export function mountRecipe(map, data, spec, {prefix:requested,defaultPrefix='ge
     throw error;
   }
   ready.then(ok=>{if(ok && !disposed)startEntrance();});
+  function applyRecipePaint(layers) {
+    for (const layer of layers) if (getOwnedLayer(layer.id)) {
+      for (const [key, value] of Object.entries(layer.paint)) map.setPaintProperty(layer.id, key, value);
+    }
+  }
+  // Publish new state only after the SDK accepts the data and appearance.
+  function replaceRecipe(next, nextData, nextSpec, features) {
+    const visible = {...next.source.data, features};
+    const source = getOwnedSource();
+    if (!entranceFinished) finishEntrance();
+    if (source) {
+      source.setData(visible);
+      try {
+        applyRecipePaint(next.layers);
+      } catch (error) {
+        source.setData(current);
+        applyRecipePaint(recipe.layers);
+        throw error;
+      }
+    }
+    data = nextData;
+    spec = nextSpec;
+    recipe = next;
+    current = visible;
+    revision++;
+  }
   return {
     ready,
     get legend(){return recipe.legend;},
@@ -342,20 +369,14 @@ export function mountRecipe(map, data, spec, {prefix:requested,defaultPrefix='ge
       const keep=new Set(current.features.map(f=>f.properties.viz_id));
       const next=prepareRecipe(data,{...spec,theme},prefix);
       for(const f of next.source.data.features)f.properties.selected=selected.has(f.properties.viz_id);
-      if(!entranceFinished)finishEntrance();
-      recipe=next;spec={...spec,theme};current={...next.source.data,features:next.source.data.features.filter(f=>keep.has(f.properties.viz_id))};revision++;
-      getOwnedSource()?.setData(current);
-      for(const l of recipe.layers)if(getOwnedLayer(l.id))for(const [property,value] of Object.entries(l.paint))map.setPaintProperty(l.id,property,value);
+      replaceRecipe(next,data,{...spec,theme},next.source.data.features.filter(f=>keep.has(f.properties.viz_id)));
     },
     setData(nextData){
       if(disposed)return;
       const next=prepareRecipe(nextData,spec,prefix);
       const visible=next.source.data.features.filter(f=>activeFilter(next.lookup.get(f.properties.viz_id)));
       for(const f of next.source.data.features)f.properties.selected=selected.has(f.properties.viz_id);
-      if(!entranceFinished)finishEntrance();
-      data=nextData;recipe=next;current={...next.source.data,features:visible};revision++;
-      getOwnedSource()?.setData(current);
-      for(const l of recipe.layers)if(getOwnedLayer(l.id))for(const [property,value] of Object.entries(l.paint))map.setPaintProperty(l.id,property,value);
+      replaceRecipe(next,nextData,spec,visible);
       return visible.length;
     },
     inspect(){
@@ -365,43 +386,26 @@ export function mountRecipe(map, data, spec, {prefix:requested,defaultPrefix='ge
         registered:!disposed && source?.type==='geojson' && layers.every(l=>l.actualType===l.expectedType && l.actualType!=='custom')};
     },
     setSelected(ids=[]){
-      if(disposed)return;selected=new Set(ids);
-      for(const f of recipe.source.data.features)f.properties.selected=selected.has(f.properties.viz_id);
-      getOwnedSource()?.setData(current);
+      if(disposed)return;
+      const next = new Set(ids);
+      const mark = selection => {
+        for (const f of recipe.source.data.features) f.properties.selected = selection.has(f.properties.viz_id);
+      };
+      mark(next);
+      try {getOwnedSource()?.setData(current);}
+      catch (error) {mark(selected);throw error;}
+      selected = next;
     },
     setFilter(predicate=()=>true){
       if(disposed)return;
       if(typeof predicate!=='function')throw Error('Filter must be a function');
       const next=recipe.source.data.features.filter(f=>predicate(recipe.lookup.get(f.properties.viz_id)));
+      const visible={type:'FeatureCollection',features:next};
+      getOwnedSource()?.setData(visible);
       activeFilter=predicate;
-      current={type:'FeatureCollection',features:next};revision++;
-      getOwnedSource()?.setData(current);
+      current=visible;revision++;
       return next.length;
     },
     destroy(){dispose(true);}
-  };
-}
-
-
-// A pending candidate never destroys the visible layer. Latest request wins.
-export function createRecipeSwitcher(map, data, options={}) {
-  let active=null, pending=null, sequence=0, disposed=false;
-  return {
-    get active(){return active;},
-    async show(spec) {
-      if(disposed)return null;
-      const request=++sequence;
-      pending?.destroy();pending=null;
-      const candidate=mountRecipe(map,data,spec,{...options,onPick:result=>{if(active===candidate)options.onPick?.(result);},prefix:`${options.prefix || 'geo-viz'}-${request}`});
-      pending=candidate;
-      let timer;
-      const ok=await Promise.race([candidate.ready,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),options.timeoutMs ?? 15000);})]);
-      clearTimeout(timer);
-      if(disposed || request!==sequence){candidate.destroy();return null;}
-      pending=null;
-      if(!ok){candidate.destroy();throw Error('New map layer did not become ready; previous layer retained.');}
-      const previous=active;active=candidate;previous?.destroy();return active;
-    },
-    destroy(){disposed=true;sequence++;pending?.destroy();active?.destroy();pending=null;active=null;}
   };
 }

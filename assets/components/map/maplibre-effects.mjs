@@ -1,4 +1,5 @@
 /** MapDataFlow — MIT. MapLibre-only effects; deck.gl is injected, never loaded implicitly. */
+import {requireWgs84} from '../../shared/crs.mjs';
 export const EFFECT_VERSIONS = Object.freeze({maplibre:'5.24.0',deck:'9.1.14'});
 const fc=features=>({type:'FeatureCollection',features});
 const point=(coordinates,properties)=>({type:'Feature',geometry:{type:'Point',coordinates},properties});
@@ -8,6 +9,7 @@ function filterPredicate(predicate){if(typeof predicate!=='function')throw Error
 function themeName(theme){if(!['dark','light'].includes(theme))throw Error('Unknown theme');return theme;}
 function pointFeatures(data,label,extra=()=>({})){
  if(data?.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error('Expected Point FeatureCollection');
+ requireWgs84(data, {optional: true});
  return data.features.map((f,i)=>{if(f.geometry?.type!=='Point')throw Error(`${label} requires points`);coordinate(f.geometry.coordinates);return point([...f.geometry.coordinates],{...f.properties,__effectIndex:i,...extra(i)});});
 }
 // Geodesic ground path, unwrapped across the antimeridian; height is illustrative, in metres.
@@ -30,51 +32,156 @@ class EffectClock{
  destroy(){this.destroyed=true;this.sync();document.removeEventListener('visibilitychange',this.visibility);this.media.removeEventListener('change',this.motion);}
 }
 function check(map,provider,id){if(provider!=='maplibre')throw Error('Use the selected provider’s native or official visualization implementation');if(!map?.isStyleLoaded())throw Error('Create effects after MapLibre style load');if(!/^[a-zA-Z][\w-]*$/.test(id))throw Error('Invalid effect ID');}
-function removeOwned(map,layers,sources){for(const id of [...layers].reverse())if(map.getLayer(id))map.removeLayer(id);for(const id of sources)if(map.getSource(id))map.removeSource(id);}
+// A replacement style can reuse our IDs. Check source identity and layer ownership
+// before drawing, picking, updating, or removing anything in the new style.
+let nextEffectOwner = 0;
+class EffectResources {
+ constructor(map) {
+  this.map = map;
+  this.owner = ++nextEffectOwner;
+  this.sources = new Map();
+  this.layers = [];
+ }
+ addSource(id, definition) {
+  this.map.addSource(id, definition);
+  const source = this.map.getSource(id);
+  if (!source) throw Error('Failed to add effect source ' + id);
+  this.sources.set(id, source);
+ }
+ addLayer(layer) {
+  this.map.addLayer({...layer, metadata:{mapDataFlowEffect:this.owner}});
+  if (!this.ownsLayer(layer.id)) throw Error('Failed to add effect layer ' + layer.id);
+  this.layers.push(layer.id);
+ }
+ ownsLayer(id) {
+  return this.map.getLayer(id)?.metadata?.mapDataFlowEffect === this.owner;
+ }
+ current() {
+  for (const [id, source] of this.sources) if (this.map.getSource(id) !== source) return false;
+  return this.layers.every(id => this.ownsLayer(id));
+ }
+ clear() {
+  for (const id of this.layers.reverse()) if (this.ownsLayer(id)) this.map.removeLayer(id);
+  for (const [id, source] of this.sources) if (this.map.getSource(id) === source) this.map.removeSource(id);
+ }
+}
+
+// Find a seam outside the routes, including routes travelling in opposite directions
+// across the date line. Align only the display paths, preserving the original OD rows.
+function alignFlightPaths(rows) {
+ if (!rows.length) return;
+ const intervals = [];
+ for (const {path} of rows) {
+  // Longitudes along each non-polar great circle are already unwrapped and monotonic.
+  const start = path[0][0], end = path.at(-1)[0];
+  const west = ((Math.min(start, end) % 360) + 360) % 360;
+  const east = west + Math.abs(end - start);
+  intervals.push([west, Math.min(360, east)]);
+  if (east > 360) intervals.push([0, east - 360]);
+ }
+ intervals.sort((a,b) => a[0] - b[0]);
+ let limit = 0, gap = 0, seam = intervals[0][0];
+ for (let i = 0; i < intervals.length; i++) {
+  limit = Math.max(limit, intervals[i][1]);
+  const next = intervals[i + 1]?.[0] ?? intervals[0][0] + 360;
+  if (next - limit > gap) {gap = next - limit; seam = next % 360;}
+ }
+ if (seam >= 180) seam -= 360;
+ for (const row of rows) {
+  const first = row.path[0], last = row.path.at(-1);
+  const shift = 360 * Math.ceil((seam - Math.min(first[0], last[0]) - 1e-9) / 360);
+  if (shift) for (const p of row.path) p[0] += shift;
+  row.source = first.slice(0, 2);
+  row.target = last.slice(0, 2);
+ }
+}
+
+function flightBounds(rows) {
+ if (!rows.length) return null;
+ let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
+ for (const row of rows) for (const [lng, lat] of row.path) {
+  west = Math.min(west, lng); east = Math.max(east, lng);
+  south = Math.min(south, lat); north = Math.max(north, lat);
+ }
+ return [[west, south], [east, north]];
+}
+
 export class FlightLayer{
  constructor(map,{provider='maplibre',id='geo-flights',deck,data=[],duration=6500,trailLength=.2,heightRatio=.12,theme='dark',onPick=()=>{}}={}){
  check(map,provider,id);if(['MapboxOverlay','PathLayer','TripsLayer','ScatterplotLayer'].some(name=>typeof deck?.[name]!=='function'))throw Error('Load pinned deck.gl with MapboxOverlay, PathLayer, TripsLayer and ScatterplotLayer before FlightLayer');if(!Number.isFinite(duration)||duration<1000||!Number.isFinite(trailLength)||trailLength<=0||trailLength>1)throw Error('Invalid timing');
  this.map=map;this.id=id;this.deck=deck;this.duration=duration;this.trailLength=trailLength;this.heightRatio=heightRatio;this.theme=themeName(theme);this.onPick=onPick;this.predicate=()=>true;this.destroyed=false;this.hover=null;
- this.input=structuredClone(data);this.rows=normalizeFlights(this.input,{heightRatio});this.originalById=new Map(this.input.map(r=>[String(r.id),r]));this.overlay=new deck.MapboxOverlay({interleaved:false,layers:[]});
- try{map.addControl(this.overlay);this.overlayAdded=true;this.clock=new EffectClock(t=>this.draw(t));this.rebuild();this.clock.sync();this.remove=()=>this.destroy();map.on('remove',this.remove);}
+ this.overlay=new deck.MapboxOverlay({interleaved:false,layers:[]});
+ try{map.addControl(this.overlay);this.overlayAdded=true;this.clock=new EffectClock(t=>this.draw(t));this.setData(data);this.clock.sync();this.remove=()=>this.destroy();map.on('remove',this.remove);}
  catch(error){this.clock?.destroy();if(this.remove)map.off('remove',this.remove);if(this.overlayAdded)map.removeControl(this.overlay);throw error;}
  }
- rebuild(){this.visible=this.rows.filter(r=>this.predicate(this.originalById.get(r.id)));this.trips=this.visible.flatMap(r=>[-1,0,1].map(c=>({...r,timestamps:r.path.map((_,i)=>(i/(r.path.length-1)+r.offset+c)*this.duration)})));this.draw(this.clock.time);return this.visible.length;}
- setData(data){if(this.destroyed)return;const input=structuredClone(data),rows=normalizeFlights(input,{heightRatio:this.heightRatio}),originalById=new Map(input.map(r=>[String(r.id),r]));rows.filter(r=>this.predicate(originalById.get(r.id)));this.input=input;this.rows=rows;this.originalById=originalById;return this.rebuild();}
- setFilter(predicate=()=>true){if(this.destroyed)return;filterPredicate(predicate);this.rows.filter(r=>predicate(this.originalById.get(r.id)));this.predicate=predicate;this.hover=null;return this.rebuild();}
+ rebuild(rows, originalById, predicate) {
+  const visible = rows.filter(r => predicate(originalById.get(r.id)));
+  const trips = visible.flatMap(r => [-1, 0, 1].map(c => ({
+   ...r, timestamps:r.path.map((_, i) => (i / (r.path.length - 1) + r.offset + c) * this.duration),
+  })));
+  const origins = [...new Map(visible.map(r => [r.source.join(','), r.source])).values()];
+  const state = {rows, originalById, predicate, visible, trips, origins, bounds:flightBounds(visible), hover:null};
+  this.draw(this.clock.time, state);
+  Object.assign(this, state);
+  return visible.length;
+ }
+ setData(data) {
+  if (this.destroyed) return;
+  const input = structuredClone(data);
+  const rows = normalizeFlights(input, {heightRatio:this.heightRatio});
+  alignFlightPaths(rows);
+  return this.rebuild(rows, new Map(input.map(r => [String(r.id), r])), this.predicate);
+ }
+ setFilter(predicate = () => true) {
+  if (this.destroyed) return;
+  return this.rebuild(this.rows, this.originalById, filterPredicate(predicate));
+ }
  setTheme(theme){this.theme=themeName(theme);if(!this.destroyed)this.draw(this.clock.time);}
- draw(time){if(this.destroyed)return;const {PathLayer,TripsLayer,ScatterplotLayer}=this.deck,t=time%this.duration,dim=r=>this.hover&&r.id!==this.hover?.id? .12:1;
+ draw(time, {visible, trips, origins, hover} = this){if(this.destroyed)return;const {PathLayer,TripsLayer,ScatterplotLayer}=this.deck,t=time%this.duration,dim=r=>hover&&r.id!==hover?.id? .12:1;
  const colors=(r,alpha)=>[...r.color.map(v=>this.theme==='light'?Math.round(v*.6):v),Math.round(alpha*dim(r))],onHover=info=>{const next=info.object??null;if(next?.id!==this.hover?.id){this.hover=next;this.draw(this.clock.time);}},onClick=info=>info.object&&this.onPick(this.originalById.get(info.object.id));
  const parameters={depthWriteEnabled:false,depthCompare:'always'};
- const common={parameters,billboard:true,data:this.visible,getPath:r=>r.path,widthUnits:'pixels',jointRounded:true,capRounded:true};
- const origins=[...new Map(this.visible.map(r=>[r.source.join(','),r.source])).values()];
+ const common={parameters,billboard:true,data:visible,getPath:r=>r.path,widthUnits:'pixels',jointRounded:true,capRounded:true};
  this.overlay.setProps({layers:[
- new PathLayer({...common,id:this.id+'-glow',getColor:r=>colors(r,25),getWidth:5,pickable:false,updateTriggers:{getColor:[this.hover?.id,this.theme]}}),
- new PathLayer({...common,id:this.id+'-paths',getColor:r=>colors(r,this.theme==='light'?110:85),getWidth:1.1,pickable:true,onHover,onClick,updateTriggers:{getColor:[this.hover?.id,this.theme]}}),
- new TripsLayer({parameters,billboard:true,id:this.id+'-trails',data:this.trips,getPath:r=>r.path,getTimestamps:r=>r.timestamps,getColor:r=>colors(r,255),getWidth:1.5,widthUnits:'pixels',currentTime:t,trailLength:this.duration*this.trailLength,fadeTrail:true,capRounded:true,jointRounded:true,pickable:false,updateTriggers:{getColor:[this.hover?.id,this.theme]}}),
- new ScatterplotLayer({parameters,id:this.id+'-ends',data:this.visible,getPosition:r=>r.target,getFillColor:r=>colors(r,this.hover?.id===r.id?230:130),radiusUnits:'pixels',getRadius:r=>this.hover?.id===r.id?4:3.2,stroked:false,pickable:true,onHover,onClick,updateTriggers:{getFillColor:[this.hover?.id,this.theme],getRadius:[this.hover?.id]}}),
+ new PathLayer({...common,id:this.id+'-glow',getColor:r=>colors(r,25),getWidth:5,pickable:false,updateTriggers:{getColor:[hover?.id,this.theme]}}),
+ new PathLayer({...common,id:this.id+'-paths',getColor:r=>colors(r,this.theme==='light'?110:85),getWidth:1.1,pickable:true,onHover,onClick,updateTriggers:{getColor:[hover?.id,this.theme]}}),
+ new TripsLayer({parameters,billboard:true,id:this.id+'-trails',data:trips,getPath:r=>r.path,getTimestamps:r=>r.timestamps,getColor:r=>colors(r,255),getWidth:1.5,widthUnits:'pixels',currentTime:t,trailLength:this.duration*this.trailLength,fadeTrail:true,capRounded:true,jointRounded:true,pickable:false,updateTriggers:{getColor:[hover?.id,this.theme]}}),
+ new ScatterplotLayer({parameters,id:this.id+'-ends',data:visible,getPosition:r=>r.target,getFillColor:r=>colors(r,hover?.id===r.id?230:130),radiusUnits:'pixels',getRadius:r=>hover?.id===r.id?4:3.2,stroked:false,pickable:true,onHover,onClick,updateTriggers:{getFillColor:[hover?.id,this.theme],getRadius:[hover?.id]}}),
  new ScatterplotLayer({parameters,id:this.id+'-origins',data:origins,getPosition:r=>r,getFillColor:this.theme==='light'?[30,64,175]:[240,249,255],radiusUnits:'pixels',getRadius:5,stroked:true,getLineColor:[56,189,248],lineWidthUnits:'pixels',getLineWidth:2})]});
  }
  pause(){this.clock.pause();}play(){if(!this.destroyed)this.clock.play();}
- inspect(){return {id:this.id,effect:'flight',provider:'maplibre',rendererOwner:'third-party',library:'deck.gl',version:EFFECT_VERSIONS.deck,types:['PathLayer','TripsLayer','ScatterplotLayer'],fallbackReason:'Elevated 3D arcs and fading trails beyond the bundled native 2D recipe',count:this.visible.length,paused:this.clock.paused,destroyed:this.destroyed};}
+ inspect(){return {id:this.id,effect:'flight',bounds:this.bounds?.map(pair=>[...pair])??null,provider:'maplibre',rendererOwner:'third-party',library:'deck.gl',version:EFFECT_VERSIONS.deck,types:['PathLayer','TripsLayer','ScatterplotLayer'],fallbackReason:'Elevated 3D arcs and fading trails beyond the bundled native 2D recipe',count:this.visible.length,paused:this.clock.paused,destroyed:this.destroyed};}
  destroy(){if(this.destroyed)return;this.destroyed=true;this.clock.destroy();this.map.off('remove',this.remove);this.map.removeControl(this.overlay);}
 }
 export class PulsePointLayer{
  constructor(map,{provider='maplibre',id='geo-pulse',data=fc([]),color='#38bdf8',radius=4,theme='dark',onPick=()=>{}}={}){
  check(map,provider,id);if(!Number.isFinite(radius)||radius<=0||radius>100)throw Error('radius must be a finite pixel value in (0, 100]');if(!Array.isArray(color))rgb(color);else if(!color.length)throw Error('Color expression must not be empty');this.map=map;this.id=id;this.color=color;this.radius=radius;this.theme=themeName(theme);this.onPick=onPick;this.destroyed=false;this.predicate=()=>true;this.input=structuredClone(data);this.rows=pointFeatures(this.input,'PulsePointLayer',i=>({__pulseOffset:(i*.61803398875)%1}));this.layerIds=[id+'-halo',id+'-core'];if(map.getSource(id)||this.layerIds.some(x=>map.getLayer(x)))throw Error('Effect ID already exists');
+ this.resources=new EffectResources(map);
  try{
- map.addSource(id,{type:'geojson',data:fc([])});map.addLayer({id:this.layerIds[0],type:'circle',source:id,paint:{'circle-color':color,'circle-radius':16,'circle-opacity':.12,'circle-stroke-color':color,'circle-stroke-width':1,'circle-stroke-opacity':.35}});map.addLayer({id:this.layerIds[1],type:'circle',source:id,paint:{'circle-color':color,'circle-radius':radius,'circle-stroke-width':1,'circle-stroke-color':theme==='light'?'#fff':'#132133'}});
- this.click=e=>{const hit=map.queryRenderedFeatures(e.point,{layers:[this.layerIds[1]]})[0];if(hit)this.onPick(this.input.features[Number(hit.properties.__effectIndex)]);};map.on('click',this.click);this.clock=new EffectClock(t=>this.draw(t));this.rebuild();this.clock.sync();this.remove=()=>this.destroy();map.on('remove',this.remove);
- }catch(error){this.clock?.destroy();if(this.click)map.off('click',this.click);if(this.remove)map.off('remove',this.remove);removeOwned(map,this.layerIds,[id]);throw error;}
+ this.resources.addSource(id,{type:'geojson',data:fc([])});this.resources.addLayer({id:this.layerIds[0],type:'circle',source:id,paint:{'circle-color':color,'circle-radius':16,'circle-opacity':.12,'circle-stroke-color':color,'circle-stroke-width':1,'circle-stroke-opacity':.35}});this.resources.addLayer({id:this.layerIds[1],type:'circle',source:id,paint:{'circle-color':color,'circle-radius':radius,'circle-stroke-width':1,'circle-stroke-color':theme==='light'?'#fff':'#132133'}});
+ this.click=e=>{if(this.destroyed||!this.resources.current())return;const hit=map.queryRenderedFeatures(e.point,{layers:[this.layerIds[1]]})[0];if(hit)this.onPick(this.input.features[Number(hit.properties.__effectIndex)]);};map.on('click',this.click);this.clock=new EffectClock(t=>this.draw(t));this.rebuild();this.clock.sync();this.remove=()=>this.destroy();map.on('remove',this.remove);
+ }catch(error){this.clock?.destroy();if(this.click)map.off('click',this.click);if(this.remove)map.off('remove',this.remove);this.resources.clear();throw error;}
  }
- rebuild(){this.visible=this.rows.filter(f=>this.predicate(this.input.features[f.properties.__effectIndex]));this.map.getSource(this.id).setData(fc(this.visible));this.draw(this.clock.time);return this.visible.length;}
- setData(data){if(this.destroyed)return;const input=structuredClone(data),rows=pointFeatures(input,'PulsePointLayer',i=>({__pulseOffset:(i*.61803398875)%1}));rows.filter(f=>this.predicate(input.features[f.properties.__effectIndex]));this.input=input;this.rows=rows;return this.rebuild();}
- setFilter(predicate=()=>true){if(this.destroyed)return;filterPredicate(predicate);this.rows.filter(f=>predicate(this.input.features[f.properties.__effectIndex]));this.predicate=predicate;return this.rebuild();}
- draw(time){if(this.destroyed)return;const t=['%', ['+',['get','__pulseOffset'],time/2400],1],id=this.layerIds[0];this.map.setPaintProperty(id,'circle-radius',['+',this.radius,['*',t,20]]);this.map.setPaintProperty(id,'circle-opacity',['*',['-',1,t],.2]);this.map.setPaintProperty(id,'circle-stroke-opacity',['*',['-',1,t],.5]);}
- setTheme(theme){this.theme=themeName(theme);if(!this.destroyed)this.map.setPaintProperty(this.layerIds[1],'circle-stroke-color',theme==='light'?'#fff':'#132133');}
+ rebuild(input=this.input, rows=this.rows, predicate=this.predicate) {
+  const visible = rows.filter(f => predicate(input.features[f.properties.__effectIndex]));
+  this.map.getSource(this.id).setData(fc(visible));
+  Object.assign(this, {input, rows, predicate, visible});
+  this.draw(this.clock.time);
+  return visible.length;
+ }
+ setData(data) {
+  if (this.destroyed || !this.resources.current()) return;
+  const input = structuredClone(data);
+  return this.rebuild(input, pointFeatures(input, 'PulsePointLayer', i => ({__pulseOffset:(i*.61803398875)%1})));
+ }
+ setFilter(predicate = () => true) {
+  if (this.destroyed || !this.resources.current()) return;
+  return this.rebuild(this.input, this.rows, filterPredicate(predicate));
+ }
+ draw(time){if(this.destroyed||!this.resources.current())return;const t=['%', ['+',['get','__pulseOffset'],time/2400],1],id=this.layerIds[0];this.map.setPaintProperty(id,'circle-radius',['+',this.radius,['*',t,20]]);this.map.setPaintProperty(id,'circle-opacity',['*',['-',1,t],.2]);this.map.setPaintProperty(id,'circle-stroke-opacity',['*',['-',1,t],.5]);}
+ setTheme(theme){this.theme=themeName(theme);if(!this.destroyed&&this.resources.current())this.map.setPaintProperty(this.layerIds[1],'circle-stroke-color',theme==='light'?'#fff':'#132133');}
  pause(){this.clock.pause();}play(){if(!this.destroyed)this.clock.play();}
  inspect(){return {id:this.id,effect:'pulse',provider:'maplibre',rendererOwner:'provider-native',types:['circle'],count:this.visible.length,paused:this.clock.paused,destroyed:this.destroyed};}
- destroy(){if(this.destroyed)return;this.destroyed=true;this.clock.destroy();this.map.off('remove',this.remove);this.map.off('click',this.click);removeOwned(this.map,this.layerIds,[this.id]);}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.clock.destroy();this.map.off('remove',this.remove);this.map.off('click',this.click);this.resources.clear();}
 }
 
 // Visual scan around known Point locations. The radius is a display parameter,
@@ -106,26 +213,36 @@ export class RadarScanLayer{
   this.sources=[id+'-scan',id+'-static'];this.layerIds=[id+'-sector',id+'-rings',id+'-beam-glow',id+'-beam',id+'-halo',id+'-core'];
   if(this.sources.some(x=>map.getSource(x))||this.layerIds.some(x=>map.getLayer(x)))throw Error('Effect ID already exists');
   this.visible=this.rows;this.staticData=this.staticFeatures(this.visible);
+  this.resources=new EffectResources(map);
   try{
-   map.addSource(this.sources[0],{type:'geojson',data:fc([])});map.addSource(this.sources[1],{type:'geojson',data:this.staticData});
+   this.resources.addSource(this.sources[0],{type:'geojson',data:fc([])});this.resources.addSource(this.sources[1],{type:'geojson',data:this.staticData});
    // Contiguous translucent wedges form a broad fading face. Disable polygon
    // edge antialiasing so internal wedge boundaries do not become a spoke grid.
-   map.addLayer({id:this.layerIds[0],type:'fill',source:this.sources[0],filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':color,'fill-opacity':['get','opacity'],'fill-antialias':false}});
-   map.addLayer({id:this.layerIds[1],type:'line',source:this.sources[1],filter:['==',['geometry-type'],'LineString'],paint:{'line-color':color,'line-width':['case',['==',['get','kind'],'outer'],1.1,.6],'line-opacity':this.ringOpacity()}});
-   map.addLayer({id:this.layerIds[2],type:'line',source:this.sources[0],filter:['==',['geometry-type'],'LineString'],paint:{'line-color':color,'line-width':4,'line-blur':3,'line-opacity':theme==='light'?.12:.28}});
-   map.addLayer({id:this.layerIds[3],type:'line',source:this.sources[0],filter:['==',['geometry-type'],'LineString'],paint:{'line-color':color,'line-width':1.1,'line-opacity':.9}});
-   map.addLayer({id:this.layerIds[4],type:'circle',source:this.sources[1],filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':7,'circle-color':color,'circle-opacity':theme==='light'?.1:.16}});
-   map.addLayer({id:this.layerIds[5],type:'circle',source:this.sources[1],filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':3.5,'circle-color':color,'circle-stroke-width':.8,'circle-stroke-color':theme==='light'?'#fff':'#e0f2fe'}});
-  }catch(error){removeOwned(map,this.layerIds,this.sources);throw error;}
-  this.click=e=>{const hit=map.queryRenderedFeatures(e.point,{layers:[this.layerIds[5]]})[0];if(hit)this.onPick(this.input.features[Number(hit.properties.__effectIndex)]);};
-  map.on('click',this.click);this.clock=new EffectClock(t=>this.draw(t));this.draw(0,true);this.clock.sync();this.remove=()=>this.destroy();map.on('remove',this.remove);
-  this.viewport=()=>this.draw(this.clock.time,true);map.on('moveend',this.viewport);
+   this.resources.addLayer({id:this.layerIds[0],type:'fill',source:this.sources[0],filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':color,'fill-opacity':['get','opacity'],'fill-antialias':false}});
+   this.resources.addLayer({id:this.layerIds[1],type:'line',source:this.sources[1],filter:['==',['geometry-type'],'LineString'],paint:{'line-color':color,'line-width':['case',['==',['get','kind'],'outer'],1.1,.6],'line-opacity':this.ringOpacity()}});
+   this.resources.addLayer({id:this.layerIds[2],type:'line',source:this.sources[0],filter:['==',['geometry-type'],'LineString'],paint:{'line-color':color,'line-width':4,'line-blur':3,'line-opacity':theme==='light'?.12:.28}});
+   this.resources.addLayer({id:this.layerIds[3],type:'line',source:this.sources[0],filter:['==',['geometry-type'],'LineString'],paint:{'line-color':color,'line-width':1.1,'line-opacity':.9}});
+   this.resources.addLayer({id:this.layerIds[4],type:'circle',source:this.sources[1],filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':7,'circle-color':color,'circle-opacity':theme==='light'?.1:.16}});
+   this.resources.addLayer({id:this.layerIds[5],type:'circle',source:this.sources[1],filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':3.5,'circle-color':color,'circle-stroke-width':.8,'circle-stroke-color':theme==='light'?'#fff':'#e0f2fe'}});
+   this.click=e=>{if(this.destroyed||!this.resources.current())return;const hit=map.queryRenderedFeatures(e.point,{layers:[this.layerIds[5]]})[0];if(hit)this.onPick(this.input.features[Number(hit.properties.__effectIndex)]);};
+   this.clock=new EffectClock(t=>this.draw(t));
+   this.draw(0,true);
+   this.clock.sync();
+   this.remove=()=>this.destroy();
+   this.viewport=()=>this.draw(this.clock.time,true);
+   map.on('click',this.click);
+   map.on('remove',this.remove);
+   map.on('moveend',this.viewport);
+  } catch (error) {
+   this.destroy();
+   throw error;
+  }
  }
  staticFeatures(rows){return fc(rows.flatMap(f=>{const center=f.geometry.coordinates;return [radarRing(center,this.radiusMeters,'outer'),radarRing(center,this.radiusMeters*.5,'inner'),f];}));}
  ringOpacity(){return ['case',['==',['get','kind'],'outer'],this.theme==='light'?.36:.6,this.theme==='light'?.12:.16];}
- scanFeatures(time){
+ scanFeatures(time, visible=this.visible){
   const features=[],segments=40,width=this.sweepAngle*RAD,step=width/segments,alpha=this.opacity*(this.theme==='light'?.7:1),bounds=this.map.getBounds?.();
-  for(const f of this.visible){
+  for(const f of visible){
    const center=f.geometry.coordinates,index=f.properties.__effectIndex,angle=2*Math.PI*((time/this.period+index*.61803398875)%1);
    // Cull only animation geometry, never input records or static pick anchors.
    // A conservative geographic box also retains partially visible scan faces.
@@ -142,19 +259,49 @@ export class RadarScanLayer{
   }
   return fc(features);
  }
- draw(time,force=false){if(this.destroyed)return;if(!force&&this.lastDraw!==undefined&&time-this.lastDraw<33)return;this.lastDraw=time;this.map.getSource(this.sources[0]).setData(this.scanFeatures(time));}
- rebuild(){this.visible=this.rows.filter(f=>this.predicate(this.input.features[f.properties.__effectIndex]));const staticData=this.staticFeatures(this.visible),scanData=this.scanFeatures(this.clock.time);this.staticData=staticData;this.map.getSource(this.sources[1]).setData(staticData);this.map.getSource(this.sources[0]).setData(scanData);this.lastDraw=this.clock.time;return this.visible.length;}
- setData(data){if(this.destroyed)return;const input=structuredClone(data),rows=pointFeatures(input,'RadarScanLayer');const visible=rows.filter(f=>this.predicate(input.features[f.properties.__effectIndex]));this.staticFeatures(visible);this.input=input;this.rows=rows;return this.rebuild();}
- setFilter(predicate=()=>true){if(this.destroyed)return;filterPredicate(predicate);const visible=this.rows.filter(f=>predicate(this.input.features[f.properties.__effectIndex]));this.staticFeatures(visible);this.predicate=predicate;return this.rebuild();}
- setTheme(theme){themeName(theme);if(this.destroyed)return;this.theme=theme;this.map.setPaintProperty(this.layerIds[1],'line-opacity',this.ringOpacity());this.map.setPaintProperty(this.layerIds[2],'line-opacity',theme==='light'?.12:.28);this.map.setPaintProperty(this.layerIds[4],'circle-opacity',theme==='light'?.1:.16);this.map.setPaintProperty(this.layerIds[5],'circle-stroke-color',theme==='light'?'#fff':'#e0f2fe');this.draw(this.clock.time,true);}
+ draw(time,force=false){if(this.destroyed||!this.resources.current())return;if(!force&&this.lastDraw!==undefined&&time-this.lastDraw<33)return;this.lastDraw=time;this.map.getSource(this.sources[0]).setData(this.scanFeatures(time));}
+ rebuild(input, rows, predicate) {
+  const visible = rows.filter(f => predicate(input.features[f.properties.__effectIndex]));
+  const staticData = this.staticFeatures(visible);
+  const scanData = this.scanFeatures(this.clock.time, visible);
+  const anchors = this.map.getSource(this.sources[1]);
+  anchors.setData(staticData);
+  try {
+   this.map.getSource(this.sources[0]).setData(scanData);
+  } catch (error) {
+   anchors.setData(this.staticData);
+   throw error;
+  }
+  Object.assign(this, {input, rows, predicate, visible, staticData, lastDraw:this.clock.time});
+  return visible.length;
+ }
+ setData(data) {
+  if (this.destroyed || !this.resources.current()) return;
+  const input = structuredClone(data);
+  return this.rebuild(input, pointFeatures(input, 'RadarScanLayer'), this.predicate);
+ }
+ setFilter(predicate = () => true) {
+  if (this.destroyed || !this.resources.current()) return;
+  return this.rebuild(this.input, this.rows, filterPredicate(predicate));
+ }
+ setTheme(theme){themeName(theme);if(this.destroyed||!this.resources.current())return;this.theme=theme;this.map.setPaintProperty(this.layerIds[1],'line-opacity',this.ringOpacity());this.map.setPaintProperty(this.layerIds[2],'line-opacity',theme==='light'?.12:.28);this.map.setPaintProperty(this.layerIds[4],'circle-opacity',theme==='light'?.1:.16);this.map.setPaintProperty(this.layerIds[5],'circle-stroke-color',theme==='light'?'#fff':'#e0f2fe');this.draw(this.clock.time,true);}
  pause(){this.clock.pause();}play(){if(!this.destroyed)this.clock.play();}
  inspect(){return {id:this.id,effect:'radar',provider:'maplibre',rendererOwner:'provider-native',types:['fill','line','circle'],count:this.visible.length,paused:this.clock.paused,destroyed:this.destroyed,radiusMeters:this.radiusMeters,period:this.period,sweepAngle:this.sweepAngle,opacity:this.opacity};}
- destroy(){if(this.destroyed)return;this.destroyed=true;this.clock.destroy();this.map.off('remove',this.remove);this.map.off('click',this.click);this.map.off('moveend',this.viewport);removeOwned(this.map,this.layerIds,this.sources);}
+ destroy(){
+  if(this.destroyed)return;
+  this.destroyed=true;
+  this.clock?.destroy();
+  if(this.remove)this.map.off('remove',this.remove);
+  if(this.click)this.map.off('click',this.click);
+  if(this.viewport)this.map.off('moveend',this.viewport);
+  this.resources.clear();
+ }
 }
 
 // Regional hexagonal aggregation in a local metre-based projection. Never an administrative boundary.
 export function aggregateHexagons(data,{cellSize=500,aggregation='count',valueField,origin}={}){
  if(data?.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error('Expected Point FeatureCollection');
+ requireWgs84(data, {optional: true});
  if(!Number.isFinite(cellSize)||cellSize<10||cellSize>50000)throw Error('cellSize must be a hexagon side length in metres from 10 to 50000');
  if(!['count','sum','mean'].includes(aggregation)||aggregation!=='count'&&!valueField)throw Error('Choose count, sum or mean; metrics require valueField');
  const rows=data.features;
@@ -194,25 +341,53 @@ export class HexagonLayer{
   check(map,provider,id);if(!['flat','3d'].includes(mode)||!['dark','light'].includes(theme)||!Number.isFinite(heightScale)||heightScale<=0)throw Error('Invalid hexagon mode, theme or heightScale');
   this.map=map;this.id=id;this.mode=mode;this.theme=theme;this.heightScale=heightScale;this.options={cellSize,aggregation,valueField};this.onPick=onPick;this.predicate=()=>true;this.destroyed=false;this.layerIds=[id+'-fill',id+'-edge',id+'-3d'];
   if(map.getSource(id)||this.layerIds.some(x=>map.getLayer(x)))throw Error('Effect ID already exists');
-  this.data=structuredClone(data);const full=aggregateHexagons(this.data,this.options);this.origin=full.metadata.origin;this.setDomain(full);
+  this.data=structuredClone(data);const full=aggregateHexagons(this.data,this.options);this.origin=full.metadata.origin;this.maximum=this.domainMaximum(full);
+  this.resources=new EffectResources(map);
   try{
-  map.addSource(id,{type:'geojson',data:full});
-  map.addLayer({id:this.layerIds[0],type:'fill',source:id,paint:{'fill-color':this.color(),'fill-opacity':.82}});
-  map.addLayer({id:this.layerIds[1],type:'line',source:id,paint:{'line-color':theme==='light'?'#ffffff':'#142a40','line-width':.7}});
-  map.addLayer({id:this.layerIds[2],type:'fill-extrusion',source:id,paint:{'fill-extrusion-color':this.color(),'fill-extrusion-height':['*',['coalesce',['get','value'],0],heightScale],'fill-extrusion-opacity':.88}});
+  this.resources.addSource(id,{type:'geojson',data:full});
+  this.resources.addLayer({id:this.layerIds[0],type:'fill',source:id,paint:{'fill-color':this.color(),'fill-opacity':.82}});
+  this.resources.addLayer({id:this.layerIds[1],type:'line',source:id,paint:{'line-color':theme==='light'?'#ffffff':'#142a40','line-width':.7}});
+  this.resources.addLayer({id:this.layerIds[2],type:'fill-extrusion',source:id,paint:{'fill-extrusion-color':this.color(),'fill-extrusion-height':['*',['coalesce',['get','value'],0],heightScale],'fill-extrusion-opacity':.88}});
   this.visible=full;this.setMode(mode);
-  this.click=e=>{const hit=map.queryRenderedFeatures(e.point,{layers:[this.layerIds[this.mode==='3d'?2:0]]})[0];if(hit)this.onPick(hit);};
+  this.click=e=>{if(this.destroyed||!this.resources.current())return;const hit=map.queryRenderedFeatures(e.point,{layers:[this.layerIds[this.mode==='3d'?2:0]]})[0];if(hit)this.onPick(hit);};
   this.remove=()=>this.destroy();map.on('click',this.click);map.on('remove',this.remove);
-  }catch(error){if(this.click)map.off('click',this.click);if(this.remove)map.off('remove',this.remove);removeOwned(map,this.layerIds,[id]);throw error;}
+  }catch(error){if(this.click)map.off('click',this.click);if(this.remove)map.off('remove',this.remove);this.resources.clear();throw error;}
  }
- setDomain(full){this.maximum=full.features.reduce((n,f)=>Math.max(n,f.properties.value??0),0);if(!Number.isFinite(this.maximum*this.heightScale))throw Error('Derived height overflow');}
+ domainMaximum(full) {
+  const maximum = full.features.reduce((n,f)=>Math.max(n,f.properties.value??0),0);
+  if (!Number.isFinite(maximum * this.heightScale)) throw Error('Derived height overflow');
+  return maximum;
+ }
  color(){return ['case',['==',['get','value'],null],this.theme==='light'?'#94a3b8':'#64748b',['interpolate',['linear'],['coalesce',['get','value'],0],0,this.theme==='light'?'#dbeafe':'#164e63',Math.max(this.maximum,1)*.35,'#22d3ee',Math.max(this.maximum,1)*.7,'#6366f1',Math.max(this.maximum,1),'#f472b6']];}
- rebuild(){const next=aggregateHexagons(fc(this.data.features.filter(this.predicate)),{...this.options,origin:this.origin});this.visible=next;this.map.getSource(this.id).setData(next);}
- setData(data){if(this.destroyed)return;const copy=structuredClone(data),full=aggregateHexagons(copy,this.options);copy.features.filter(this.predicate);this.setDomain(full);this.data=copy;this.origin=full.metadata.origin;this.rebuild();this.setTheme(this.theme);return this.visible.metadata.inputCount;}
- setFilter(predicate=()=>true){if(this.destroyed)return;filterPredicate(predicate);this.data.features.filter(predicate);this.predicate=predicate;this.rebuild();return this.visible.metadata.inputCount;}
- setCellSize(cellSize){if(this.destroyed)return;const options={...this.options,cellSize},full=aggregateHexagons(this.data,{...options,origin:this.origin});this.setDomain(full);this.options=options;this.rebuild();this.setTheme(this.theme);}
- setMode(mode){if(!['flat','3d'].includes(mode))throw Error('Choose flat or 3d');if(this.destroyed)return;this.mode=mode;this.layerIds.forEach((id,i)=>this.map.setLayoutProperty(id,'visibility',(mode==='3d'?i===2:i<2)?'visible':'none'));}
- setTheme(theme){themeName(theme);if(this.destroyed)return;this.theme=theme;this.map.setPaintProperty(this.layerIds[0],'fill-color',this.color());this.map.setPaintProperty(this.layerIds[2],'fill-extrusion-color',this.color());this.map.setPaintProperty(this.layerIds[1],'line-color',theme==='light'?'#ffffff':'#142a40');}
+ rebuild(data, options, predicate, full) {
+  const origin = full?.metadata.origin ?? this.origin;
+  const maximum = full ? this.domainMaximum(full) : this.maximum;
+  const filtered = data.features.filter(predicate);
+  // Keep the full dataset's color domain even when the visible set is smaller.
+  const visible = full && filtered.length === data.features.length
+   ? full : aggregateHexagons(fc(filtered), {...options, origin});
+  this.map.getSource(this.id).setData(visible);
+  Object.assign(this, {data, options, predicate, origin, maximum, visible});
+  if (full) this.setTheme(this.theme);
+  return visible.metadata.inputCount;
+ }
+ setData(data) {
+  if (this.destroyed || !this.resources.current()) return;
+  const copy = structuredClone(data);
+  return this.rebuild(copy, this.options, this.predicate, aggregateHexagons(copy, this.options));
+ }
+ setFilter(predicate = () => true) {
+  if (this.destroyed || !this.resources.current()) return;
+  return this.rebuild(this.data, this.options, filterPredicate(predicate));
+ }
+ setCellSize(cellSize) {
+  if (this.destroyed || !this.resources.current()) return;
+  const options = {...this.options, cellSize};
+  const full = aggregateHexagons(this.data, {...options, origin:this.origin});
+  this.rebuild(this.data, options, this.predicate, full);
+ }
+ setMode(mode){if(!['flat','3d'].includes(mode))throw Error('Choose flat or 3d');if(this.destroyed||!this.resources.current())return;this.mode=mode;this.layerIds.forEach((id,i)=>this.map.setLayoutProperty(id,'visibility',(mode==='3d'?i===2:i<2)?'visible':'none'));}
+ setTheme(theme){themeName(theme);if(this.destroyed||!this.resources.current())return;this.theme=theme;this.map.setPaintProperty(this.layerIds[0],'fill-color',this.color());this.map.setPaintProperty(this.layerIds[2],'fill-extrusion-color',this.color());this.map.setPaintProperty(this.layerIds[1],'line-color',theme==='light'?'#ffffff':'#142a40');}
  inspect(){return {id:this.id,effect:'hexagon',provider:'maplibre',rendererOwner:'provider-native',types:['fill','line','fill-extrusion'],count:this.visible.metadata.inputCount,paused:null,destroyed:this.destroyed,mode:this.mode,cellSize:this.options.cellSize,aggregation:this.options.aggregation,heightScale:this.heightScale,maximum:this.maximum,cells:this.visible.features.length,inputCount:this.visible.metadata.inputCount};}
- destroy(){if(this.destroyed)return;this.destroyed=true;this.map.off('click',this.click);this.map.off('remove',this.remove);removeOwned(this.map,this.layerIds,[this.id]);}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.map.off('click',this.click);this.map.off('remove',this.remove);this.resources.clear();}
 }

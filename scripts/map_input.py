@@ -2,11 +2,11 @@
 import math
 
 from build_errors import BuildError
-from coordinate_contract import require_wgs84
+from coordinate_contract import display_geometry, require_wgs84
 from profile_geo import validate_geometry
 from visual_spec import validate_color, validate_point_style, EFFECT_KEYS
 
-EFFECTS = {'point-color': {'Point'}, 'points': {'Point'}, 'bubble': {'Point'}, 'cluster': {'Point'}, 'heatmap': {'Point'},
+EFFECTS = {'category-points': {'Point'}, 'point-color': {'Point'}, 'points': {'Point'}, 'bubble': {'Point'}, 'cluster': {'Point'}, 'heatmap': {'Point'},
            'line': {'LineString', 'MultiLineString'}, 'fill': {'Polygon', 'MultiPolygon'},
            'extrusion': {'Polygon', 'MultiPolygon'}}
 
@@ -57,7 +57,7 @@ def prepare_map(data, spec, basemap_type, *, native=False):
             if value is not None and (not isinstance(value,(str,int,float,bool)) or isinstance(value,float) and not math.isfinite(value)):
                 raise BuildError('DETAIL_FIELDS', 'Detail values must be finite scalars.', 'Select scalar fields; do not embed nested objects.')
             details.append({'label':d.get('label',d['field']),'value':value})
-        clean.append({'type': 'Feature', 'id': f['id'], 'geometry': f['geometry'],
+        clean.append({'type': 'Feature', 'id': f['id'], 'geometry': display_geometry(f['geometry']),
                       'properties': {'__viz': {k: viz.get(k) for k in ('value', 'label', 'category', 'time')}, 'details': details}})
     if any(not any(d['field'] in (f.get('properties') or {}) for f in data['features']) for d in detail_fields):
         raise BuildError('DETAIL_FIELDS', 'A selected detail field does not exist.', 'Use field names from the input profile.')
@@ -80,6 +80,12 @@ def prepare_map(data, spec, basemap_type, *, native=False):
     if aggregation!='none' and (not nums or not spec.get('unit')):
         raise BuildError('METRIC_REQUIRED', 'Aggregation requires finite metrics and unit.', 'Choose sum only for additive metrics, mean only for meaningful unweighted means.')
     for c in configs:
+        effect = c.get('effect')
+        if not isinstance(effect, str) or effect not in EFFECTS or any(f['geometry']['type'] not in EFFECTS[effect] for f in clean):
+            raise BuildError('GEOMETRY_EFFECT_MISMATCH', 'Effect and geometries do not match; transform or select the intended geometry layer first.', 'Select the intended geometry layer or change the effect.')
+        if effect == 'category-points' and c.setdefault('colorBy', 'category') != 'category':
+            raise BuildError('CATEGORY_COLOR_REQUIRED', 'Category points require categorical color.',
+                             'Set colorBy to category or use point-color for numeric color.')
         # Native line and polygon overlays support opacity independently of scatter point style.
         if native and c.get('effect') in ('line', 'fill'):
             validate_point_style({k: v for k, v in c.items() if k != 'opacity'})
@@ -92,9 +98,6 @@ def prepare_map(data, spec, basemap_type, *, native=False):
                 raise BuildError('VISUAL_SIZE', 'Visual sizes must be finite in (0, 100].', 'Provide positive pixel sizes up to 100; preserve numeric encoding.')
         if any(k in c and not isinstance(c[k], str) for k in ('title','description','sourceLabel','unit')):
             raise BuildError('SPEC_TEXT', 'Title, description, sourceLabel and unit must be strings.', 'Use human-readable text for these fields.')
-        effect = c.get('effect')
-        if not isinstance(effect, str) or effect not in EFFECTS or any(f['geometry']['type'] not in EFFECTS[effect] for f in clean):
-            raise BuildError('GEOMETRY_EFFECT_MISMATCH', 'Effect and geometries do not match; transform or select the intended geometry layer first.', 'Select the intended geometry layer or change the effect.')
         color_by = validate_color(c, clean)
         metric = effect in {'bubble','extrusion','point-color'} or color_by == 'value' or (effect == 'heatmap' and c.get('weight') == 'value')
         if metric and (not nums or not c.get('unit')):

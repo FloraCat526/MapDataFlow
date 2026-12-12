@@ -33,16 +33,19 @@ async function listFiles() {
     }
   }
   await walk('agents', '.yaml'); await walk('scripts', '.py');
-  await walk('references', '.md'); await walk('assets/adapters', '.mjs');
+  await walk('references', '.md');
   await walk('assets/recipes', '.mjs'); await walk('assets/shared', '.mjs');
   await walk('assets/components', '.mjs');
   for (const folder of ['providers', 'renderers', 'basemaps']) await walk('assets/' + folder, '.mjs');
   files.push('assets/providers/capabilities.json', 'assets/providers/map-page.html');
-  for (const rel of ['package.json','remotion.config.ts','tsconfig.json','gitignore.txt',
-                    'src/index.jsx','src/SceneComposition.jsx','scripts/record-render.mjs']) files.push(join('assets/video',rel));
-  for (const rel of ['package.json','remotion.config.ts','tsconfig.json','gitignore.txt',
-                    'src/index.jsx','src/Composition.jsx','src/MapStage.jsx','src/timing.mjs',
-                    'scripts/record-render.mjs']) files.push(join('assets/remotion',rel));
+  files.push('assets/video-common/tsconfig.json', 'assets/video-common/record-render.mjs');
+  for (const template of ['video', 'remotion']) {
+    for (const rel of ['package.json', 'remotion.config.ts', 'gitignore.txt', 'src/index.jsx']) {
+      files.push(join('assets', template, rel));
+    }
+  }
+  files.push('assets/video/src/SceneComposition.jsx', 'assets/remotion/src/Composition.jsx',
+             'assets/remotion/src/MapStage.jsx', 'assets/remotion/src/timing.mjs');
   return files.sort();
 }
 async function main(args) {

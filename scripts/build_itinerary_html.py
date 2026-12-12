@@ -8,7 +8,9 @@ import re
 from pathlib import Path
 from basemap_config import normalize_basemap, read_basemap_file
 from coordinate_contract import require_wgs84
+from html_output import check_output, write_html
 from provider_config import resolve_provider
+from visual_bundle import bundle_modules
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,11 +19,7 @@ def validate(data, *, provider=None):
     if not isinstance(data, dict) or not isinstance(data.get('days'), list) or not data['days']:
         raise ValueError('Input must be an itinerary object with nonempty days')
     resolve_provider(domain='scene', effect='itinerary', provider=provider, requested=data.get('provider'))
-    metadata = data.get('metadata', {})
-    if not isinstance(metadata, dict):
-        raise ValueError('Itinerary metadata must be an object')
-    # The standalone itinerary format predates metadata, with WGS84 as its input contract.
-    require_wgs84({**data, 'metadata': {'dataCrs': 'wgs84', **metadata}})
+    require_wgs84(data, optional=True)
 
     def string(value, name, maximum, *, required=False):
         if value is None and not required:
@@ -84,10 +82,7 @@ def validate(data, *, provider=None):
 
 def build(data_path, out, *, provider=None, title=None, basemap=None, overwrite=False):
     source, target = Path(data_path), Path(out)
-    if source.resolve() == target.resolve():
-        raise ValueError('Output must not replace input data')
-    if target.exists() and not overwrite:
-        raise ValueError('Output exists; choose another path or pass --overwrite')
+    check_output(target, source, overwrite=overwrite)
     data = json.loads(source.read_text(encoding='utf-8'))
     data = dict(data)
     if title is not None:
@@ -95,9 +90,8 @@ def build(data_path, out, *, provider=None, title=None, basemap=None, overwrite=
     validate(data, provider=provider)
     basemap = normalize_basemap(basemap, theme='light')
     # The embedded module performs the complete schema validation before any layers are added.
-    config = json.dumps(data, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
-    component = (ROOT / 'assets/components/scene/travel-itinerary.mjs').read_text(encoding='utf-8')
-    component += '\n' + (ROOT / 'assets/shared/basemap.mjs').read_text(encoding='utf-8')
+    config = json.dumps(data, ensure_ascii=False, allow_nan=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+    component = bundle_modules(ROOT, ('shared/crs.mjs', 'components/scene/travel-itinerary.mjs', 'shared/basemap.mjs'))
     license_text = (ROOT / 'LICENSE').read_text(encoding='utf-8')
     document = '''<!doctype html><!-- __LICENSE__ -->
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -188,9 +182,7 @@ try{
     replacements = {'__LICENSE__': license_text, '__TITLE__': html.escape(str(data.get('title') or '旅行规划')),
                     '__DATA__': config, '__COMPONENT__': component, '__BASEMAP__': json.dumps(basemap, ensure_ascii=False).replace('<', r'\u003c')}
     document = re.sub('|'.join(map(re.escape, replacements)), lambda match: replacements[match.group()], document)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open('w' if overwrite else 'x', encoding='utf-8') as handle:
-        handle.write(document)
+    write_html(target, document, overwrite=overwrite)
     return target
 
 
@@ -204,6 +196,7 @@ if __name__ == '__main__':
     parser.add_argument('--overwrite', action='store_true')
     args = parser.parse_args()
     try:
+        check_output(args.out, args.basemap, overwrite=args.overwrite)
         result = build(args.data, args.out, provider=args.provider, title=args.title, basemap=read_basemap_file(args.basemap), overwrite=args.overwrite)
     except (ValueError, TypeError, OSError, json.JSONDecodeError) as error:
         parser.exit(2, f'{error}\n')

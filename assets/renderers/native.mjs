@@ -199,7 +199,14 @@ export function mountNativeLayer({provider, map, SDK, data, spec, onPick = () =>
     setFilter(predicate) {
       if (destroyed) return 0;
       const ids = predicate == null ? allIds : new Set(features.filter(predicate).map(f => f.id));
-      show(ids);
+      try {
+        show(ids);
+      } catch {
+        // A provider may fail after applying only part of a visibility update.
+        try { show(visible); }
+        catch { destroy(); }
+        throw Error('Provider filter update failed. Check the SDK and map state.');
+      }
       visible = ids;
       return visible.size;
     },

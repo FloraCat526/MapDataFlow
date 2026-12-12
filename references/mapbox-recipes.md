@@ -4,7 +4,7 @@
 
 ## 选择与打包
 
-本页适用于明确使用 Mapbox 的任务。未指定图商且未显式传入图商配置时使用 [MapLibre 免 Key 配方](capabilities/maplibre.md)；新统一入口及授权配置文件用法见 [生成指南](generation.md)。旧 Mapbox 打包器不改变图商默认值。模块复用时须同时保留 `gl-layers.mjs` 依赖。
+本页适用于明确使用 Mapbox 的任务。未指定图商且未显式传入图商配置时使用 [MapLibre 免 Key 配方](capabilities/maplibre.md)；新统一入口及授权配置文件用法见 [生成指南](generation.md)。模块复用时须同时保留 `gl-layers.mjs` 依赖。
 
 先生成 `profile.json` / `normalized.geojson`，确定业务含义，再写本次 spec，例如：
 
@@ -22,12 +22,12 @@
 备选按用户问题确定，不机械复制。上例加权热力仅在订单量可作为非负空间贡献、用户关心贡献分布时成立。没有切换需求时不填 alternatives；聚合默认展示位置记录数，不会把圆内数字伪装成订单总量。
 
 ```bash
-python3 "SKILL_DIR/scripts/build_mapbox_html.py" "WORK/profile/normalized.geojson" \
+python3 "SKILL_DIR/scripts/build_visual_html.py" "WORK/profile/normalized.geojson" \
   --spec "WORK/map-spec.json" --out "OUTPUT/map.html" \
-  --token-env MAPBOX_ACCESS_TOKEN
+  --provider mapbox --token-env MAPBOX_ACCESS_TOKEN
 ```
 
-路径替换为实际值。`--token-env` 只能指定用户授权读取的变量，不自动搜索其他变量/项目。工具只接受 `pk.` 浏览器 Token；会将它写入本地 HTML，分享前移除。矢量底图未提供 Token 时仍可生成页面，状态为 pending-key，且不请求 SDK。影像和地形底图需在生成前提供 Token。输出已存在时拒绝覆盖，可选择新路径或由 Agent 有意识地更新产物。
+路径替换为实际值。`--token-env` 只能指定用户授权读取的变量，不自动搜索其他变量/项目。工具只接受 `pk.` 浏览器 Token；会将它写入本地 HTML，分享前移除。矢量底图未提供 Token 时仍可生成页面，状态为 pending-key，且不请求 SDK。影像和地形底图需在生成前提供 Token。建议使用新路径。显式提供 `--overwrite` 可替换现有页面。
 
 输入必须是已核实 WGS84 的规范化数据。工具检查几何、指标、稳定 ID，内嵌展示字段并安全转义 JSON，不把完整源属性全部带进网页。图例和详情是可修改起点，用户语言、发现、布局由 Agent 调整。独立文件依赖联网 SDK/底图；最终仍按生成指南实际启动与验收。
 
@@ -49,14 +49,15 @@ python3 "SKILL_DIR/scripts/build_mapbox_html.py" "WORK/profile/normalized.geojso
 ## 自定义页面时复用模块
 
 ```js
-import {mountRecipe} from './mapbox-layers.mjs';
-const layer = mountRecipe(map, normalized, spec, {
+import {createViz, createVizSwitcher} from './assets/components/map/index.mjs';
+const layer = createViz(map, {
+  provider: 'mapbox', data: normalized, effect: spec.effect, spec,
   onPick(result) { /* result.items 或聚合 count/loadLeaves/expand；使用安全文本 */ },
   onError() { /* 显示可处理的错误，不回显原始带 Token URL */ }
 });
 layer.setFilter(feature => feature.properties.__viz.category === '餐饮');
 // layer.legend 是全量固定数值域；修改筛选不改变色阶。
-// 先保存业务选中 ID/范围，再切图商；卸载 recipe 后才能移除所属 map。
+// 先保存业务选中 ID/范围，再切图商；卸载图层后才能移除所属 map。
 layer.destroy();
 ```
 
@@ -75,17 +76,17 @@ layer.destroy();
 
 连续 domain 为升序数值节点，颜色数与节点数相同，超出端点使用端点色；单值数据允许两个相同端点。分级使用 `{"type":"threshold","breaks":[10,50],"colors":["#22d3ee","#a78bfa","#fb7185"]}`，三个区间为 `<10`、`10≤值<50`、`≥50`。分类使用 colorBy: category，配可选 `{"type":"categorical","domain":["A","B"],"colors":["#22d3ee","#a78bfa"]}`，显式域必须覆盖所有非空类别。缺失统一用 missingColor；零不是缺失。色域与图例基于全量数据，筛选不重算。
 
-自定义页面可以复用 `createRecipeSwitcher`（从 gl-layers.mjs 导出）：
+自定义页面可以复用 `createVizSwitcher`（从地图组件入口导出）：
 
 ```js
-const controller = createRecipeSwitcher(map, normalized, {provider:'maplibre', onPick});
+const controller = createVizSwitcher(map, normalized, {provider:'mapbox', onPick});
 const layer = await controller.show(spec); // 新层就绪后才移除旧层
 // 连续切换时，旧请求返回 null；失败抛错并保留原层。
 if (layer) layer.setFilter(predicate);
 controller.destroy();
 ```
 
-模块依赖 `assets/shared/color-scale.mjs`，自定义页面需一并分发；旧 `assets/recipes/color-scale.mjs` 仅为路径兼容入口。单独 mountRecipe 暴露 ready Promise：成功 true，失败或销毁 false。切换默认等待 15 秒；用户页面应报告失败，不留下永远 loading 的状态。
+自定义页面需保留地图组件及其相对依赖。`layer.ready` 在原生图层就绪时返回 true，在加载失败或提前销毁时返回 false。切换默认等待 15 秒；用户页面应报告失败，不留下永远 loading 的状态。
 
 聚合计数同步：包含 cluster 的 GL 页面初始化 Map 时设置 `fadeDuration: 0`，避免圆拆分后旧计数继续淡出；计数 symbol 使用 `text-allow-overlap: true` 和 `text-ignore-placement: true`。fadeDuration 是地图级设置，会同时关闭该页面底图文字的放置淡入淡出，不影响相机缩放动画。自定义页面复用聚合配方时也须配置此项。
 

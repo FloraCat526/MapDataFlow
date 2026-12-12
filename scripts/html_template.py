@@ -7,7 +7,7 @@ TEMPLATE = r'''<!doctype html>
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,sans-serif}#map{position:fixed;inset:0}
 .panel{position:absolute;z-index:2;top:20px;left:20px;width:min(360px,calc(100% - 40px));background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:20px;box-shadow:var(--shadow);max-height:calc(100dvh - 80px);overflow:auto;backdrop-filter:blur(16px);scrollbar-width:thin;scrollbar-color:var(--border) transparent;overflow-wrap:anywhere}
 h1{padding-right:42px;text-wrap:balance;font-size:24px;font-weight:700;letter-spacing:-.03em;margin:0 0 10px;line-height:1.25}p{margin:8px 0;color:var(--muted)}small,.muted{color:var(--subtle);font-size:12px}.eyebrow{color:var(--accent);font-size:10px;letter-spacing:.14em;margin-bottom:8px}
-button,input,select{font:inherit}button,select,input{background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;min-height:38px;max-width:100%;min-width:0}button{cursor:pointer}button:disabled,select:disabled,input:disabled{cursor:wait;opacity:.6}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button,input{font:inherit}button,input{background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;min-height:38px;max-width:100%;min-width:0}button{cursor:pointer}button:disabled,input:disabled{cursor:wait;opacity:.6}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #tools>summary{cursor:pointer;font-size:12px;color:var(--muted)}#tools{margin-top:12px}#controls{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}#controls input[type=search]{width:100%}.dates{display:flex;gap:8px;width:100%}.dates label{display:flex;flex:1;flex-direction:column;font-size:11px;color:var(--muted)}.dates input{width:100%;font-size:12px}
 #status{font-size:12px;color:var(--accent);margin:8px 0}#status[data-state=rendered]{display:none}#status[data-state=error]{color:var(--error)}
 #stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}.stat{background:var(--input);padding:12px;border-radius:10px}.stat strong{font-size:23px;display:block;line-height:1.2;font-variant-numeric:tabular-nums;font-weight:650}.stat span{display:block;font-size:11px;color:var(--muted);margin-top:5px}.stat.wide{grid-column:1/-1}
@@ -34,9 +34,9 @@ h1{font-size:22px;line-height:1.4;font-weight:650;letter-spacing:-.035em;text-wr
 .stat strong{white-space:nowrap;font-size:26px;font-weight:600;letter-spacing:-.045em;line-height:1.25}
 .stat span{font-size:11px;margin-top:5px;color:var(--muted)}
 #tools{margin-top:0}#tools>summary{font-size:11px;color:var(--subtle);margin-bottom:10px}
-#controls{gap:8px;margin:0}#controls select{flex:1 1 100px;width:0}#controls input{flex-basis:100%}
-#controls select,#controls input{font-size:12px;min-height:38px;border-radius:10px;background:color-mix(in srgb,var(--input) 65%,var(--surface));border-color:color-mix(in srgb,var(--border) 60%,transparent)}
-input::placeholder{color:var(--subtle);opacity:1}#controls input:focus,#controls select:focus{border-color:var(--accent)}
+#controls{gap:8px;margin:0}#controls input{flex-basis:100%}
+#controls input{font-size:12px;min-height:38px;border-radius:10px;background:color-mix(in srgb,var(--input) 65%,var(--surface));border-color:color-mix(in srgb,var(--border) 60%,transparent)}
+input::placeholder{color:var(--subtle);opacity:1}#controls input:focus{border-color:var(--accent)}
 #clear-filters{font-size:11px;min-height:28px;padding:3px 0;border:0;background:transparent;color:var(--accent)}
 .results{margin-top:14px;padding-top:0;border-top:0}.results summary{font-size:11px;padding:6px 0;color:var(--subtle)}
 .toolbar{margin-top:14px;padding-top:14px}.toolbar>button{background:transparent;border-color:transparent;color:var(--muted)}
@@ -65,7 +65,7 @@ const payload=JSON.parse(document.getElementById('geo-data').textContent),runtim
 const el=id=>document.getElementById(id),status=el('status');
 const setStatus=(text,state)=>{status.textContent=text;status.dataset.state=state;el('retry').hidden=!['error','resource-error','auth-error','pending-map'].includes(state);};
 const textNode=(tag,text,className)=>{const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n;};
-const labels={'point-color':'指标着色',points:'位置点',bubble:'数量气泡',cluster:'点聚合',heatmap:'热力',line:'路线',fill:'区域设色',extrusion:'区域拉伸'};
+const labels={'point-color':'指标着色','category-points':'位置点',points:'位置点',bubble:'数量气泡',cluster:'点聚合',heatmap:'热力',line:'路线',fill:'区域设色',extrusion:'区域拉伸'};
 let map,layer,switcher,themeController,basemapController,theme=payload.appearance.theme,lastPickKind=null,showVersion=0,pickVersion=0,currentConfig=payload.configs[0],visible=payload.data.features,limit=20;
 const filters={category:'',query:'',from:'',to:''};
 const hasMetric=payload.data.features.some(f=>typeof f.properties.__viz.value==='number');
@@ -129,14 +129,14 @@ function applyFilter(){
  layer.setSelected([]);visible=payload.data.features.filter(f=>matchesFeature(f,filters));layer.setFilter(f=>matchesFeature(f,filters));status.dataset.filteredCount=String(visible.length);pickVersion++;lastPickKind=null;limit=20;
  el('details').hidden=visible.length>0;el('details').textContent=visible.length?'':'没有匹配结果，请调整筛选条件。';const clear=el('clear-filters');if(clear)clear.hidden=!Object.values(filters).some(Boolean);statistics();renderRecords();
 }
-function busyControls(busy){if(el('category-picker')){el('category-picker').inert=busy;if(busy)el('category-picker').open=false;}for(const c of document.querySelectorAll('#controls input,#controls select,#controls button,.toolbar button'))c.disabled=busy;}
+function busyControls(busy){if(el('category-picker')){el('category-picker').inert=busy;if(busy)el('category-picker').open=false;}for(const c of document.querySelectorAll('#controls input,#controls button,.toolbar button'))c.disabled=busy;}
 async function show(c){
  if(themeController?.busy)return;const request=++showVersion;pickVersion++;busyControls(true);setStatus('正在加载数据效果…','loading');
  try{const next=await switcher.show({...c,theme});if(!next || request!==showVersion)return;layer=next;currentConfig=c;
   el('title').textContent=c.title;
 
   map.setPitch(c.effect==='extrusion'||payload.basemap.type==='terrain'?45:0);applyFilter();legend();
- }catch(error){console.error('Visualization setup failed',error);if(request!==showVersion)return;const select=document.querySelector('[aria-label="可视化效果"]');if(select)select.value=String(payload.configs.indexOf(currentConfig));setStatus('新效果加载失败，已保留原效果。请检查数据条件或网络。','error');}
+ }catch(error){console.error('Visualization setup failed',error);if(request!==showVersion)return;setStatus('新效果加载失败，已保留原效果。请检查数据条件或网络。','error');}
  finally{if(request===showVersion){for(const b of document.querySelectorAll('[data-effect-index]'))b.setAttribute('aria-pressed',String(payload.configs[Number(b.dataset.effectIndex)]===currentConfig));busyControls(false);}}
 }
 function verification(){if(!layer)return;const proof=layer.inspect();el('verification').textContent=JSON.stringify({...proof,basemap:runtime.basemap,basemapState:basemapController?.inspect(),theme,layout:payload.ui.layout,style:runtime.styles[theme],tilesLoaded:map.areTilesLoaded(),effect:currentConfig.effect,filteredCount:visible.length,statistics:summarizeFeatures(visible,payload.ui.aggregation),zoom:map.getZoom(),center:map.getCenter().toArray(),pitch:map.getPitch(),bearing:map.getBearing()});if(proof.registered && basemapController?.inspect().registered && map.areTilesLoaded() && !themeController?.busy && !['error','auth-error'].includes(status.dataset.state))setStatus('地图已就绪','rendered');}

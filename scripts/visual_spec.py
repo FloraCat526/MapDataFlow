@@ -87,7 +87,7 @@ def validate_point_style(spec):
     present = POINT_KEYS.intersection(spec)
     if not present:
         return
-    if spec.get('effect') not in {'points', 'point-color'}:
+    if spec.get('effect') not in {'points', 'category-points', 'point-color'}:
         raise BuildError('POINT_APPEARANCE', 'Point appearance options require a scatter-point effect.', 'Use points, category-points or point-color; other components do not accept these fields.')
     for key in ('pointRadius', 'glowRadius'):
         if key in spec and (not finite(spec[key]) or not 0 < spec[key] <= 100):

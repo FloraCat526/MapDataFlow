@@ -1,16 +1,9 @@
-"""Inline the map components and their local dependencies into an HTML module."""
+"""Inline the visualization components and their local dependencies into an HTML module."""
 from pathlib import Path
 import re
 
-# Dependency order for the standalone map page. No globe or scene runtime is needed.
-MAP_MODULES = (
-    'shared/basemap.mjs',
-    'shared/color-scale.mjs',
-    'recipes/gl-layers.mjs',
-    'components/map/maplibre-effects.mjs',
-    'components/map/point-glow.mjs',
-    'components/map/gl.mjs',
-)
+GL_MODULES = ('shared/crs.mjs', 'shared/color-scale.mjs', 'recipes/gl-layers.mjs', 'components/map/gl.mjs')
+EFFECT_MODULES = ('shared/crs.mjs', 'components/map/maplibre-effects.mjs', 'components/map/effects.mjs')
 # Only unaliased named imports can be replaced by earlier definitions in the same scope.
 LOCAL_IMPORT = re.compile(
     r"""^import\s+\{\s*\w+(?:\s*,\s*\w+)*\s*,?\s*\}\s+from\s+['"]([^'"]+)['"];?[ \t]*\n""",
@@ -18,8 +11,29 @@ LOCAL_IMPORT = re.compile(
 )
 
 
-def bundle_visualizations(root: Path) -> str:
-    return bundle_modules(root, MAP_MODULES)
+def bundle_gl_page(root: Path, configs) -> str:
+    """Pick dependencies from all the tabs, not just the initially selected one."""
+    additive = any(config.get('blendMode') == 'additive' for config in configs)
+    modules = ['shared/basemap.mjs', 'components/map/base.mjs', *GL_MODULES, 'components/map/switcher.mjs']
+    renderer = ''
+    if additive:
+        modules.append('components/map/point-glow.mjs')
+        renderer = 'mountAdditivePoints'
+    return bundle_modules(root, modules) + f"""
+const pageComponents = glComponents({renderer});
+const createVizSwitcher = (map, data, options) =>
+  mapSwitcher((target, request) => instantiateViz(pageComponents, target, request), map, data, options);
+"""
+
+
+def bundle_effects(root: Path, *, standalone=True) -> str:
+    """The gallery provides its own basemap. Standalone effects own their basemap."""
+    modules = ['components/map/base.mjs', *EFFECT_MODULES]
+    if standalone:
+        modules.insert(0, 'shared/basemap.mjs')
+    return bundle_modules(root, modules) + """
+export const createViz = (map, options) => instantiateViz(EFFECT_COMPONENTS, map, options);
+"""
 
 
 def bundle_modules(root: Path, modules) -> str:

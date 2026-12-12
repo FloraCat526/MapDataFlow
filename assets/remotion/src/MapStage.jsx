@@ -6,7 +6,7 @@ import {
 } from 'remotion';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import {waitForSceneMapFrame} from './runtime/components/scene-narrative.mjs';
+import {waitForSceneMapFrame} from './runtime/shared/map-frame.mjs';
 
 const EMPTY = Object.freeze({});
 const NO_LAYERS = Object.freeze([]);

@@ -53,13 +53,14 @@ class SceneVideoGeneratorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             template_files = (
-                'package.json', 'remotion.config.ts', 'tsconfig.json', 'gitignore.txt',
-                'src/index.jsx', 'src/SceneComposition.jsx', 'scripts/record-render.mjs',
+                'package.json', 'remotion.config.ts', 'gitignore.txt',
+                'src/index.jsx', 'src/SceneComposition.jsx',
             )
             for relative in (
                 'LICENSE',
                 'assets/components/scene/scene-narrative.mjs',
-                'assets/shared/basemap.mjs',
+                'assets/shared/basemap.mjs', 'assets/shared/map-frame.mjs', 'assets/shared/crs.mjs',
+                'assets/video-common/tsconfig.json', 'assets/video-common/record-render.mjs',
                 *(f'assets/video/{name}' for name in template_files),
             ):
                 target = root / relative
@@ -94,8 +95,11 @@ class SceneVideoGeneratorTests(unittest.TestCase):
                 self.assertTrue((output / relative).is_file(), relative)
             self.assertEqual((output / 'public/media/000-poster.png').read_bytes(), b'Referenced media fixture')
             runtime = output / 'src/runtime'
-            narrative = (runtime / 'components/scene-narrative.mjs').read_text(encoding='utf-8')
-            self.assertIn("from '../shared/basemap.mjs';", narrative)
+            narrative = (runtime / 'components/scene/scene-narrative.mjs').read_text(encoding='utf-8')
+            self.assertIn("from '../../shared/basemap.mjs';", narrative)
+            self.assertIn("from '../../shared/map-frame.mjs';", narrative)
+            for relative in ['tsconfig.json', 'scripts/record-render.mjs', 'src/runtime/shared/map-frame.mjs']:
+                self.assertTrue((output / relative).is_file(), relative)
             self.assertTrue((runtime / 'shared/basemap.mjs').is_file())
 
 

@@ -71,7 +71,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory examples
 
 需要 Node.js 20+。选择对应的技能目录：
 
-MapDataFlow 沿用已发布的 npm 包名 `@floracat/geo-data-viz` 和 Skill 标识 `geo-data-viz`，已有安装和调用方式保持兼容。
+MapDataFlow 沿用已发布的 npm 包名 `@floracat/geo-data-viz` 和 Skill 标识 `geo-data-viz`。源码中的 HTML 生成统一使用 `scripts/build_visual_html.py`，JavaScript 直接从 [map、globe、scene 三类入口](references/architecture.md)导入。
 
 **Codex**（默认安装至 `~/.agents/skills/geo-data-viz`）：
 

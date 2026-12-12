@@ -55,7 +55,6 @@ export function mountOfficialRecipe({provider,map,SDK,data,spec,targetCrs,coordi
       setData(item,values);
       const style=provider==='amap'?(expected==='Point'?{radius:6,unit:'px',color,borderWidth:1,borderColor:'#e2e8f0'}:expected==='LineString'?{color,lineWidth:3,borderWidth:0}:{topColor:color,height:0}):(expected==='Point'?{color,size:6,unit:'px'}:expected==='LineString'?{color}:{fillColor:color,fillOpacity:0.7,lineColor:'#cbd5e1',lineWidth:1});
       if(spec.effect==='heatmap'){for(const key of Object.keys(style))delete style[key];Object.assign(style,provider==='amap'?{radius:26,value:1,unit:'px',height:0,min:0,max:items.length,gradient:{0:'#312e81',0.5:'#22d3ee',1:'#fb7185'}}:{size:26,unit:'px',height:0,min:0,max:items.length,gradient:{0:'#312e81',0.5:'#22d3ee',1:'#fb7185'}});}
-      if(spec.effect==='heatmap')delete style.color;
       if(provider==='amap')layer.setStyle(style);else layer.setOptions(style);
     }
   }catch{disposed=true;clean();throw Error('Official layer creation failed; check SDK compatibility and coordinate contract.');}

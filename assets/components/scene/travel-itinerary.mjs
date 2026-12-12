@@ -1,4 +1,5 @@
 /** MapDataFlow — MIT. MapLibre-native itinerary map layers; no routing or geocoding. */
+import {requireWgs84} from '../../shared/crs.mjs';
 const collection = features => ({type: 'FeatureCollection', features});
 const idPattern = /^[A-Za-z][\w-]*$/;
 
@@ -46,10 +47,7 @@ export function normalizeItinerary(input) {
     throw new Error('This component requires the maplibre provider');
   }
   if (!input || !Array.isArray(input.days) || !input.days.length) throw new Error('Itinerary requires at least one day');
-  if ((input.metadata?.dataCrs !== undefined && input.metadata.dataCrs !== 'wgs84') ||
-      input.metadata?.status === 'needs_crs' || input.metadata?.source?.crsResolution?.action === 'unresolved') {
-    throw new Error('Itinerary requires verified WGS84 coordinates');
-  }
+  requireWgs84(input, {optional: true});
   const dayIds = new Set(), stopIds = new Set();
   const palette = ['#37699c', '#c57c48', '#657f70', '#a66d8c', '#7469a6'];
   const days = input.days.map((day, index) => {

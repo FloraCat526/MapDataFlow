@@ -1,7 +1,7 @@
 """Validate and project component inputs before embedding them in a public HTML."""
 import math
 import re
-from coordinate_contract import require_wgs84
+from coordinate_contract import display_geometry, require_wgs84
 from profile_geo import validate_geometry, spatial_summary
 
 
@@ -67,7 +67,7 @@ def prepare(data, effect, aggregation='count', value_field=None, detail_fields=(
             if effect=='hexagon' and aggregation!='count':
                 value=selected.get(value_field)
                 if value is not None and (not finite(value) or value<0): raise ValueError('Hexagon metrics require nonnegative finite numbers or null')
-            points.extend(coords);clean.append({'type':'Feature','id':str(identity),'geometry':geometry,'properties':selected})
+            points.extend(coords);clean.append({'type':'Feature','id':str(identity),'geometry':display_geometry(geometry),'properties':selected})
     if effect=='hexagon' and aggregation!='count' and rows and not any(value_field in row.get('properties',{}) for row in rows):
         raise ValueError('Selected metric field does not exist')
     if effect=='hexagon' and points:

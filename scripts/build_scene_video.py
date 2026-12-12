@@ -7,11 +7,10 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from urllib.parse import urlparse
 
 from build_errors import BuildError, diagnostic
 from scene_plan import PROVIDERS, resolve_scene_target
-from scene_runtime import copy_scene_runtime
+from scene_runtime import copy_video_project, local_media_file
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,16 +21,9 @@ def copy_media(scene, config, source_root, public):
     copied = {}
 
     def asset(value):
-        parsed = urlparse(value)
-        if parsed.scheme in ('http', 'https'):
+        source = local_media_file(source_root, value)
+        if source is None:
             return value
-        if parsed.scheme or parsed.netloc:
-            raise BuildError('MEDIA_URL', 'Unsupported local media reference.',
-                             'Use HTTPS or a relative file within the media folder.')
-        source = (source_root / value).resolve()
-        if source_root not in source.parents or not source.is_file():
-            raise BuildError('MEDIA_FILE', 'A referenced local media file is missing or outside the media folder.',
-                             'Place referenced media beside the scene, or select --media-root explicitly.')
         if source not in copied:
             name = f'media/{len(copied):03d}-{source.name}'
             target = public / name
@@ -67,18 +59,9 @@ def build(data_path, out_dir, *, provider=None, config_path=None, token_env=None
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.geo-video-', dir=out_dir.parent) as temporary:
         stage = Path(temporary) / 'project'
-        # Copy only the maintained template files.
-        for relative in ('package.json', 'remotion.config.ts', 'tsconfig.json', 'gitignore.txt',
-                         'src/index.jsx', 'src/SceneComposition.jsx', 'scripts/record-render.mjs'):
-            target = stage / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / 'assets/video' / relative, target)
-        shutil.copyfile(ROOT / 'LICENSE', stage / 'LICENSE')
-        (stage / 'gitignore.txt').rename(stage / '.gitignore')
+        copy_video_project(ROOT, stage, 'video')
         public = stage / 'public'
-        public.mkdir()
         count = copy_media(scene, config, media_root or data_path.parent, public)
-        copy_scene_runtime(ROOT / 'assets', stage / 'src/runtime')
         (stage / 'src/scene.json').write_text(json.dumps(scene, ensure_ascii=False, allow_nan=False), encoding='utf-8')
         (stage / 'src/runtime-config.json').write_text(json.dumps(config, ensure_ascii=False, allow_nan=False), encoding='utf-8')
         # Browser public tokens are needed locally, but the generated project is
@@ -114,10 +97,10 @@ def run_project(out_dir, *, install=False, render=False, browser_executable=None
         if not output.is_file() or output.stat().st_size == 0:
             raise BuildError('VIDEO_OUTPUT', 'The renderer did not produce an MP4.',
                              'Inspect the render diagnostics in the generated project.')
-        path = out_dir / 'video-manifest.json'
-        manifest = json.loads(path.read_text())
-        manifest['verification'] = 'rendered-awaiting-visual-review'
-        path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
+        # npm postrender records the output. Run the same recorder if hooks were disabled.
+        manifest = json.loads((out_dir / 'video-manifest.json').read_text(encoding='utf-8'))
+        if manifest.get('verification') != 'rendered-awaiting-visual-review' or manifest.get('bytes') != output.stat().st_size:
+            subprocess.run(['node', 'scripts/record-render.mjs'], cwd=out_dir, check=True)
         return str(output)
 
 

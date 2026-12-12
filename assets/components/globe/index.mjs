@@ -1,4 +1,5 @@
 // Keyless globe components rendered by Globe.GL.
+import {requireWgs84} from '../../shared/crs.mjs';
 export const GLOBE_VERSION = '2.46.2';
 export const GLOBE_TEXTURE = 'https://cdn.jsdelivr.net/npm/three-globe@2.45.2/example/img/earth-night.jpg';
 export const GLOBE_POPULATION_COLORS = Object.freeze(['#345d79','#f1c871','#ee7255']);
@@ -25,10 +26,7 @@ function features(input) {
   // Prevalidated feature arrays remain supported. GeoJSON needs an explicit CRS declaration.
   if (Array.isArray(input)) return input;
   if (input?.type !== 'FeatureCollection' || !Array.isArray(input.features)) return [];
-  if (input.metadata?.dataCrs !== 'wgs84' || input.metadata.status === 'needs_crs' ||
-      input.metadata.source?.crsResolution?.action === 'unresolved') {
-    throw new Error('Globe GeoJSON requires verified WGS84 coordinates');
-  }
+  requireWgs84(input);
   return input.features;
 }
 
@@ -41,10 +39,7 @@ function globeMetric(properties,fallback){
 
 export function normalizeGlobeFlights(input) {
   checkGlobeProvider(input?.provider);
-  if (input?.metadata?.status === 'needs_crs' ||
-      (input?.metadata?.dataCrs !== undefined && input.metadata.dataCrs !== 'wgs84')) {
-    throw new Error('Flight globe requires verified WGS84 coordinates');
-  }
+  requireWgs84(input, {optional: true});
   const rows=Array.isArray(input) ? input : input?.routes;
   if(!Array.isArray(rows)) throw Error('Flight globe requires an OD array');
   const ids=new Set();

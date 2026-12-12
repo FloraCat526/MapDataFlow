@@ -183,23 +183,8 @@ def resolve_scene_target(data_path, *, provider=None, config_path=None, token_en
     return scene, _runtime_config(scene['provider'], raw, token_env)
 
 
-def resolve_scene_config(provider, config_path=None, token_env=None):
-    """Compatibility entry for callers that already have a selected scene provider."""
-    raw = read_object(Path(config_path), 'Authorized config') if config_path else {}
-    selected = resolve_provider(domain='scene', effect='narrative', provider=provider,
-                                config=raw, token_env=token_env)
-    return _runtime_config(selected, raw, token_env)
-
-
 def _runtime_config(provider, raw, token_env):
     config = config_for_provider(raw, provider)
-    shared = ('basemap', 'style', 'interactive', 'timeout')
-    fields = {'maplibre': shared, 'mapbox': (*shared, 'token'), 'maptiler': (*shared, 'apiKey'),
-              'cesium': ('imagery', 'terrain', 'tiles3d', 'ionToken', 'timeout'),
-              'static': ('imageUrl', 'geoBounds', 'attribution', 'baseZoom', 'projection')}
-    if set(config) - set(fields[provider]):
-        raise BuildError('INVALID_PROVIDER_CONFIG', 'Unknown settings for the selected scene provider.',
-                         'Use settings for the selected target or separate each provider into a named profile.')
     token_field = {'mapbox': 'token', 'maptiler': 'apiKey', 'cesium': 'ionToken'}.get(provider)
     if token_env:
         if token_field in config:
@@ -245,13 +230,20 @@ def _runtime_config(provider, raw, token_env):
             raise ValueError('Static projection must be mercator or equirectangular')
         if projection == 'mercator' and (bounds[1] < -85.051129 or bounds[3] > 85.051129):
             raise ValueError('Mercator image bounds must lie within ±85.051129 degrees')
+        if 'baseZoom' in config:
+            zoom = config['baseZoom']
+            if isinstance(zoom, bool) or not isinstance(zoom, (int, float)) or not 0 <= zoom <= 22:
+                raise ValueError('static.baseZoom must be between 0 and 22')
         config['projection'] = projection
     if provider == 'cesium':
         for name in ('imagery', 'terrain', 'tiles3d'):
             item = config.get(name)
-            if item is not None:
+            if name in config:
                 if not isinstance(item, dict):
                     raise ValueError(f'{name} must be an object')
+                if name == 'terrain' and 'world' in item:
+                    if not isinstance(item['world'], bool) or item['world'] and item.get('url'):
+                        raise ValueError('Choose terrain.world=true or terrain.url')
                 if item.get('url'):
                     resource_url(item['url'], f'{name}.url')
                 elif name != 'terrain' or not item.get('world'):

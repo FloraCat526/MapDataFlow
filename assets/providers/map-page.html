@@ -102,12 +102,11 @@ async function start(config, region) {
   const {provider, data, spec, theme} = page;
   setStatus('loading', textFor('正在加载地图…', 'Loading map…'));
   try {
-    const projected = projectMapData(data, {provider, region});
-    hostMap = await createProviderMap(element('map'), {provider, config, data: projected, theme, effect: spec.effect});
+    hostMap = await createNativeMap(element('map'), {provider, config, region, data, theme, effect: spec.effect});
     if (closed) {cleanUp(); return;}
     layer = mountProviderLayer(hostMap.map, {
       provider, SDK:hostMap.SDK, region, data, spec, effect:spec.effect, theme, onPick:showFeature,
-    });
+    }, hostMap.projected);
     const ready = await layer.ready;
     if (closed) return;
     if (ready === false) throw new Error('Layer unavailable');

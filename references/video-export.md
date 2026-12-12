@@ -7,7 +7,7 @@
 | 复杂时间数据、定制镜头/图表/字幕 | [原生 Remotion 叙事](remotion-narratives.md) → `create_remotion_project.py` → 编辑 `Composition.jsx` |
 | 现有章节/地点/路线场景复用 | [场景镜头](scene-narrative.md) → `build_scene_video.py`，HTML 和视频共用 `scene.json` |
 
-下文生成命令是第二条兼容路径；两条路径共用安装、媒体授权和验收原则。
+下文生成命令用于镜头叙事；两条路径共用安装、媒体授权和验收原则。
 
 已有规范化 `story.json` 或 `itinerary.json` 可先运行 `prepare_scene.py story.json --out scene.json`。默认保留真实路径并只为缺路径的地点编排镜头；明确要求示意连接才加 `--schematic-links`。在输出场景中调整章节、`camera.followRoute`、图片和音频，再生成视频工程；完整转换示例见[从已有故事或行程生成场景](scene-narrative.md#从已有故事或行程生成场景)。
 

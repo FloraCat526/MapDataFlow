@@ -3,7 +3,7 @@ import {AbsoluteFill, Html5Audio, Img, Sequence, staticFile, useCurrentFrame,
   useDelayRender, useVideoConfig} from 'remotion';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import {SceneNarrativeViz, createSceneTarget, sampleScene} from './runtime/components/scene-narrative.mjs';
+import {SceneNarrativeViz, createSceneTarget, sampleScene} from './runtime/components/scene/scene-narrative.mjs';
 
 const asset = src => /^https?:\/\//i.test(src) ? src : staticFile(src.replace(/^\/+/, ''));
 

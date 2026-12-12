@@ -95,7 +95,7 @@ python3 "SKILL_DIR/scripts/build_visual_html.py" "WORK/profile-bound/normalized.
   --spec "WORK/visual-spec.json" --out "WORK/map.html"
 ```
 
-`build_visual_html.py` 的 `domain` 默认为 `map`，也可指定 `globe` 或 `scene` 并传入对应类型的数据和效果。飞线使用已核实坐标的 OD JSON。地图要素集需明确 `metadata.dataCrs`。指定图商时用 `--provider` 或 `spec.provider`。配置通过 `--config FILE` 或显式授权的 `--token-env NAME` 提供。高德、百度和腾讯的坐标转换还需确认地域，跨地域输入先分开处理。
+`build_visual_html.py` 的 `domain` 默认为 `map`，也可指定 `globe` 或 `scene` 并传入对应类型的数据和效果。飞线使用已核实坐标的 OD JSON。地图要素集需明确 `metadata.dataCrs`。指定图商时用 `--provider` 或 `spec.provider`。配置通过 `--config FILE` 提供。通过 `--token-env NAME` 读取获授权的浏览器凭据时，必须同时明确选择图商。高德、百度和腾讯的坐标转换还需确认地域，跨地域输入先分开处理。
 
 - `pending-key` 或 `pending-configuration` 表示页面仍需授权或配置。`pending-browser` 表示等待浏览器检查。只有通过真实目标环境的画面和交互检查后才可声明验收完成。不要发布内含凭据的页面。
 - 默认交付 `map.html`，内嵌必要数据和业务代码；需要外部资源时提供完整目录及启动命令。按用户语言设置标题、单位、业务说明和 `locale`。
