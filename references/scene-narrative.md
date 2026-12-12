@@ -74,7 +74,7 @@ python3 "SKILL_DIR/scripts/build_scene_html.py" "WORK/scene.json" \
   --out "WORK/story.html"
 ```
 
-`--provider maplibre|mapbox|maptiler|cesium|static` 指定目标，`--config FILE` 提供本任务授权的运行配置，`--token-env NAME` 读取明确授权的变量；`--theme dark|light` 覆盖场景主题。已有输出明确传 `--overwrite`。默认 MapLibre + OpenFreeMap；组件数据和脚本内嵌，SDK、瓦片与远程媒体仍可能联网。本地图片与音频仅从 scene.json 同目录或明确的 `--media-root DIR` 复制；不读取越界文件或符号链接目标，需连同生成的媒体目录交付。
+`--provider maplibre|mapbox|maptiler|cesium|static` 指定目标，`--config FILE` 提供本任务授权的运行配置，`--token-env NAME` 读取明确授权的变量；`--theme dark|light` 覆盖场景主题。如果场景数据、命令行和配置文件显式指定了不同图商，生成器会报告冲突，已有选择不会被覆盖。已有输出明确传 `--overwrite`。默认 MapLibre + OpenFreeMap；组件数据和脚本内嵌，SDK、瓦片与远程媒体仍可能联网。本地图片与音频仅从 scene.json 同目录或明确的 `--media-root DIR` 复制；不读取越界文件或符号链接目标，需连同生成的媒体目录交付。
 
 | 目标 | 运行配置与表达 |
 | --- | --- |
@@ -117,7 +117,7 @@ python3 "SKILL_DIR/scripts/build_scene_video.py" "WORK/scene.json" \
 ## JavaScript 接口
 
 ```js
-import {createSceneTarget, SceneNarrativeViz} from './assets/components/scene-narrative.mjs';
+import {createSceneTarget, SceneNarrativeViz} from './assets/components/scene/index.mjs';
 const target = await createSceneTarget(host, {
   provider: 'maplibre', config: {}, theme: 'dark'
 });

@@ -20,7 +20,7 @@ python3 "SKILL_DIR/scripts/build_scene_video.py" "WORK/scene.json" \
   --out-dir "WORK/video-project"
 ```
 
-根据用户明确的图商与本任务授权配置可传 `--provider maplibre|mapbox|maptiler|cesium|static`、`--config FILE`、`--token-env NAME`。场景的 `theme`、`basemap` 和 `attribution` 随工程保存；静态图的 projection 和 Cesium 资源仍来自所选运行配置。已有目录不会覆盖，应选新目录。
+根据用户明确的图商与本任务授权配置可传 `--provider maplibre|mapbox|maptiler|cesium|static`、`--config FILE`、`--token-env NAME`。如果场景数据、命令行和配置文件显式指定了不同图商，生成器会报告冲突，已有选择不会被覆盖。场景的 `theme`、`basemap` 和 `attribution` 随工程保存；静态图的 projection 和 Cesium 资源仍来自所选运行配置。已有目录不会覆盖，应选新目录。
 
 实际预览和导出需要 Node.js 20+、网络、Chromium 与可用 WebGL。生成工程锁定 Remotion **4.0.534**、MapLibre **5.24.0**。在输出工程目录执行：
 

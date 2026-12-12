@@ -9,8 +9,9 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
-from build_errors import BuildError, diagnostic, read_object
-from scene_plan import validate_scene, resolve_scene_config
+from build_errors import BuildError, diagnostic
+from scene_plan import PROVIDERS, resolve_scene_target
+from scene_runtime import copy_scene_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -55,8 +56,8 @@ def copy_media(scene, config, source_root, public):
 def build(data_path, out_dir, *, provider=None, config_path=None, token_env=None,
           media_root=None):
     data_path, out_dir = Path(data_path), Path(out_dir)
-    scene = validate_scene(read_object(data_path, 'Scene'), provider=provider)
-    config = resolve_scene_config(scene['provider'], config_path=config_path, token_env=token_env)
+    scene, config = resolve_scene_target(data_path, provider=provider, config_path=config_path,
+                                         token_env=token_env, output='video')
     if scene['width'] % 2 or scene['height'] % 2:
         raise BuildError('VIDEO_DIMENSIONS', 'H.264 video width and height must both be even.',
                          'Choose dimensions such as 1920 × 1080 or 1280 × 720.')
@@ -77,11 +78,7 @@ def build(data_path, out_dir, *, provider=None, config_path=None, token_env=None
         public = stage / 'public'
         public.mkdir()
         count = copy_media(scene, config, media_root or data_path.parent, public)
-        runtime = stage / 'src/runtime'
-        for relative in ('components/scene-narrative.mjs', 'shared/basemap.mjs'):
-            target = runtime / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / 'assets' / relative, target)
+        copy_scene_runtime(ROOT / 'assets', stage / 'src/runtime')
         (stage / 'src/scene.json').write_text(json.dumps(scene, ensure_ascii=False, allow_nan=False), encoding='utf-8')
         (stage / 'src/runtime-config.json').write_text(json.dumps(config, ensure_ascii=False, allow_nan=False), encoding='utf-8')
         # Browser public tokens are needed locally, but the generated project is
@@ -128,7 +125,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('data', type=Path)
     parser.add_argument('--out-dir', required=True, type=Path)
-    parser.add_argument('--provider', choices=('maplibre', 'mapbox', 'maptiler', 'cesium', 'static'))
+    parser.add_argument('--provider', choices=PROVIDERS)
     parser.add_argument('--config', type=Path)
     parser.add_argument('--token-env')
     parser.add_argument('--media-root', type=Path)

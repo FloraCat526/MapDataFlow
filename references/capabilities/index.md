@@ -1,6 +1,8 @@
 # 地图可视化能力索引
 
-各家图商文档核查日期：2026-09-13；MapLibre/OpenFreeMap 新增核查：2026-09-21。用于从数据与目标选择实现路线，不是 SDK 全量手册，也不是本项目已实现图层清单。只阅读本次使用的平台文档；未指定图商且无已授权配置时，直接采用 MapLibre + OpenFreeMap，不要求用户先比较或选图商。
+当前生成器支持范围见[跨图商对照表](../providers.md)和[机器可读清单](../../assets/providers/capabilities.json)。以下文档还列出可单独开发的 SDK 能力。
+
+各家图商文档核查日期：2026-09-13；MapLibre/OpenFreeMap 新增核查：2026-09-21。用于从数据与目标选择实现路线，不是 SDK 全量手册，也不是本项目已实现图层清单。只阅读本次使用的平台文档；未指定图商且未显式传入图商配置时，直接采用 MapLibre + OpenFreeMap，不要求用户先比较或选图商。
 
 - [MapLibre + OpenFreeMap](maplibre.md)：免 Key 默认组合；原生 circle/heatmap/line/fill/fill-extrusion 与聚合，已提供 HTML 打包入口及独立能力表。
 

@@ -8,8 +8,12 @@ import re
 from copy import deepcopy
 from pathlib import Path
 from basemap_config import normalize_basemap
+from build_errors import BuildError, read_object
+from coordinate_contract import require_wgs84
+from provider_config import CATALOG, config_for_provider, resolve_provider
 
-PROVIDERS = ('maplibre', 'mapbox', 'maptiler', 'cesium', 'static')
+PROVIDERS = tuple(name for name, entry in CATALOG['scene']['providers'].items()
+                  if 'narrative' in entry['effects'])
 
 
 def resource_url(value, field='resource'):
@@ -21,7 +25,7 @@ def resource_url(value, field='resource'):
     return value
 
 
-def validate_scene(data, provider=None):
+def validate_scene(data, provider=None, *, config=None, token_env=None, output='html'):
     """Return normalized JSON, without inventing routes or calling external services."""
     def obj(value, field):
         if not isinstance(value, dict):
@@ -41,13 +45,12 @@ def validate_scene(data, provider=None):
         return value
 
     obj(data, 'scene')
-    selected = provider or data.get('provider', 'maplibre')
-    if selected not in PROVIDERS:
-        raise ValueError('Unknown scene provider')
+    selected = resolve_provider(domain='scene', effect='narrative', provider=provider,
+                                requested=data.get('provider'), config=config, token_env=token_env,
+                                output=output)
     if isinstance(data.get('schemaVersion'), bool) or data.get('schemaVersion') != 1:
         raise ValueError('scene.schemaVersion must be 1')
-    if not isinstance(data.get('metadata'), dict) or data['metadata'].get('dataCrs') != 'wgs84':
-        raise ValueError('Scene requires verified WGS84 coordinates')
+    require_wgs84(data)
 
     def point(value, field):
         if not isinstance(value, list) or len(value) != 2:
@@ -172,35 +175,43 @@ def validate_scene(data, provider=None):
     return result
 
 
+def resolve_scene_target(data_path, *, provider=None, config_path=None, token_env=None, output='html'):
+    """Choose the target before validating cameras and selecting its credentials."""
+    raw = read_object(Path(config_path), 'Authorized config') if config_path else {}
+    scene = validate_scene(read_object(Path(data_path), 'Scene'), provider=provider,
+                           config=raw, token_env=token_env, output=output)
+    return scene, _runtime_config(scene['provider'], raw, token_env)
+
+
 def resolve_scene_config(provider, config_path=None, token_env=None):
-    """Read only selected provider settings; authorized public browser keys may be embedded."""
-    if provider not in PROVIDERS:
-        raise ValueError('Unknown scene provider')
-    raw = json.loads(Path(config_path).read_text(encoding='utf-8')) if config_path else {}
-    if not isinstance(raw, dict):
-        raise ValueError('Config must be an object')
-    # Supports a direct selected-provider config, or a multi-provider credentials file.
-    if provider in raw:
-        raw = raw[provider]
-        if not isinstance(raw, dict):
-            raise ValueError('Selected provider config must be an object')
+    """Compatibility entry for callers that already have a selected scene provider."""
+    raw = read_object(Path(config_path), 'Authorized config') if config_path else {}
+    selected = resolve_provider(domain='scene', effect='narrative', provider=provider,
+                                config=raw, token_env=token_env)
+    return _runtime_config(selected, raw, token_env)
+
+
+def _runtime_config(provider, raw, token_env):
+    config = config_for_provider(raw, provider)
     shared = ('basemap', 'style', 'interactive', 'timeout')
     fields = {'maplibre': shared, 'mapbox': (*shared, 'token'), 'maptiler': (*shared, 'apiKey'),
               'cesium': ('imagery', 'terrain', 'tiles3d', 'ionToken', 'timeout'),
               'static': ('imageUrl', 'geoBounds', 'attribution', 'baseZoom', 'projection')}
-    config = {key: deepcopy(raw[key]) for key in fields[provider] if key in raw}
+    if set(config) - set(fields[provider]):
+        raise BuildError('INVALID_PROVIDER_CONFIG', 'Unknown settings for the selected scene provider.',
+                         'Use settings for the selected target or separate each provider into a named profile.')
     token_field = {'mapbox': 'token', 'maptiler': 'apiKey', 'cesium': 'ionToken'}.get(provider)
     if token_env:
-        if not token_field:
-            raise ValueError(f'{provider} does not use a token environment variable')
-        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', token_env):
-            raise ValueError('Invalid token environment variable name')
+        if token_field in config:
+            raise BuildError('TOKEN_SOURCE_CONFLICT', 'Two credential sources were supplied.',
+                             'Choose one explicitly authorized browser credential source.')
         value = os.environ.get(token_env)
         if not value:
             raise ValueError(f'Token environment variable {token_env} is empty')
         config[token_field] = value
     if provider in ('mapbox', 'maptiler') and not config.get(token_field):
-        raise ValueError(f'{provider} requires an authorized {token_field} in config or an explicit --token-env name')
+        raise BuildError('TOKEN_MISSING', f'{provider} requires an authorized {token_field}.',
+                         'Supply a browser credential in the selected profile or use --token-env.')
     if token_field in config and (not isinstance(config[token_field], str) or not config[token_field].strip()):
         raise ValueError(f'{token_field} must be nonempty text')
     if provider == 'mapbox' and not config['token'].startswith('pk.'):

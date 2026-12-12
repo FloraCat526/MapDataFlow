@@ -1,6 +1,37 @@
 # 跨地图接入与兼容性
 
-文档核查日期：2026-09-13。依据供应商官方文档；适配代码尚未使用真实 Key 对全部底图逐家验收。以下共同方案属于基于文档的工程设计，不能据此标记各家已实测通过。
+## 地图 HTML 支持范围
+
+[能力清单](../assets/providers/capabilities.json)记录当前仓库可以生成的组合。按 `domain`、`provider`、`effect` 和输出形式查找，再核对底图、热力权重及授权要求。下表中的数量只统计地图 HTML 的效果标识。真实商业底图仍需使用本次授权和目标环境验收。
+
+六种图商选项都能生成散点 `points`、分类点 `category-points`、数值着色点 `point-color`、线 `line` 与区域设色 `fill`。其余效果及底图差异如下。
+
+| 图商参数 | 效果数 | 除上述 5 种外的效果 | 地图生成器的底图与授权 |
+| --- | ---: | --- | --- |
+| `maplibre` | 13 | 气泡、聚合、热力、三维拉伸、飞线、呼吸点、雷达、蜂窝 | 默认 OpenFreeMap 在线矢量底图，免 Key。影像与地形另需资源 |
+| `mapbox` | 9 | 气泡、聚合、热力、三维拉伸 | 矢量、影像、地形。使用浏览器 `token` |
+| `amap` | 6 | 高德 Loca 计数热力 | 矢量。使用 `key` 与 `region` |
+| `baidu` | 6 | 百度 MapVGL 计数热力 | 矢量。使用 `key` 与 `region` |
+| `google` | 5 | 无 | 矢量。使用 `key` |
+| `tencent` | 5 | 无 | 矢量。使用 `key` 与 `region` |
+
+MapLibre 和 Mapbox 支持 `weight: "count"` 及 `weight: "value"`。高德和百度的热力图仅接受 `weight: "count"`。用户需要按人口、金额等数值加权时须保留原指标，不能改为统计记录数。详见[生成命令与状态](generation.md#默认路由与平面可视化统一入口)。
+
+### 图商选择与授权
+
+- 未指定图商，也没有为本次任务显式传入图商配置时，使用 MapLibre + OpenFreeMap。生成器不会扫描历史项目、凭据目录或其他环境变量。
+- `--provider`、页面 `spec.provider` 和配置文件中的 `provider` 必须一致。冲突时先核对用户选择。缺少凭据、效果或资源时保留图商，报告缺项。
+- 通过 `--config FILE` 显式传入单个命名配置，如 `{"amap":{"region":"mainland"}}`，即选择该服务。文件包含多个图商配置时需明确指定其中一个。命名配置和顶层参数不能混用，顶层可保留 `provider` 作为选择器。
+- 直接配置也可写成 `{"provider":"amap","region":"mainland"}`。浏览器凭据可放在相应配置内，或通过 `--token-env NAME` 只读取一个获授权的环境变量。两种来源不能同时提供。Mapbox 使用 `token`，兼容旧的 `mapboxToken`。地图入口单独传入旧参数 `--token-env NAME` 而无图商选择时仍按 Mapbox 处理，建议始终写明图商。
+- 高德可按授权要求提供 HTTPS `serviceHost`，服务端密钥留在代理服务。海外显示开关 `showOversea` 是布尔值，独立于坐标地域和实际海外底图权限。生成时传入的浏览器凭据会写入 HTML，分享前请重新生成不含凭据的版本。
+
+### 坐标与页面参数
+
+地图要素集必须提供已核实的 `metadata.dataCrs: "wgs84"`。若来源声明冲突、`status` 为 `needs_crs` 或 `source.crsResolution.action` 为 `unresolved`，先按[数据契约](data-contract.md)解决。不要只改坐标系标签。已核实的飞线起终点可沿用 OD 数组格式。
+
+高德、百度和腾讯要求按实际地域与 SDK 契约选择 `region`。`mainland` 下高德和腾讯派生 GCJ-02 显示副本，百度派生 BD-09 副本。`overseas` 保留 WGS84。混合地域数据先拆分，无法确认时等待补充。`assets/adapters/coords.mjs` 提供本地近似转换，矩形范围只能用于排除，不能据此认定某个点应转换。MapLibre、Mapbox 和 Google 直接使用 WGS84。
+
+高德、百度、Google 和腾讯的地图 HTML 支持单个效果，底图可省略或写为 `{"type":"vector"}`。在页面 spec 指定 `title`、`description` 和 `effect`，按数据补充 `unit`、`sourceLabel`、`detailFields`、`theme`、`locale`。点线面支持 `colorBy`、`color`、`colorScale`、`missingColor` 和 `opacity`。点可配 `pointRadius`，线可配 `lineWidth`。面板主题与各家底图风格分别生效。请确认纬度在 ±85.051129° 内。GL 主题切换、`alternatives`、自定义 GL 样式、卫星影像和地形不适用于这四个模板。
 
 ## 共用实现与切换约定
 
@@ -14,20 +45,20 @@
 
 ## 浏览器 SDK 与原生接入
 
-未指定图商且没有本任务已授权配置时默认 MapLibre + OpenFreeMap；已有唯一适用配置时沿用。明确选定商业图商时保留对应服务和已授权 Key；缺 Key 不自动更换图商。
+`assets/providers/browser.mjs` 负责高德、百度、Google 和腾讯的 SDK 加载和地图创建，`assets/renderers/native.mjs` 挂载原生图层或所需的官方扩展。自定义页面可从 `assets/components/map/index.mjs` 调用 `createViz`，将 `provider`、已加载的 `SDK`、所需 `region` 与规范化 `data` 放在组件选项顶层，视觉参数放入 `spec`。切换图商时重建相应地图实例。
 
-| 提供商 | 加载与数据层入口 | 坐标与清理 |
+| 提供商 | 本仓库地图页面的绘制路径 | 生命周期与参考 |
 | --- | --- | --- |
-| MapLibre + OpenFreeMap | 固定 MapLibre JS/CSS；OpenFreeMap dark 样式，无 accessToken；GeoJSON addSource → 原生 addLayer | WGS84；聚合查询是 Promise；移除层、源、事件后 map.remove，详见 [免 Key 能力](capabilities/maplibre.md) |
-| Google | Maps JS API / importLibrary；按需创建 Data、Polyline、AdvancedMarker；聚合加载官方维护的 markerclusterer | WGS84；按各类 setMap(null)、移除实例或事件句柄清理；无通用 Map.destroy |
-| Mapbox | 固定版本且匹配的 JS/CSS，public accessToken、style；GeoJSON addSource → 原生 addLayer | WGS84；removeLayer → removeSource，解绑事件后 map.remove；Mapbox 配方直接使用这一流程 |
-| 百度 | 按当前 JSAPI 4.0/兼容版本创建原生覆盖物，或加载与其兼容的 MapVGL | 国内与境外 datum 按官方契约；先清理 overlay/MapVGL，再销毁地图，不能混用两类接口 |
-| 高德 | AMap JSAPI 2.0；按需加载 Loca 2.x，生成原生覆盖物或 Loca 图层；安全配置必须匹配 Key | GCJ02；先清理 Loca 和覆盖物再 map.destroy；海外 showOversea 与权限分别核验 |
-| 腾讯 | TMap GL，使用 visualization 时按官方加载方式启用该扩展；创建 Dot/Heat/Arc 等具体图层 | GCJ02；数据层先清理，再解绑事件并 map.destroy |
+| MapLibre + OpenFreeMap | GeoJSON 数据源和原生样式层，飞线与加法散点按需使用 deck.gl | 移除图层、源及事件后销毁地图。见[免 Key 能力](capabilities/maplibre.md) |
+| Mapbox | Mapbox GL JS 数据源及样式层 | 按 SDK 契约处理聚合和事件。见[图层实现](mapbox-recipes.md) |
+| 高德 | JSAPI 2.0 点线面覆盖物，计数热力使用 Loca | 先销毁图层，再销毁地图 |
+| 百度 | JSAPI 4.0 的 BMapGL 兼容入口，计数热力使用 MapVGL | 创建地图前确定兼容模式，先销毁覆盖物或扩展视图 |
+| Google | Maps JavaScript API 的 Data 图层 | 解除图层、事件和地图绑定 |
+| 腾讯 | TMap 的 MultiMarker、MultiPolyline、MultiPolygon | 先移除数据层和事件，再销毁地图 |
 
 地图底图可按[影像/地形配置](basemaps.md)为 MapLibre/Mapbox 加载 raster 与 DEM；默认 OpenFreeMap 是矢量背景。场景叙事另提供[MapTiler SDK](capabilities/maptiler.md)、[CesiumJS](capabilities/cesium.md)和具有地理范围的静态地图目标。它们由 `build_scene_html.py` 与 `SceneNarrativeViz` 接入，不代表 `build_visual_html.py` 已支持所有 SDK 的统一数据图层。
 
-各类参数和能力边界以对应能力文档及本次 SDK 为准。这是接入约定，不是各家全部效果的现成渲染器。
+地球数据可视化的 HTML 使用 Globe.GL。旅游行程和故事时间轴 HTML、原生 Remotion 视频模板使用 MapLibre。选择输出格式时还要核对能力清单中的 `outputsByEffect`。
 
 ## 近期变更与坐标限制
 
@@ -38,14 +69,14 @@
 
 ## 按平台查可视化能力
 
-具体效果、类/图层、输入要求、依赖与限制已独立维护，避免在本文件重复一份会漂移的简表：
+下列资料用于核实图商的 API、版本和限制。需要新增模板时，先核对官方文档与目标 SDK。
 
 - [能力总表](capabilities/index.md) 与 [数据匹配规则](selection.md)。
 - [Google](capabilities/google.md)、[Mapbox](capabilities/mapbox.md)。
 - [MapTiler 场景](capabilities/maptiler.md)、[Cesium 三维场景](capabilities/cesium.md)。
 - [百度](capabilities/baidu.md)、[高德](capabilities/amap.md)、[腾讯](capabilities/tencent.md)。
 
-本文件只负责共同坐标、加载和生命周期。历史 assets/adapters/providers.mjs 为旧二维投影接口保留，不是新作品的可视化入口；优先使用各家公开数据图层或官方扩展，能力不足时按渲染归属要求接入补充层。
+`assets/adapters/providers.mjs` 仅为历史二维投影接口保留。新作品优先通过统一生成器调用已接入的图商图层。
 
 ## 来源与实现检查入口
 

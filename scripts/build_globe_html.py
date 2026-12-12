@@ -7,9 +7,14 @@ import math
 import re
 from pathlib import Path
 
+from build_errors import diagnostic
+from coordinate_contract import require_wgs84
+from provider_config import CATALOG, resolve_provider
+
 ROOT = Path(__file__).resolve().parent.parent
-COMPONENT = ROOT / 'assets/components/globe-effects.mjs'
+COMPONENT = ROOT / 'assets/components/globe/index.mjs'
 GLOBE_VERSION = '2.46.2'
+GLOBE_EFFECTS = tuple(CATALOG['globe']['providers']['globe.gl']['effects'])
 
 
 def inline_json(value):
@@ -34,12 +39,17 @@ def polygon_coordinates(geometry):
     )
 
 
-def prepare(data, effect, value_field=None, label_field=None):
-    metadata = data.get('metadata', {}) if isinstance(data, dict) else {}
-    if isinstance(metadata, dict) and metadata.get('dataCrs', 'wgs84') != 'wgs84':
-        raise ValueError('globe input must be verified WGS84; reproject before generation')
+def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
+    if effect not in GLOBE_EFFECTS:
+        raise ValueError(f'Unknown globe effect: {effect}')
+    requested = data.get('provider') if isinstance(data, dict) else None
+    resolve_provider(domain='globe', effect=effect, provider=provider, requested=requested)
     if effect == 'flight':
-        rows = data if isinstance(data, list) else data.get('routes', [])
+        metadata = data.get('metadata', {}) if isinstance(data, dict) else {}
+        if (not isinstance(metadata, dict) or metadata.get('status') == 'needs_crs'
+                or metadata.get('dataCrs', 'wgs84') != 'wgs84'):
+            raise ValueError('globe input must be verified WGS84; reproject before generation')
+        rows = data if isinstance(data, list) else data.get('routes', []) if isinstance(data, dict) else []
         if not isinstance(rows, list) or not rows:
             raise ValueError('flight needs an OD array or a routes array')
         origin = data.get('origin', {}).get('position') if isinstance(data, dict) else None
@@ -57,6 +67,7 @@ def prepare(data, effect, value_field=None, label_field=None):
         return result
     if not isinstance(data, dict) or data.get('type') != 'FeatureCollection' or not isinstance(data.get('features'), list):
         raise ValueError('choropleth and spikes require a GeoJSON FeatureCollection')
+    require_wgs84(data)
     result = []
     found_value_field = False
     for index, feature in enumerate(data['features']):
@@ -84,12 +95,12 @@ def prepare(data, effect, value_field=None, label_field=None):
         raise ValueError('no usable features')
     if effect == 'choropleth' and value_field and not found_value_field:
         raise ValueError(f'value field {value_field!r} is absent from every region')
-    return {'type': 'FeatureCollection', 'features': result}
+    return {'type': 'FeatureCollection', 'metadata': {'dataCrs': 'wgs84'}, 'features': result}
 
 
 def build(data_path, out_path, *, effect, title, description='', note='', credit='', source_url='',
           value_field=None, label_field=None, center=None, min_value=None, max_value=None,
-          unit='', count_label=None, overwrite=False):
+          unit='', count_label=None, provider=None, overwrite=False):
     data_path, out_path = Path(data_path), Path(out_path)
     if data_path.resolve() == out_path.resolve():
         raise ValueError('Output must not replace input data')
@@ -97,7 +108,8 @@ def build(data_path, out_path, *, effect, title, description='', note='', credit
         raise ValueError('output already exists; choose another path or --overwrite')
     if source_url and not source_url.startswith(('https://', 'http://')):
         raise ValueError('source URL must use https:// or http://')
-    data = prepare(json.loads(data_path.read_text()), effect, value_field, label_field)
+    data = prepare(json.loads(data_path.read_text(encoding='utf-8')), effect, value_field, label_field,
+                   provider=provider)
     if center is None:
         center = {'flight': [25, 103, 2.2], 'choropleth': [22, 15, 2.1], 'spikes': [15, 145, 2.2]}[effect]
     if len(center) != 3 or not coordinate([center[1], center[0]]) or not scalar(center[2]) or center[2] <= 0:
@@ -176,11 +188,10 @@ function scaleLegend(caption,colors,midpoint,low,high){
 try {
  const mobile=innerWidth<700;const globe=createGlobe(document.getElementById('globe'),{center:{lat:config.center[0],lng:config.center[1],altitude:config.center[2]+(mobile ? 0.55 : 0)},motion:!reduced});
  const placeGlobe=()=>{globe.width(innerWidth).height(innerHeight).globeOffset(innerWidth<700?[0,-95]:[Math.min(70,innerWidth*.07),-8]);};placeGlobe();
- let layer;
- const options={motion:!reduced,onPick:row=>{detail.textContent=describe(row)}};
- if(config.effect==='flight')layer=new GlobeFlightLayer(globe,options).setData(input);
- else if(config.effect==='choropleth')layer=new GlobeChoroplethLayer(globe,options).setData(input);
- else layer=new GlobeSpikeLayer(globe,{...options,minValue:config.minValue,maxValue:config.maxValue,unit:config.unit}).setData(input);
+ const layer=createGlobeViz(globe,{
+  effect:config.effect,data:input,motion:!reduced,onPick:row=>{detail.textContent=describe(row)},
+  minValue:config.minValue,maxValue:config.maxValue,unit:config.unit
+ });
  if(config.effect==='flight'){
   legend.dataset.kind='flight';
   for(const [category,color] of layer.categoryColors){const item=document.createElement('div');item.className='legend-item';const swatch=document.createElement('span');swatch.className='swatch';swatch.style.background=color;swatch.style.color=color;item.append(swatch,text('span',categoryName(category)),text('span',fmt(layer.rows.filter(row=>row.category===category).length),'legend-count'));legend.append(item);}
@@ -212,13 +223,14 @@ try {
     page = page.replace('<!doctype html>', f'<!doctype html><!--\n{license_text}\n-->', 1)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(page)
-    return {'effect': effect, 'count': count, 'output': str(out_path), 'rendererOwner': 'third-party', 'library': f'globe.gl@{GLOBE_VERSION}'}
+    return {'effect': effect, 'count': count, 'output': str(out_path), 'provider': 'globe.gl', 'rendererOwner': 'third-party', 'library': f'globe.gl@{GLOBE_VERSION}'}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('data', type=Path)
-    parser.add_argument('--effect', required=True, choices=('flight', 'choropleth', 'spikes'))
+    parser.add_argument('--effect', required=True, choices=GLOBE_EFFECTS)
+    parser.add_argument('--provider', help='Standalone globe pages currently support globe.gl')
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--title', required=True)
     parser.add_argument('--description', default='')
@@ -234,11 +246,15 @@ def main():
     parser.add_argument('--count-label')
     parser.add_argument('--overwrite', action='store_true')
     args = parser.parse_args()
-    print(json.dumps(build(args.data, args.out, effect=args.effect, title=args.title, description=args.description,
-                           note=args.note, credit=args.credit, source_url=args.source_url,
-                           value_field=args.value_field, label_field=args.label_field, center=args.center,
-                           min_value=args.min_value, max_value=args.max_value, unit=args.unit,
-                           count_label=args.count_label, overwrite=args.overwrite), ensure_ascii=False))
+    try:
+        result = build(args.data, args.out, effect=args.effect, title=args.title, description=args.description,
+                       note=args.note, credit=args.credit, source_url=args.source_url,
+                       value_field=args.value_field, label_field=args.label_field, center=args.center,
+                       min_value=args.min_value, max_value=args.max_value, unit=args.unit,
+                       count_label=args.count_label, provider=args.provider, overwrite=args.overwrite)
+    except (ValueError, TypeError, OSError) as error:
+        parser.exit(2, diagnostic(error))
+    print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == '__main__':

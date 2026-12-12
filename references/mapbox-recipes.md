@@ -4,7 +4,7 @@
 
 ## 选择与打包
 
-本页适用于明确使用 Mapbox 的任务。未指定图商且没有已授权配置时使用 [MapLibre 免 Key 配方](capabilities/maplibre.md)；新统一入口及授权配置文件用法见 [生成指南](generation.md)。旧 Mapbox 打包器不改变图商默认值。模块复用时须同时保留 `gl-layers.mjs` 依赖。
+本页适用于明确使用 Mapbox 的任务。未指定图商且未显式传入图商配置时使用 [MapLibre 免 Key 配方](capabilities/maplibre.md)；新统一入口及授权配置文件用法见 [生成指南](generation.md)。旧 Mapbox 打包器不改变图商默认值。模块复用时须同时保留 `gl-layers.mjs` 依赖。
 
 先生成 `profile.json` / `normalized.geojson`，确定业务含义，再写本次 spec，例如：
 
@@ -27,7 +27,7 @@ python3 "SKILL_DIR/scripts/build_mapbox_html.py" "WORK/profile/normalized.geojso
   --token-env MAPBOX_ACCESS_TOKEN
 ```
 
-路径替换为实际值。`--token-env` 只能指定用户授权读取的变量，不自动搜索其他变量/项目。工具只接受 `pk.` 浏览器 Token；会将它写入本地 HTML，分享前移除。省略该参数仍生成页面，状态为 pending-key，且不请求 SDK。输出已存在时拒绝覆盖，可选择新路径或由 Agent 有意识地更新产物。
+路径替换为实际值。`--token-env` 只能指定用户授权读取的变量，不自动搜索其他变量/项目。工具只接受 `pk.` 浏览器 Token；会将它写入本地 HTML，分享前移除。矢量底图未提供 Token 时仍可生成页面，状态为 pending-key，且不请求 SDK。影像和地形底图需在生成前提供 Token。输出已存在时拒绝覆盖，可选择新路径或由 Agent 有意识地更新产物。
 
 输入必须是已核实 WGS84 的规范化数据。工具检查几何、指标、稳定 ID，内嵌展示字段并安全转义 JSON，不把完整源属性全部带进网页。图例和详情是可修改起点，用户语言、发现、布局由 Agent 调整。独立文件依赖联网 SDK/底图；最终仍按生成指南实际启动与验收。
 

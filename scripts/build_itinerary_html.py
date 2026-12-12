@@ -7,16 +7,22 @@ import math
 import re
 from pathlib import Path
 from basemap_config import normalize_basemap, read_basemap_file
+from coordinate_contract import require_wgs84
+from provider_config import resolve_provider
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def validate(data):
+def validate(data, *, provider=None):
     if not isinstance(data, dict) or not isinstance(data.get('days'), list) or not data['days']:
         raise ValueError('Input must be an itinerary object with nonempty days')
+    resolve_provider(domain='scene', effect='itinerary', provider=provider, requested=data.get('provider'))
     metadata = data.get('metadata', {})
-    if not isinstance(metadata, dict) or metadata.get('dataCrs', 'wgs84') != 'wgs84':
-        raise ValueError('Itinerary data must be verified WGS84')
+    if not isinstance(metadata, dict):
+        raise ValueError('Itinerary metadata must be an object')
+    # The standalone itinerary format predates metadata, with WGS84 as its input contract.
+    require_wgs84({**data, 'metadata': {'dataCrs': 'wgs84', **metadata}})
+
     def string(value, name, maximum, *, required=False):
         if value is None and not required:
             return
@@ -76,7 +82,7 @@ def validate(data):
                 previous = point
 
 
-def build(data_path, out, *, title=None, basemap=None, overwrite=False):
+def build(data_path, out, *, provider=None, title=None, basemap=None, overwrite=False):
     source, target = Path(data_path), Path(out)
     if source.resolve() == target.resolve():
         raise ValueError('Output must not replace input data')
@@ -86,11 +92,11 @@ def build(data_path, out, *, title=None, basemap=None, overwrite=False):
     data = dict(data)
     if title is not None:
         data['title'] = title
-    validate(data)
+    validate(data, provider=provider)
     basemap = normalize_basemap(basemap, theme='light')
     # The embedded module performs the complete schema validation before any layers are added.
     config = json.dumps(data, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
-    component = (ROOT / 'assets/components/travel-itinerary.mjs').read_text(encoding='utf-8')
+    component = (ROOT / 'assets/components/scene/travel-itinerary.mjs').read_text(encoding='utf-8')
     component += '\n' + (ROOT / 'assets/shared/basemap.mjs').read_text(encoding='utf-8')
     license_text = (ROOT / 'LICENSE').read_text(encoding='utf-8')
     document = '''<!doctype html><!-- __LICENSE__ -->
@@ -192,12 +198,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('data', help='Itinerary JSON created from the user-provided files')
     parser.add_argument('--out', required=True)
+    parser.add_argument('--provider', help='Standalone pages currently support maplibre')
     parser.add_argument('--title')
     parser.add_argument('--basemap',type=Path,help='JSON basemap configuration with authorized imagery/DEM resources')
     parser.add_argument('--overwrite', action='store_true')
     args = parser.parse_args()
     try:
-        result = build(args.data, args.out, title=args.title, basemap=read_basemap_file(args.basemap), overwrite=args.overwrite)
+        result = build(args.data, args.out, provider=args.provider, title=args.title, basemap=read_basemap_file(args.basemap), overwrite=args.overwrite)
     except (ValueError, TypeError, OSError, json.JSONDecodeError) as error:
         parser.exit(2, f'{error}\n')
     print(f'Generated {result}; inspect route semantics and browser rendering before delivery.')

@@ -30,7 +30,7 @@ python3 SKILL_DIR/scripts/build_story_html.py WORK/story.json --out WORK/story.h
 
 ## 地图和交互
 
-`assets/components/story-timeline.mjs` 的 `StoryTimelineLayer` 使用 MapLibre 原生 `line`、`circle`、`symbol` 图层。`setProgress(0..1)` 展开已提供路线或示意连接；`seekEvent(index)` 跳章；`play({duration})`、`pause()` 控制动画；`fit()` 调整视野；`inspect()` 给出真实/示意路段数量；`destroy()` 清理事件、图层和数据源。页面播放从当前进度继续，到末尾后重新播放；切换后台自动暂停。地图上的点和地点名称可点击跳章。
+`assets/components/scene/story-timeline.mjs` 的 `StoryTimelineLayer` 使用 MapLibre 原生 `line`、`circle`、`symbol` 图层。`setProgress(0..1)` 展开已提供路线或示意连接；`seekEvent(index)` 跳章；`play({duration})`、`pause()` 控制动画；`fit()` 调整视野；`inspect()` 给出真实/示意路段数量；`destroy()` 清理事件、图层和数据源。页面播放从当前进度继续，到末尾后重新播放；切换后台自动暂停。地图上的点和地点名称可点击跳章。
 
 `build_story_html.py` 生成内嵌数据和组件代码的独立 HTML，默认使用 MapLibre + OpenFreeMap 浅色底图，联网加载 SDK、字体和瓦片。示例见 `examples/maps/story-timeline.html`。用户指定其他图商时沿用同一故事数据契约，但应使用该图商原生线、点、标签与事件能力实现并验收，不实例化 MapLibre 组件。地图版权控件仍保留并收起为右下角信息按钮。
 

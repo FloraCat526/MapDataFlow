@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Generate an interactive narrative HTML from a validated scene plan."""
 import argparse
+import base64
 import hashlib
 import html
 import json
 import re
 from pathlib import Path
 
-from scene_plan import PROVIDERS, resolve_scene_config, validate_scene
+from scene_plan import PROVIDERS, resolve_scene_target
+from scene_runtime import BASEMAP_MODULE, read_scene_narrative
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,12 +24,12 @@ def build(data_path, out, *, provider=None, config_path=None, token_env=None, me
         raise ValueError('Output must not replace input data')
     if target.exists() and not overwrite:
         raise ValueError('Output exists; pass --overwrite')
-    data = validate_scene(json.loads(source.read_text(encoding='utf-8')), provider)
+    data, config = resolve_scene_target(source, provider=provider, config_path=config_path,
+                                        token_env=token_env)
     theme = theme or data['theme']
     if theme not in ('dark', 'light'):
         raise ValueError('Theme must be dark or light')
     selected = data['provider']
-    config = resolve_scene_config(selected, config_path, token_env)
     copies = {}
     assets_name = f'{target.stem}-assets'
     media_directory = Path(media_root or source.parent).resolve()
@@ -51,13 +53,12 @@ def build(data_path, out, *, provider=None, config_path=None, token_env=None, me
         item['src'] = asset(item['src'])
     if selected == 'static':
         config['imageUrl'] = asset(config['imageUrl'])
-    component = (ROOT / 'assets/components/scene-narrative.mjs').read_text(encoding='utf-8')
-    basemap = (ROOT / 'assets/shared/basemap.mjs').read_text(encoding='utf-8')
+    assets = ROOT / 'assets'
+    basemap = (assets / BASEMAP_MODULE).read_text(encoding='utf-8')
     if re.search(r'^import\s', basemap, re.M):
         raise ValueError('Basemap module has new dependencies; update the standalone scene bundler')
-    component = re.sub(r"^import \{normalizeBasemap, applyBasemap\} from '../shared/basemap.mjs';\n", '', component, flags=re.M)
+    component = read_scene_narrative(assets, '')
     # Separate inline modules with a data-URL import to avoid shared top-level identifier collisions.
-    import base64
     basemap_url = 'data:text/javascript;base64,' + base64.b64encode(basemap.encode('utf-8')).decode('ascii')
     component = f'import {{normalizeBasemap,applyBasemap}} from "{basemap_url}";\n' + component
     component = component.replace('</script', '<\\/script')

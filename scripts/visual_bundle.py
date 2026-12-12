@@ -1,28 +1,43 @@
-"""Inline the public visualization module and its local dependencies into an HTML module."""
+"""Inline the map components and their local dependencies into an HTML module."""
 from pathlib import Path
+import re
+
+# Dependency order for the standalone map page. No globe or scene runtime is needed.
+MAP_MODULES = (
+    'shared/basemap.mjs',
+    'shared/color-scale.mjs',
+    'recipes/gl-layers.mjs',
+    'components/map/maplibre-effects.mjs',
+    'components/map/point-glow.mjs',
+    'components/map/gl.mjs',
+)
+# Only unaliased named imports can be replaced by earlier definitions in the same scope.
+LOCAL_IMPORT = re.compile(
+    r"""^import\s+\{\s*\w+(?:\s*,\s*\w+)*\s*,?\s*\}\s+from\s+['"]([^'"]+)['"];?[ \t]*\n""",
+    re.MULTILINE,
+)
 
 
 def bundle_visualizations(root: Path) -> str:
-    root = Path(root)
+    return bundle_modules(root, MAP_MODULES)
+
+
+def bundle_modules(root: Path, modules) -> str:
+    assets = Path(root) / 'assets'
+    included = set()
     parts = []
-    sources = (
-        ('assets/shared/basemap.mjs', None),
-        ('assets/shared/color-scale.mjs', None),
-        ('assets/recipes/gl-layers.mjs', "import {colorMapping} from '../shared/color-scale.mjs';\n"),
-        ('assets/components/maplibre-effects.mjs', None),
-        ('assets/components/point-glow.mjs', "import {mountRecipe,pointStyle} from '../recipes/gl-layers.mjs';\n"),
-        ('assets/components/visualizations.mjs',
-         "import {mountRecipe} from '../recipes/gl-layers.mjs';\n"
-         "import {mountAdditivePoints} from './point-glow.mjs';\n"
-         "import {FlightLayer,PulsePointLayer,RadarScanLayer,HexagonLayer} from './maplibre-effects.mjs';\n"),
-    )
-    for relative, dependency in sources:
-        source = (root / relative).read_text(encoding='utf-8')
-        if dependency:
-            if source.count(dependency) != 1:
-                raise ValueError(f'Visualization module dependency changed: {relative}')
-            source = source.replace(dependency, '', 1)
+    for relative in modules:
+        path = assets / relative
+        source = path.read_text(encoding='utf-8')
+        for match in LOCAL_IMPORT.finditer(source):
+            dependency = (path.parent / match.group(1)).resolve()
+            if dependency not in included:
+                raise ValueError(f'Missing earlier dependency in map bundle: {relative} → {match.group(1)}')
+        source = LOCAL_IMPORT.sub('', source)
+        if re.search(r'^\s*import\b', source, re.MULTILINE):
+            raise ValueError(f'Unsupported import in map bundle: {relative}')
         parts.append(source)
+        included.add(path.resolve())
     combined = '\n'.join(parts)
     if '</script' in combined.lower():
         raise ValueError('Visualization code cannot be embedded safely in an inline module.')

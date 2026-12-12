@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {HexagonViz, PointViz, createVizSwitcher} from '../assets/components/visualizations.mjs';
+import {HexagonViz, PointViz, createVizSwitcher} from '../assets/components/map/index.mjs';
 
 class MapStyle {
   loaded = true;

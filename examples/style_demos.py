@@ -9,6 +9,9 @@ STANDARD = {'housing', 'point-glow', 'imagery'}
 def apply_demo_styles(root: Path, *, page_names=None):
     for page in (root / 'maps').glob('*.html'):
         name = page.stem
+        # The flyover uses its own full-screen controls and poster.
+        if name == 'mountain-flyover':
+            continue
         if page_names is not None and name not in page_names:
             continue
         kind = ('standard' if name in STANDARD else

@@ -17,7 +17,7 @@
 
 MapDataFlow 是用于 **Codex、Claude Code 等 Agent 的地理数据可视化 Skill**。上传 CSV、Excel、JSON 或 GeoJSON，告诉 Agent 你想观察什么，它会检查数据、选择合适的地图表达，并生成可运行的 HTML 文件。做地图短片时，可以按原始观测时间播放轨迹或回放事件，生成可编辑的 Remotion 工程并导出 MP4。
 
-未指定地图服务且没有已授权 Key 时，默认使用 **MapLibre + OpenFreeMap**，无需申请 Key。指定 Mapbox 等服务时，沿用对应图商及已授权配置。
+只提供数据和可视化需求时，默认使用 **MapLibre + OpenFreeMap** 在线底图，无需申请 Key。也可以指定 Mapbox、高德、百度、Google Maps 或腾讯地图。系统会核对所选服务与图层是否匹配。
 
 ## 从数据到地图
 
@@ -35,12 +35,12 @@ MapDataFlow 是用于 **Codex、Claude Code 等 Agent 的地理数据可视化 S
 
 ## 先体验一张地图
 
-仓库附带 12 个可运行 HTML 示例，默认示例中心按**地图数据可视化、地球模式可视化、场景叙事可视化**三类浏览：
+仓库附带 12 个可运行 HTML 示例，默认示例中心按**地图数据可视化、地球数据可视化、场景叙事可视化**三类浏览：
 
 | 类别 | 代表数据 | 可视化与交互 |
 | --- | --- | --- |
 | 地图数据可视化 | 新加坡发光散点、私人住宅、历史航空飞线、出租车快照；美国公路历史事故、意大利及周边地震事件 | 柔光与颜色叠加、区域设色与 3D、飞线、指标线、呼吸点、分时热力、深色地图 / 卫星图切换 |
-| 地球模式可视化 | 全球航空连接、人口、地震 | 球面飞线、区域设色、球面棱柱 |
+| 地球数据可视化 | 全球航空连接、人口、地震 | 球面飞线、区域设色、球面棱柱 |
 | 场景叙事可视化 | 新加坡两日漫游、六章节故事、阿尔卑斯山地飞越 | 日期切换与地点详情；时间轴播放与轨迹展开；真实地形与 24 秒四章节镜头 |
 
 ```bash
@@ -57,7 +57,7 @@ npm run examples
 python3 -m http.server 8000 --bind 127.0.0.1 --directory examples
 ```
 
-发光散点、住宅、航空飞线与地震呼吸点使用统一组件接口；公路事故的指标线宽与出租车的快照切换属于页面定制。每个示例的实际调用方式见[示例清单](examples/README.md)。Skill 的完整能力列表见文末，默认示例中心只展示精选作品。地球模式使用独立 Globe.GL WebGL 渲染器，无需地图 Key，但并非 MapLibre 原生图层；[组件说明](references/globe-effects.md)列出字段、语义与限制。
+发光散点、住宅、航空飞线与地震呼吸点使用统一组件接口；公路事故的指标线宽与出租车的快照切换属于页面定制。每个示例的实际调用方式见[示例清单](examples/README.md)。Skill 的完整能力列表见文末，默认示例中心只展示精选作品。地球数据可视化使用独立 Globe.GL WebGL 渲染器，无需地图 Key，但并非 MapLibre 原生图层；[组件说明](references/globe-effects.md)列出字段、语义与限制。
 
 [示例运行与重建](examples/README.md) · [数据来源与统计口径](examples/SOURCES.md)
 
@@ -114,7 +114,26 @@ Claude Code 可通过 `/geo-data-viz` 调用；其他 Agent 按宿主的 Skill �
 根据数据选择合适的原生图层，生成 HTML 地图。
 ```
 
-已有的授权配置会复用。明确指定图商但缺少 Key 时，Agent 会补充必要配置，不会静默更换图商。只有地址的数据需要先完成地理编码。
+也可以直接指定底图和分析目标。
+
+```text
+使用高德地图，按门店类型显示分类点。数据覆盖中国大陆，原始坐标已经核实为 WGS84。
+```
+
+### 可选地图服务
+
+六种地图服务均可生成散点、分类点、数值着色点、线和区域设色。下表列出每家额外的地图 HTML 效果。
+
+| 地图服务 | 效果总数 | 其他效果 |
+| --- | ---: | --- |
+| MapLibre + OpenFreeMap（默认） | 13 | 气泡、点聚合、热力、三维拉伸、飞线、呼吸点、雷达、蜂窝 |
+| Mapbox | 9 | 气泡、点聚合、热力、三维拉伸 |
+| 高德、百度 | 各 6 | 计数热力 |
+| Google Maps、腾讯 | 各 5 | 仅上面的五种 |
+
+图商选择适用于本次请求或显式传入的配置。指定的效果缺少实现时，生成器会保留选择并报告原因。按人口加权的热力图与按记录数计算的热力图有不同的统计含义。缺少 Key 时，支持的商业矢量地图可生成待授权页面。线上底图、授权、实际点位和交互还需用相应浏览器凭据验收。详见[图商、可用参数与坐标约定](references/providers.md)。
+
+地球与场景叙事有各自的渲染目标。运行 `python3 scripts/provider_config.py` 可查看全部类别的[能力清单](assets/providers/capabilities.json)。只有地址的数据需要先完成地理编码。
 
 需要地形或视频时，可这样描述：
 
@@ -188,7 +207,7 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 | **[新加坡历史航线 · 飞线](examples/maps/flights.html)**<br>![新加坡历史航线地图](examples/assets/thumbnails/flights.jpg) | **[意大利地震 · 波纹](examples/maps/quakes.html)**<br>![意大利地震地图](examples/assets/thumbnails/quakes.jpg) |
 
 <details>
-<summary>地球模式与场景叙事</summary>
+<summary>地球数据可视化与场景叙事</summary>
 
 | | |
 | --- | --- |
@@ -206,7 +225,7 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 | 你想做什么 | 从这里开始 |
 | --- | --- |
 | 理解 Skill 的完整工作流 | [SKILL.md](SKILL.md) |
-| 理解统一组件接口与源码职责 | [类参考手册](references/class-reference.md) · [组件清单](references/visualizations.md) · [实现架构](references/architecture.md) |
+| 理解统一组件接口与源码职责 | [类参考手册](references/class-reference.md) · [地图组件清单](references/visualizations.md) · [实现架构](references/architecture.md) |
 | 检查字段、坐标系与指标语义 | [数据契约](references/data-contract.md) |
 | 选择适合数据的可视化 | [选型指南](references/selection.md) |
 | 生成 HTML、配置图商与凭证 | [生成指南](references/generation.md) |
@@ -218,7 +237,19 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 | 核对效果的渲染来源 | [原生优先与补充效果](references/provider-rendering.md) |
 | 查看已验证范围与版本变化 | [验证边界](references/verification.md) · [更新日志](CHANGELOG.md) |
 
-仓库中，`scripts/` 提供数据分析、HTML 和视频工程生成入口，`references/` 提供选型和图商知识，`assets/components/visualizations.mjs` 提供平面可视化组件的统一注册表和接口，`assets/recipes/` 是组件内部复用的 SDK 图层实现，`assets/shared/` 保存颜色、图例/统计、主题和底图等公共逻辑；`assets/remotion/` 与 `assets/video/` 分别提供原生叙事与场景复用模板，`examples/` 保存可运行示例。
+### 组件入口
+
+[组件总目录](assets/components/index.mjs) 按类别导出 **19 个可复用组件**。示例中心从中选取部分能力组成 12 个作品，单个作品可以使用多个组件。
+
+| 类别 | 组件数 | JavaScript 入口 | 生成脚本 |
+| --- | --- | --- | --- |
+| 地图数据可视化 | 13 | [map/index.mjs](assets/components/map/index.mjs) | `build_visual_html.py` |
+| 地球数据可视化 | 3 | [globe/index.mjs](assets/components/globe/index.mjs) | `build_globe_html.py` |
+| 场景叙事可视化 | 3 | [scene/index.mjs](assets/components/scene/index.mjs) | `build_itinerary_html.py`、`build_story_html.py`、`build_scene_html.py` |
+
+生成脚本位于 `scripts/`。场景视频工程由 `build_scene_video.py` 或 `create_remotion_project.py` 生成。底图、图商和视频模板的职责见[组件架构](references/architecture.md)。原有导入路径和命令继续可用。
+
+### 回归测试
 
 在源码目录使用 Node.js 20+ 和 Python 3.10+ 运行回归测试。
 
@@ -228,7 +259,7 @@ npx playwright install chromium
 npm test
 ```
 
-浏览器测试从 npm 归档安装 Skill，用本地 MapLibre SDK 和固定测试底图验证 CSV 制图、类别筛选、图层切换和主题切换。
+测试覆盖 91 组地图生成请求、按类重建示例和从 npm 归档安装 Skill。浏览器测试使用本地 MapLibre SDK 和固定测试底图验证筛选、图层与主题切换、故事章节导航。高德、百度、Google 和腾讯的 SDK 测试使用模拟对象验证配置、加载与拾取。地球测试覆盖模块加载、脚本语法和图层清理。
 
 欢迎通过 [GitHub Issues](https://github.com/FloraCat526/MapDataFlow/issues) 提交问题或建议；反馈地图问题时，请提供脱敏数据样例、图商、预期效果和错误信息，不要附上私密凭证。
 

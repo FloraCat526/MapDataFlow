@@ -77,12 +77,18 @@ function keyedList(list, key, convert) {
 
 /** Routes are supplied geometry. No routing/geocoding service is called. */
 export function normalizeScene(input,{provider:override} = {}) {
-  if (normalized.has(input) && (!override || override === input.provider)) return input;
   record(input,'scene');
+  if (override !== undefined && input.provider !== undefined && override !== input.provider) {
+    throw new Error('Scene provider conflicts with the requested target');
+  }
+  if (normalized.has(input)) return input;
   const provider = override ?? input.provider ?? 'maplibre';
   if (!providers.has(provider)) throw new Error('Unknown scene provider');
   if (input.schemaVersion !== 1) throw new Error('scene.schemaVersion must be 1');
-  if (input.metadata?.dataCrs !== 'wgs84') throw new Error('Scene requires verified WGS84 coordinates');
+  if (input.metadata?.dataCrs !== 'wgs84' || input.metadata.status === 'needs_crs' ||
+      input.metadata.source?.crsResolution?.action === 'unresolved') {
+    throw new Error('Scene requires verified WGS84 coordinates');
+  }
   const duration = number(input.duration ?? 20,'duration',.1,3600);
   const theme=input.theme ?? 'dark';
   if(!['dark','light'].includes(theme))throw new Error('Scene theme must be dark or light');
@@ -304,8 +310,17 @@ function createStaticTarget(container,config) {
 }
 
 /** Create only the selected SDK. Credentials are separate from narrative data. */
-export async function createSceneTarget(container,{provider='maplibre',config={},basemap,theme='dark',interactive,initialCamera,libraries={}} = {}) {
+export async function createSceneTarget(container,{provider:requested,config={},basemap,theme='dark',interactive,initialCamera,libraries={}} = {}) {
+  if (requested !== undefined && config.provider !== undefined && requested !== config.provider) {
+    throw new Error('Scene configuration conflicts with the requested provider');
+  }
+  const provider = requested ?? config.provider ?? (config.mapboxToken !== undefined ? 'mapbox' : 'maplibre');
   if (!providers.has(provider)) throw new Error('Unknown scene provider');
+  if (config.mapboxToken !== undefined) {
+    if (provider !== 'mapbox' || config.token !== undefined) throw new Error('Conflicting Mapbox credentials');
+    config = {...config, token:config.mapboxToken};
+  }
+  if (config.token !== undefined && provider !== 'mapbox') throw new Error('Mapbox token requires the mapbox provider');
   if(interactive!=null&&typeof interactive!=='boolean')throw new Error('interactive must be boolean');
   if(config.interactive!=null&&typeof config.interactive!=='boolean')throw new Error('config.interactive must be boolean');
   if(config.timeout!=null&&(!Number.isFinite(config.timeout)||config.timeout<1000||config.timeout>300000))throw new Error('config.timeout must be milliseconds between 1000 and 300000');
@@ -314,7 +329,9 @@ export async function createSceneTarget(container,{provider='maplibre',config={}
   const element = typeof container === 'string' ? document.getElementById(container) : container;
   if (!element) throw new Error('Scene container was not found');
   if (provider === 'static') {const target=createStaticTarget(element,config);await target.ready;return target;}
-  if (provider === 'mapbox' && !config.token) throw new Error('Mapbox requires an authorized token');
+  if (provider === 'mapbox' && (typeof config.token !== 'string' || !config.token.startsWith('pk.'))) {
+    throw new Error('Mapbox requires an authorized public browser token');
+  }
   if (provider === 'maptiler' && !config.apiKey) throw new Error('MapTiler requires an authorized apiKey');
   const sdk = await loadSdk(provider,libraries);
   if (provider === 'cesium') {

@@ -36,6 +36,8 @@ async function listFiles() {
   await walk('references', '.md'); await walk('assets/adapters', '.mjs');
   await walk('assets/recipes', '.mjs'); await walk('assets/shared', '.mjs');
   await walk('assets/components', '.mjs');
+  for (const folder of ['providers', 'renderers', 'basemaps']) await walk('assets/' + folder, '.mjs');
+  files.push('assets/providers/capabilities.json', 'assets/providers/map-page.html');
   for (const rel of ['package.json','remotion.config.ts','tsconfig.json','gitignore.txt',
                     'src/index.jsx','src/SceneComposition.jsx','scripts/record-render.mjs']) files.push(join('assets/video',rel));
   for (const rel of ['package.json','remotion.config.ts','tsconfig.json','gitignore.txt',

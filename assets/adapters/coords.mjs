@@ -15,7 +15,7 @@ export function validateCoordinate(pair) {
   return [pair[0], pair[1]];
 }
 
-/** Conservative display guard, not a political or precise mainland boundary. */
+/** Legacy exclusion guard. A false result alone never authorizes conversion. */
 export function outOfChina(lng, lat) {
   validateCoordinate([lng, lat]);
   // The commonly copied 0.8293° lower bound wrongly shifts Singapore and much of SE Asia.
@@ -75,21 +75,42 @@ function bdToGcj([lng, lat]) {
   return [z * Math.cos(theta), z * Math.sin(theta)];
 }
 
-export function transformCoordinate(pair, from, to) {
-  checkCrs(from); checkCrs(to);
+function checkRegion(region) {
+  if (region !== undefined && region !== 'mainland' && region !== 'overseas') {
+    throw new Error('region 仅支持 mainland 或 overseas。混合地域数据需先拆分。');
+  }
+}
+
+export function transformCoordinate(pair, from, to, {region} = {}) {
+  checkCrs(from);
+  checkCrs(to);
+  checkRegion(region);
   const value = validateCoordinate(pair);
-  if (from === to || outOfChina(...value)) return value;
+  if (from === to || region === 'overseas') return value;
+
+  // Coordinates inside this box may also be in neighboring countries.
+  // Use the box only to rule out conversion, never to choose a target datum.
+  if (outOfChina(...value)) {
+    if (region === 'mainland') throw new Error('坐标超出 mainland 转换范围，请核对地域。');
+    return value;
+  }
+  if (!region) throw new Error('跨坐标系转换前请确认 region 为 mainland 或 overseas。');
   const gcj = from === 'wgs84' ? wgsToGcj(value) : from === 'bd09' ? bdToGcj(value) : value;
   return to === 'gcj02' ? gcj : to === 'wgs84' ? gcjToWgs(gcj) : gcjToBd(gcj);
 }
 
-export function conversionMetadata(from, to) {
-  checkCrs(from); checkCrs(to);
+export function conversionMetadata(from, to, {region} = {}) {
+  checkCrs(from);
+  checkCrs(to);
+  checkRegion(region);
+  const preserve = from === to || region === 'overseas';
+  const approximate = !preserve && region === 'mainland';
   return {
-    from, to, approximate: from !== to,
-    method: from === to ? 'identity' : 'local-approximate-display-conversion',
-    outsideGuard: 'preserve-input',
-    note: from === to ? '同一坐标系，保留原始坐标。' :
-      '仅用于地图展示的本地近似转换，不具测绘精度。境外采用保留原坐标策略，不盲套 GCJ/BD 偏移；范围判断仅为粗略矩形，边界附近及邻国数据需核对供应商坐标契约。始终从原始数据转换，不重复转换。',
+    from, to, approximate,
+    method: preserve ? 'identity' : approximate ? 'local-approximate-display-conversion' : 'requires-region',
+    outsideGuard: approximate ? 'reject' : 'preserve-input',
+    note: preserve ? '保留输入坐标。' : approximate
+      ? '本地近似转换仅用于地图展示。始终从原始坐标转换，不重复转换。'
+      : '请确认数据适用地域。矩形范围内也可能包含邻国地点，无法据此决定是否转换。',
   };
 }

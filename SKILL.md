@@ -7,20 +7,20 @@ description: Analyze geographic CSV, Excel, JSON, or GeoJSON and generate runnab
 
 在 Agent 对话中分析数据并生成具体作品。交互浏览交付 HTML；用户要求地图短片、动画叙事或视频时，直接用 Remotion 编排和渲染，并交付可播放影片与可编辑工程。只有用户要求时才开发上传平台或加入多图商切换。
 
-能力只按以下三类组织。平面效果都作为平等、可独立选择的可视化组件；Agent 按问题和字段选组件，底层绘制方式只是实现细节。示例中的停车方格和图标点是按数据制作的页面效果，不等于另有通用组件 API。
+先按问题选择以下三类组件，再根据数据字段、图商和交付目标选择具体实现。页面定制效果与通用组件的边界见[类参考手册](references/class-reference.md)。
 
 | 类别 | 当前可复用能力 |
 | --- | --- |
-| 可视化组件 | 散点、分类点、数值着色点、气泡、点聚合、热力、线、区域设色、3D 拉伸，以及飞线、呼吸点、雷达扫描、平面／3D 蜂窝；可配置矢量、影像或地形底图 |
-| 场景叙事组件 | 旅游规划、故事时间轴、场景镜头叙事；章节、镜头、路线揭示、地点讲解、图片、字幕与已有旁白；可选静态地图、MapTiler、Cesium 或 Remotion 视频输出 |
-| 地球模式组件 | 球面飞线、全球区域设色、事件指标柱 |
+| 地图数据可视化 | 散点、分类点、数值着色点、气泡、点聚合、热力、线、区域设色、3D 拉伸，以及飞线、呼吸点、雷达扫描、平面／3D 蜂窝；可配置矢量、影像或地形底图 |
+| 地球数据可视化 | 球面飞线、全球区域设色、事件指标柱 |
+| 场景叙事可视化 | 旅游规划、故事时间轴、场景镜头叙事；章节、镜头、路线揭示、地点讲解、图片、字幕与已有旁白；可选静态地图、MapTiler、Cesium 或 Remotion 视频输出 |
 
 默认使用用户提供的数据。用户明确要求自行找数据时，可在授权范围内检索并保存公开源数据，同时保留来源、获取时间、许可、筛选口径与原始快照。地图 SDK/底图加载不等于业务数据获取；不擅自调用算路、地理编码或补造缺失轨迹。缺少坐标、路径或区域边界时，先完成现有数据支持的部分。
 
 ## 运行条件
 
 - 数据分析和 HTML 生成需要 **Python 3.10+**。CSV、TSV、JSON、GeoJSON 使用标准库；Excel 仅支持 XLSX/XLSM，需要 `requirements-excel.txt` 中的 openpyxl。旧 XLS 先转换。
-- 生成的 HTML 需要支持 WebGL 的浏览器及网络，以加载 SDK、字体和底图。默认 MapLibre 可视化无需安装 Node.js 或申请 Key；飞线和显式启用的散点加法叠加另从固定 CDN 加载 deck.gl（加法散点需 WebGL2）。地球模式使用独立 Globe.GL 与地球纹理，也需联网。
+- 生成的 HTML 需要支持 WebGL 的浏览器及网络，以加载 SDK、字体和底图。默认 MapLibre 可视化无需安装 Node.js 或申请 Key；飞线和显式启用的散点加法叠加另从固定 CDN 加载 deck.gl（加法散点需 WebGL2）。地球数据可视化使用独立 Globe.GL 与地球纹理，也需联网。
 - 影像和地形是底图选项：只有任务需要时加载用户提供或已授权的影像瓦片、DEM 与对应 Key；默认 OpenFreeMap 矢量样式不自带卫星影像或高程。视频导出另需可选 Node.js/Remotion 工程与 Chromium，按[视频输出](references/video-export.md)准备，普通 HTML 不依赖它们。
 - `SKILL_DIR` 指当前已安装 Skill 的实际路径，`WORK` 指本次任务工作目录。路径含空格时加引号。不要将用户数据或作品写回 Skill 安装目录。
 
@@ -47,10 +47,12 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 
 ## 2. 选择图商和可视化
 
-平面地图的图商按以下顺序确定：用户明确选择 → 本任务唯一适用的已授权配置 → **MapLibre + OpenFreeMap**。用户明确要全球球面视角、未指定图商时，可按[地球模式](references/globe-effects.md)使用免 Key 的独立 Globe.GL 渲染器；不要将它标为 MapLibre 图层。明确选择商业图商却缺凭据时先完成分析及页面，保留所选服务，不静默换图商。凭据仅从本任务明确授权的值、配置或环境变量获取，不扫描其他项目或历史配置。
+用户未指定地图服务且本次未显式绑定图商配置时，直接用 **MapLibre + OpenFreeMap** 在线矢量底图。指定图商后，核对用户请求、页面 spec、命令行和配置中声明的图商是否一致。配置中有多个服务时只选用户指定的服务。凭据只从本任务明确授权的值、配置或指定环境变量读取，不扫描历史项目。
+
+先查[生成能力清单](assets/providers/capabilities.json)，也可执行 `python3 SKILL_DIR/scripts/provider_config.py --domain map`。按类别、图商、效果、权重和交付形式判断当前是否有实现。高德、百度、Google、腾讯均支持五类常用点线面，高德和百度另支持计数热力。具体参数、凭据与坐标约定见[图商配置](references/providers.md)。缺少实现、授权或资源时保留用户选择与原始统计口径，说明差距。不要将加权热力替换成计数热力。
 
 1. 阅读 [分析目标 → 字段 → 聚合 → 组件](references/selection.md#2-分析目标--字段--聚合--组件)，按用户问题淘汰不适用方案。分析脚本的 recommendations 是未排序的结构候选，不自动选第一项。
-2. 已指定图商时阅读[能力索引](references/capabilities/index.md)和该图商文档，落实到具体 API、版本和依赖。优先原生图层或官方扩展；确认能力缺口后才用第三方补充，规则见[渲染归属](references/provider-rendering.md)。未指定图商且选择地球模式时直接读[地球组件](references/globe-effects.md)，无需虚构 MapLibre 底图。
+2. 已指定图商时阅读[能力索引](references/capabilities/index.md)和该图商文档，落实到具体 API、版本和依赖。优先原生图层或官方扩展；确认能力缺口后才用第三方补充，规则见[渲染归属](references/provider-rendering.md)。未指定图商且选择地球数据可视化时直接读[地球组件](references/globe-effects.md)，无需虚构 MapLibre 底图。
 3. 采用一个主方案，必要时提供最多两个有不同分析价值的备选。指标、聚合、颜色、面积和高度遵循 [视觉映射](references/visualization.md)，不能用视觉效果暗示数据未支持的业务结论。
 
 底图类型与数据组件分别选择。用户要求卫星、山地或地形上下文时，读取[底图配置](references/basemaps.md)；影像不改变统计口径，DEM 地形不等于指标柱高。不要为常规统计地图默认增加地形、影像付费资源或视频依赖。
@@ -61,13 +63,19 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 
 按分析目标在以下三类中选择入口，不默认读取所有参考资料。平面可视化从[统一组件清单](references/visualizations.md)平等选择；各组件的必要输入因其表达含义而异。直接编写组件调用或核对构造参数时读[类参考手册](references/class-reference.md)。[源码架构](references/architecture.md)仅用于开发，不决定业务选型。
 
-### 可视化组件
+### 地图数据可视化
 
 | 任务 | 入口与按需参考 |
 |---|---|
 | 散点、分类点、数值着色点、气泡、聚合、热力、线、区域设色、3D 拉伸、飞线、呼吸点、雷达扫描、蜂窝 | `scripts/build_visual_html.py`；[组件清单、输入与统一 API](references/visualizations.md) |
 
-### 场景叙事组件
+### 地球数据可视化
+
+| 任务 | 入口与按需参考 |
+|---|---|
+| 未指定图商、需要全球球面飞线、区域设色或指标柱 | `scripts/build_globe_html.py`；[地球组件与输入](references/globe-effects.md) |
+
+### 场景叙事可视化
 
 | 任务 | 入口与按需参考 |
 |---|---|
@@ -78,12 +86,6 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 
 Remotion 负责帧时间、编排、媒体和视频渲染；地图引擎负责投影、地理图层和镜头。不要再造一套通用视频时间轴，也不要把带风速、震级、观测时刻的原始数据强塞进精简 `scene.json`。用户的“做地图短片/电影感示例”已表达影片意图，无需等其逐字指定 MP4；普通交互地图不增加视频依赖。
 
-### 地球模式组件
-
-| 任务 | 入口与按需参考 |
-|---|---|
-| 未指定图商、需要全球球面飞线、区域设色或指标柱 | `scripts/build_globe_html.py`；[地球组件与输入](references/globe-effects.md) |
-
 指定其他图商时使用[接入配置](references/providers.md)、对应能力文档与[官方扩展实现](references/official-recipes.md)。各类作品的深浅主题、布局和交互见[主题](references/themes.md)与[成品布局](references/presentation.md)；数据内嵌、启动和交付见[生成与验收](references/generation.md)。
 
 平面可视化生成命令：
@@ -93,8 +95,9 @@ python3 "SKILL_DIR/scripts/build_visual_html.py" "WORK/profile-bound/normalized.
   --spec "WORK/visual-spec.json" --out "WORK/map.html"
 ```
 
-已规范化输入可直接替换命令中的数据路径。飞线使用已核实坐标的 OD JSON，呼吸点、雷达与蜂窝使用 Point GeoJSON；详见组件清单。指定 Mapbox 时增加 `--provider mapbox`，以及本任务已授权的 `--config FILE` 或 `--token-env NAME`。该工具只对已有可验证实现的组件生成 Mapbox HTML；其余图商按相应能力文档实现，不静默换图商。旧生成器保留为内部实现或兼容入口。
+`build_visual_html.py` 的 `domain` 默认为 `map`，也可指定 `globe` 或 `scene` 并传入对应类型的数据和效果。飞线使用已核实坐标的 OD JSON。地图要素集需明确 `metadata.dataCrs`。指定图商时用 `--provider` 或 `spec.provider`。配置通过 `--config FILE` 或显式授权的 `--token-env NAME` 提供。高德、百度和腾讯的坐标转换还需确认地域，跨地域输入先分开处理。
 
+- `pending-key` 或 `pending-configuration` 表示页面仍需授权或配置。`pending-browser` 表示等待浏览器检查。只有通过真实目标环境的画面和交互检查后才可声明验收完成。不要发布内含凭据的页面。
 - 默认交付 `map.html`，内嵌必要数据和业务代码；需要外部资源时提供完整目录及启动命令。按用户语言设置标题、单位、业务说明和 `locale`。
 - 页面突出结果，只加本次有用的图例、详情、筛选和控制；记录列表默认隐藏。主题、筛选、图例和统计保持一致，避免大气泡遮挡、热力过饱和或缺失与零值混淆。
 - 原始坐标保留，转换在适配边界生成副本。统计、稳定 ID、分类颜色和数值域保持一致；多图商切换仅按用户要求实现。

@@ -8,15 +8,17 @@ import re
 from datetime import date
 from pathlib import Path
 from basemap_config import normalize_basemap, read_basemap_file
+from coordinate_contract import require_wgs84
+from provider_config import resolve_provider
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def validate(data):
+def validate(data, *, provider=None):
     if not isinstance(data, dict) or not isinstance(data.get('events'), list) or not data['events']:
         raise ValueError('Story requires a nonempty events array')
-    if not isinstance(data.get('metadata'), dict) or data['metadata'].get('dataCrs') != 'wgs84':
-        raise ValueError('Story requires verified WGS84 coordinates')
+    resolve_provider(domain='scene', effect='story', provider=provider, requested=data.get('provider'))
+    require_wgs84(data)
     if len(data['events']) > 1000:
         raise ValueError('Story supports at most 1000 events in one standalone HTML')
 
@@ -86,17 +88,17 @@ def validate(data):
         previous = event
 
 
-def build(data_path, out, *, basemap=None, overwrite=False):
+def build(data_path, out, *, provider=None, basemap=None, overwrite=False):
     source, target = Path(data_path), Path(out)
     if source.resolve() == target.resolve():
         raise ValueError('Output must not replace input data')
     if target.exists() and not overwrite:
         raise ValueError('Output exists; pass --overwrite')
     data = json.loads(source.read_text(encoding='utf-8'))
-    validate(data)
+    validate(data, provider=provider)
     basemap = normalize_basemap(basemap, theme='light')
     config = json.dumps(data, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
-    component = (ROOT / 'assets/components/story-timeline.mjs').read_text(encoding='utf-8')
+    component = (ROOT / 'assets/components/scene/story-timeline.mjs').read_text(encoding='utf-8')
     component += '\n' + (ROOT / 'assets/shared/basemap.mjs').read_text(encoding='utf-8')
     license_text = (ROOT / 'LICENSE').read_text(encoding='utf-8')
     document = '''<!doctype html><!-- __LICENSE__ -->
@@ -149,10 +151,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('data')
     parser.add_argument('--out', required=True)
+    parser.add_argument('--provider', help='Standalone pages currently support maplibre')
     parser.add_argument('--basemap',type=Path,help='JSON basemap configuration with authorized imagery/DEM resources')
     parser.add_argument('--overwrite', action='store_true')
     args = parser.parse_args()
     try:
-        print(f'Generated {build(args.data, args.out, basemap=read_basemap_file(args.basemap), overwrite=args.overwrite)}')
+        print(f'Generated {build(args.data, args.out, provider=args.provider, basemap=read_basemap_file(args.basemap), overwrite=args.overwrite)}')
     except (ValueError, TypeError, OSError, json.JSONDecodeError) as error:
         parser.exit(2, f'{error}\n')

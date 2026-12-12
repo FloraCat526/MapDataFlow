@@ -79,7 +79,7 @@ The [deck.gl highway example](https://deck.gl/examples/geojson-layer-paths) attr
 
 仓库将道路文件保存为 `data/highways.json`，保留原始 `data/accidents.csv`，并提供页面使用的 `data/accidents.json`。Join using `state-type-id`, plus `year` for accident records. The metric `fatalities / length * 1000` expresses fatalities per 1,000 miles. 本示例将未匹配年份统计保留为缺失并显示灰色，不将其补为零；缺失不代表该路段没有事故。
 
-## 地球模式派生数据
+## 地球数据可视化的派生数据
 
 - **球面飞线** `maps/globe-flights.html` 复用 `data/flights.json` 的 125 条从新加坡出发的历史机场连接；来源、2014 年数据时效及 ODbL / DbCL 条件同上。颜色表示目的地洲，弧高与流光不表示实际航迹、航班频次或速度。
 - **球面区域设色** `data/globe-countries.geojson`：177 个国家或地区的边界来自 [Natural Earth 1:110m Admin 0](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/)，公共领域；按 ISO3 关联 [World Bank WDI 2024 年总人口 SP.POP.TOTL](https://data.worldbank.org/indicator/SP.POP.TOTL)。169 个区域有值，8 个保持 `null`，未以零填充或编造。World Bank 指标遵循其[开放数据使用条款](https://www.worldbank.org/ext/en/legal/terms-conditions/datasets)，通常为 CC BY 4.0。边界是小比例尺示意，不用于法定边界或面积测量。颜色采用对数映射，代表人口总量，不是密度；不同国家统计口径差异不由本示例修正。

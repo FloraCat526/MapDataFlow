@@ -1,7 +1,8 @@
 """Validate and project component inputs before embedding them in a public HTML."""
 import math
 import re
-from profile_geo import validate_geometry, spatial_summary, normalize_crs
+from coordinate_contract import require_wgs84
+from profile_geo import validate_geometry, spatial_summary
 
 
 def finite(v):
@@ -11,13 +12,8 @@ def finite(v):
 def prepare(data, effect, aggregation='count', value_field=None, detail_fields=(), radar_radius_meters=18000):
     if not isinstance(detail_fields, (list, tuple)) or any(not isinstance(k, str) or k.startswith('__') for k in detail_fields):
         raise ValueError('detail_fields must be a list of explicit scalar field names')
-    if isinstance(data, dict):
-        metadata = data.get('metadata', {})
-        if not isinstance(metadata, dict):
-            raise ValueError('Invalid metadata')
-        if metadata.get('status') == 'needs_crs': raise ValueError('Resolve source CRS first')
-        if metadata.get('dataCrs', 'wgs84') != 'wgs84' or ('crs' in data and normalize_crs(data['crs']) != 'wgs84'):
-            raise ValueError('Transform source coordinates to WGS84 first')
+    if effect != 'flight':
+        require_wgs84(data)
     rows = data if effect == 'flight' else data.get('features') if isinstance(data, dict) and data.get('type') == 'FeatureCollection' else None
     if not isinstance(rows, list):
         raise ValueError('Expected OD array or effect-compatible FeatureCollection')

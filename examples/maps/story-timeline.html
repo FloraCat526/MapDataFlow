@@ -53,8 +53,14 @@ const line = coordinates => ({type: 'Feature', properties: {}, geometry: {type: 
 
 /** Event order is narrative order. Dates are labels, never used to infer location or speed. */
 export function normalizeStory(input) {
+  if (input?.provider !== undefined && input.provider !== 'maplibre') {
+    throw new Error('This component requires the maplibre provider');
+  }
   if (!input || !Array.isArray(input.events) || !input.events.length) throw new Error('Story requires at least one event');
-  if (input.metadata?.dataCrs !== 'wgs84') throw new Error('Story requires verified WGS84 coordinates');
+  if (input.metadata?.dataCrs !== 'wgs84' || input.metadata.status === 'needs_crs' ||
+      input.metadata.source?.crsResolution?.action === 'unresolved') {
+    throw new Error('Story requires verified WGS84 coordinates');
+  }
   const seen = new Set();
   const events = input.events.map((event, index) => {
     if (!event || typeof event !== 'object') throw new Error('Each event must be an object');
@@ -283,10 +289,11 @@ export function normalizeBasemap(config,{provider='maplibre',theme='dark'}={}){
  * Initialize new Map({style: normalizeBasemap(...).styleUrl}) before applying.
  * ready resolves after registration, not tile loading; video capture must await map idle.
  */
-export function applyBasemap(map,config,{provider='maplibre',theme='dark',id='geo-basemap'}={}){
+export function applyBasemap(map,config,{provider='maplibre',theme='dark',id='geo-basemap',timeoutMs=20000}={}){
  const normalized=normalizeBasemap(config,{provider,theme});
  if(!map||typeof map.addSource!=='function'||typeof map.addLayer!=='function'||typeof map.on!=='function')basemapFail('a native GL map instance is required');
  if(typeof id!=='string'||!/^\w[\w-]*$/.test(id))basemapFail('id must contain only letters, digits, underscores, and hyphens');
+ if(!Number.isFinite(timeoutMs)||timeoutMs<1000||timeoutMs>300000)basemapFail('timeoutMs must be between 1000 and 300000 milliseconds');
  let owners=basemapOwners.get(map);if(!owners){owners=new Map();basemapOwners.set(map,owners);}if(owners.has(id))basemapFail('id already belongs to another basemap controller');
  const ids={imagery:`${id}-imagery`,raster:`${id}-raster`,dem:`${id}-dem`,hillshadeSource:`${id}-hillshade-dem`,hillshade:`${id}-hillshade`};
  const sources=new Map(),layers=new Map();let disposed=false,registered=false,installing=false,error=null,timer,settled=false,resolveReady,rejectReady;
@@ -309,7 +316,7 @@ export function applyBasemap(map,config,{provider='maplibre',theme='dark',id='ge
   registered=true;error=null;finish();
  }catch(err){registered=false;error=err;finish(err);}finally{installing=false;}}
  const controller={config:normalized,ready,inspect(){return {type:normalized.type,styleUrl:normalized.styleUrl,registered:!disposed&&registered&&ownsResources()&&terrainReady(),imagery:normalized.type==='imagery'||!!normalized.imagery,terrain:!!normalized.terrain,showHillshade:normalized.showHillshade??false,error:error?.message??null};},destroy(){if(disposed)return;disposed=true;clearTimeout(timer);for(const event of events)map.off(event,register);if(!settled)finish(Error('Basemap disposed before its style became ready'));try{if(map.getTerrain?.()?.source===ids.dem&&sources.get(ids.dem)===map.getSource(ids.dem))map.setTerrain(null);for(const key of [...layers.keys()].reverse())if(ownsLayer(key))map.removeLayer(key);for(const [key,owned] of [...sources].reverse())if(map.getSource(key)===owned)map.removeSource(key);}finally{owners.delete(id);registered=false;}}};
- owners.set(id,controller);for(const event of events)map.on(event,register);timer=setTimeout(()=>{error=Error('Basemap style did not become ready');finish(error);},20000);register();return controller;
+ owners.set(id,controller);for(const event of events)map.on(event,register);timer=setTimeout(()=>{error=Error('Basemap style did not become ready');finish(error);},timeoutMs);register();return controller;
 }
 
 // Constructors that require a loaded style can await TileJSON/source initialization.

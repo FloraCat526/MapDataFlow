@@ -1,6 +1,6 @@
 # 旅游规划组件：TravelItineraryLayer
 
-用于回答“每天去哪里、按什么顺序、各站有什么值得说明”，提供**整体行程概览、日期切换、地图常驻地点名称、站点时间线与地点详情弹窗**。它不是导航、算路、行程优化或真实时间轨迹播放组件。默认 MapLibre + OpenFreeMap 时使用 `assets/components/travel-itinerary.mjs`；用户指定其他图商时保留同一数据语义，以该图商原生线、点和信息窗口实现，不实例化 MapLibre 组件。
+用于回答“每天去哪里、按什么顺序、各站有什么值得说明”，提供**整体行程概览、日期切换、地图常驻地点名称、站点时间线与地点详情弹窗**。它不是导航、算路、行程优化或真实时间轨迹播放组件。默认 MapLibre + OpenFreeMap 时使用 `assets/components/scene/travel-itinerary.mjs`；用户指定其他图商时保留同一数据语义，以该图商原生线、点和信息窗口实现，不实例化 MapLibre 组件。
 
 ## Agent 从用户数据建立输入
 

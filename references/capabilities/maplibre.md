@@ -1,6 +1,6 @@
 # MapLibre + OpenFreeMap：免 Key 默认路线
 
-核查日期：2026-09-21。MapLibre GL JS 是开源地图渲染引擎；OpenFreeMap 提供本路线的底图样式及资源服务。用户未指定图商且无已授权配置时直接使用，不询问 Key。明确指定 Mapbox 等服务时保留该选择，不以免 Key 路线替换。
+核查日期：2026-09-21。MapLibre GL JS 是开源地图渲染引擎；OpenFreeMap 提供本路线的底图样式及资源服务。用户未指定图商且未显式传入图商配置时直接使用，不询问 Key。明确指定 Mapbox 等服务时保留该选择，不以免 Key 路线替换。
 
 ## 接入与数据
 

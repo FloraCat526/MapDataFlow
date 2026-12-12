@@ -1,4 +1,4 @@
-# 地球模式：组件与生成入口
+# 地球数据可视化
 
 用户明确需要全球球面视角、跨洲连接或球面上的三维指标时使用。本模式使用独立的 [Globe.GL](https://globe.gl/) WebGL 渲染器，`rendererOwner: third-party`；不是 MapLibre 图层，也不把 Globe.GL 效果冒充指定图商的能力。默认的区域/城市平面地图仍为 MapLibre + OpenFreeMap。用户指定 Mapbox 等图商时，先核查其球面/自定义层能力与已授权 Key；只有确认目标效果缺口后才按 [渲染归属](provider-rendering.md) 加第三方效果，并清楚说明实际底图与渲染来源。
 
@@ -10,7 +10,7 @@
 
 球体只能同时看到一个半球；若要精确比较数值或研究一个城市，配套平面图与明细通常更合适。飞线弧高、流光速度与柱高是视觉参数，不能写成真实轨迹、速度、震源深度。区域设色须区分总量与密度、缺失与零；样例人口使用对数色阶，不是按面积标准化的人口密度。
 
-入口 `scripts/build_globe_html.py`，组件源码 `assets/components/globe-effects.mjs`。输入为分析后、已确认 WGS84 的 OD JSON 或 GeoJSON；对于原始数据，先按 [数据契约](data-contract.md) 与 [转换](transforms.md) 核实坐标、ID、指标，不能仅凭坐标范围猜 CRS。仓库的 `examples/` 有完整演示数据，但不随 Skill 安装；下面的输入格式可在独立安装后直接使用。
+HTML 入口为 `scripts/build_globe_html.py`，组件入口为 `assets/components/globe/index.mjs`。输入为分析后、已确认 WGS84 的 OD JSON 或 GeoJSON；对于原始数据，先按 [数据契约](data-contract.md) 与 [转换](transforms.md) 核实坐标、ID、指标，不能仅凭坐标范围猜 CRS。仓库的 `examples/` 有完整演示数据，但不随 Skill 安装；下面的输入格式可在独立安装后直接使用。
 
 ### 输入格式
 
@@ -39,6 +39,8 @@ python3 SKILL_DIR/scripts/build_globe_html.py WORK/events.geojson \
   --effect spikes --title '全球事件' --unit M --out WORK/globe.html
 ```
 
-直接用源字段时传 `--value-field`、`--label-field`；已绑定 `properties.__viz` 时无需再传。`--center LAT LNG ALT` 控制初始球面视角；`--unit` 让详情和指标柱图例标明单位；`--count-label` 可调整统计文案。`spikes` 可加 `--min-value`、`--max-value` 固定指标域；未指定时从数据计算，单一数值也可生成。类别颜色、飞线图例及指标柱色阶根据实际数据形成，不使用演示数据的固定震级阈值。已有输出需明确传 `--overwrite`；输出路径不能与输入数据相同。输出 HTML 内嵌数据与组件业务代码，但 Globe.GL 固定版本和地球纹理仍需联网；无需地图 Key。自定义页面可调用 `createGlobe(host)`，再 `new GlobeFlightLayer(globe, {onPick}).setData(rows)`，另两种组件同理。组件支持 `inspect()`、`pause()`、`play()`、`destroy()`；暂停控制自动旋转与飞线流光。离线或生产部署时需按第三方许可自行托管并重新验收依赖资源。
+直接用源字段时传 `--value-field`、`--label-field`；已绑定 `properties.__viz` 时无需再传。`--center LAT LNG ALT` 控制初始球面视角；`--unit` 让详情和指标柱图例标明单位；`--count-label` 可调整统计文案。`spikes` 可加 `--min-value`、`--max-value` 固定指标域；未指定时从数据计算，单一数值也可生成。类别颜色、飞线图例及指标柱色阶根据实际数据形成，不使用演示数据的固定震级阈值。已有输出需明确传 `--overwrite`；输出路径不能与输入数据相同。输出 HTML 内嵌数据与组件业务代码，但 Globe.GL 固定版本和地球纹理仍需联网；无需地图 Key。离线或生产部署时需按第三方许可自行托管并重新验收依赖资源。
+
+自定义页面可调用 `createGlobe(host)`，再用 `createGlobeViz(globe, {effect: 'flight', data: rows, onPick})` 创建图层。`effect` 取自 `GLOBE_COMPONENTS`。组件支持 `inspect()`、`pause()`、`play()` 和 `destroy()`。暂停控制自动旋转与飞线流光。球面飞线端点与指标柱共享点通道，后写入的数据会替换前一组点。图层销毁时只清空自己仍持有的通道。`assets/components/globe-effects.mjs` 保留原有导出。
 
 浏览器验收应覆盖地球纹理、弧线/面/柱的实际可见性、另一半球旋转、拾取、暂停、复位、窄屏布局与 GPU 负载。全球数据量大时先按已说明的业务规则聚合或抽样，不静默丢点。

@@ -6,7 +6,7 @@
 
 1. 读取 profile.json，确认有效/无效记录、源 CRS、绑定指标与几何类型。
 2. 按 [数据匹配规则](selection.md) 与 [所选平台的能力文档](capabilities/index.md) 形成选型说明。定义本次 visualSpec：指标字段、单位、颜色/面积/宽度映射、阈值、动画含义、筛选与图例。跨平台共用同一 spec，过滤时不偷偷重算色阶。
-3. 按选型说明的具体 API/扩展与版本实现。每家可以使用不同底层图层，保持业务映射一致；能力清单是生成依据，不是已内置的运行时图层注册表。每个数据层都需满足 [渲染归属](provider-rendering.md)，不能把共用 Canvas 作为默认路线；仅当对应图商能力不足时采用有依据的补充方案。
+3. 先查询[已接入能力](../assets/providers/capabilities.json)，核对类别、图商、数据效果与交付格式，再检查参数和数据约束。保持业务映射一致，按[渲染归属](provider-rendering.md)选择原生图层、官方扩展或有依据的补充方案。
 4. 生成的页面直接读取该数据与已授权的运行配置。若用户选择多个地图，加入简洁的切换控件；单平台作品不必出现各家按钮、Key 管理后台或再次上传入口。
 5. 按数据范围设置相机，加载成功后绘制，保存同一份业务状态。连接失败给出具体可处理的信息。验证实际结果后交付。
 
@@ -19,28 +19,56 @@
 - Key 仅从用户已授权的值或指定配置读取。浏览器无法直接读取 shell 环境变量；需要生成时注入已授权浏览器 Token，或由明确的运行配置提供。服务端 secret 不进入前端。包含 Token 的 HTML 是本地产物，分享前移除。
 - 内嵌 JSON 转义 `<`，避免数据里的 `</script>` 结束脚本；上传文本用 textContent 等安全文本方式显示。只带展示所需字段，避免无关个人数据随 HTML 外发。
 - 保留图例单位、固定数值域、缺失编码、数据来源与必要统计说明。最终回复给出 HTML 链接、启动方式、主要发现、选图理由和验证状态；profile 与选型说明留在工作目录。
-- 所选服务需要 Key 且缺失时完成数据与代码，显示具体待接入原因；免 Key 路线直接加载地图。不能把空网格当地图。宿主无浏览器时标记视觉验收未完成。
+- 所选服务缺少 Key 时，先完成数据处理，并根据接口返回[待配置页面或缺项说明](#读取生成状态)。宿主无浏览器时标记视觉验收未完成。
 
 ## 默认路由与平面可视化统一入口
 
-未指定图商、没有本任务已授权配置时，使用 [MapLibre + OpenFreeMap](capabilities/maplibre.md)，直接生成 HTML，无需 Key。明确指定图商时始终保留选择；缺少该服务必要配置才询问，不能静默切换。未指定图商但已有唯一适用的授权配置时沿用对应服务。
+`scripts/build_visual_html.py` 接受数据文件、页面 spec 和输出路径。`domain` 默认是 `map`，`output` 默认是 `html`。用户只给数据和效果需求时，无需先询问 Key。没有显式图商选择或配置时使用 [MapLibre + OpenFreeMap](capabilities/maplibre.md) 在线矢量底图。图商选择、授权与地域规则见[跨地图接入](providers.md)。
 
-平面可视化先从[组件清单](visualizations.md)选 effect，再调用 `scripts/build_visual_html.py`：
+例如，准备经过 `profile_geo.py` 规范化的点要素，确认 `metadata.dataCrs` 为 `wgs84`。以下 `WORK/spec.json` 在多个图商间复用相同的位置和统计口径。
 
-```bash
-# 默认免 Key；输入已由 profile_geo.py 规范化
-python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson --spec WORK/spec.json --out OUTPUT/map.html
-# 本任务明确指定 Mapbox，读取明确授权的配置
-python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson --spec WORK/spec.json --out OUTPUT/mapbox.html \
-  --provider mapbox --config /path/to/runtime.local.json
-# 或使用用户明确授权读取的环境变量名
-python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson --spec WORK/spec.json --out OUTPUT/mapbox-env.html \
-  --provider mapbox --token-env MAPBOX_ACCESS_TOKEN
+```json
+{"domain":"map","effect":"points","title":"门店分布","description":"每个点代表一家门店。"}
 ```
 
-配置 JSON 可含 `{"provider":"mapbox","mapboxToken":"<浏览器 public Token>"}`，不提交真实值。工具仅读取显式传入的配置/变量，不扫描其他项目、历史文件或全部环境变量。图商选择来自 `--provider` 或 `spec.provider`（二者冲突时报错），其次为配置中的 provider，最后根据明确的 Mapbox 凭证来源或无配置决定。明确 MapLibre 时忽略无关 Mapbox 凭证。Mapbox 缺 Token 生成 pending-key 页面，不会请求 OpenFreeMap；明确变量名却为空时提示配置错误，不悄悄降级。对 Google/百度/高德/腾讯，统一入口会拒绝并指向相应能力文档，Agent 应继续按该图商原生 API 生成 HTML。
+将命令中的路径替换为本次任务的实际路径。每条命令使用独立输出文件。
 
-MapLibre 与 Mapbox 对已支持的效果分别加载各自 SDK 和底图，并适配不同聚合接口。`assets/recipes/gl-layers.mjs` 是若干组件的内部共用实现，`maplibre-layers.mjs` / `mapbox-layers.mjs` 锁定引擎；单独复制模块时需带上共用模块及 `assets/shared/color-scale.mjs`。`scripts/gl_html.py` 是打包器共用依赖。[实现架构](architecture.md)说明公开组件与内部模块的关系。飞线、呼吸点、雷达和蜂窝同样由 `build_visual_html.py` 选择；目前仅能直接导出 MapLibre 版本。
+```bash
+# 默认地图，无需 Key
+python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson --spec WORK/spec.json --out OUTPUT/map.html
+
+# 指定 Mapbox，仅从已授权变量读取浏览器 Token
+python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson --spec WORK/spec.json --out OUTPUT/mapbox.html \
+  --provider mapbox --token-env MAPBOX_ACCESS_TOKEN
+
+# 指定高德，显式传入本地地域配置与已授权的浏览器 Key 变量名
+python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson --spec WORK/spec.json --out OUTPUT/amap.html \
+  --provider amap --config WORK/amap.local.json --token-env AMAP_BROWSER_KEY
+
+# 暂无凭据也可以生成指定图商的待配置页面
+python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson --spec WORK/spec.json --out OUTPUT/google.html \
+  --provider google
+```
+
+若门店均在中国大陆且已确认坐标契约，`WORK/amap.local.json` 可写为 `{"amap":{"region":"mainland"}}`。此文件显式绑定高德，即使省略 `--provider amap` 也会选择高德。需要代理时在 `amap` 内提供已授权的 `serviceHost`。禁止把服务端密钥写入配置或页面。`--provider baidu`、`--provider tencent` 也要确认地域。请勿将配置文件放入对外发布的目录。
+
+### 读取生成状态
+
+生成成功后，先核对 `provider`、`effects` 和 `verification`。只记录实际通过的检查。
+
+| `verification` | 后续操作 |
+| --- | --- |
+| `pending-key` | 已有 HTML，需补浏览器凭据。高德、百度、Google、腾讯页面可根据 `missing` 补齐缺项，之后才加载指定 SDK |
+| `pending-configuration` | 已有凭据，还需确认数据地域。请按输入数据选择 `mainland` 或 `overseas` |
+| `pending-browser` | 已生成页面。打开后核实底图、数据层、已知位置和交互，再报告验收结果 |
+
+普通 Mapbox 矢量地图缺 Token 时也可生成 `pending-key` 页面。Mapbox 影像、地形以及 Mapbox 和 MapTiler 镜头叙事缺必要凭据时会终止生成。显式传入空的凭据环境变量也会报错。任何一种情况都不自动换图商。
+
+### 其他 HTML 类别
+
+- `{"domain":"globe","effect":"flight","title":"跨洲航线"}` 配合已核实的 OD 数据使用 Globe.GL。区域设色和指标柱需要对应几何与数值字段，详见[地球组件](globe-effects.md)。
+- `{"domain":"scene","effect":"story"}` 配合[故事数据](story-timeline.md)生成时间轴，`itinerary` 使用[行程数据](travel-itinerary.md)。两者可在 spec 中设置 `basemap`。
+- `{"domain":"scene","effect":"narrative"}` 配合 `scene.json` 生成镜头叙事。可在 spec 中指定 `theme`。镜头、路线与媒体保留在场景文件内。视频使用下方的工程生成器。
 
 ### 影像与地形底图
 
@@ -52,19 +80,19 @@ MapLibre 与 Mapbox 对已支持的效果分别加载各自 SDK 和底图，并�
 
 用户要求短片或动画叙事时，复杂时间数据和定制视觉优先用[原生 Remotion](remotion-narratives.md)及 `create_remotion_project.py`；已有 `scene.json` 用 `build_scene_video.py` 复用并实际渲染。scene 工程与 HTML 共享数据和地图采样，字幕/卡片布局并非自动像素一致；要求一致时还需对齐布局并比对同时间截图。工程生成不等于视频导出成功。保留媒体与地图许可，分享源工程前清除浏览器凭据；画面保留可见署名。
 
-scene 入口的 Mapbox 配置使用 `{"token":"<已授权浏览器 public Token>"}` 或 `{"mapbox":{"token":"..."}}`，与上方平面生成器的 `mapboxToken` 字段不同。环境变量只有显式传入 `--token-env NAME` 才读取，不自动尝试常见变量名。
+镜头叙事与地图入口都支持命名配置 `{"mapbox":{"token":"<已授权的浏览器 Token>"}}`，也接受旧字段 `mapboxToken`。若 `scene.json` 已声明图商，页面 spec、命令行与配置必须匹配。只在本任务显式传入 `--token-env NAME` 时读取指定变量。
 
 ## Mapbox 兼容入口
 
 Mapbox 已支持效果的底层参数见[图层实现](mapbox-recipes.md)。`assets/recipes/mapbox-layers.mjs` 与 `scripts/build_mapbox_html.py` 保留为兼容入口；新任务先从统一组件清单和生成入口开始。布局与选型仍由 Agent 决定。
 
-旧入口仍仅生成 Mapbox，缺 Token 时维持 pending-key；默认免 Key 任务使用上方统一入口。
+旧入口只生成 Mapbox。矢量底图缺 Token 时返回 `pending-key`，默认免 Key 任务使用上方统一入口。
 
 ## 历史接入辅助代码的边界
 
-`assets/adapters/providers.mjs` 是保留兼容旧作品的北向二维 SDK 加载/投影封装，不包含各家原生数据图层，也未提供完整原生图层接入接口。它本身不是数据渲染器；原生路线不能照搬 project → 自绘流程。能力不足需要二维 Canvas 补充时，可核验这些接口后复用；当前封装锁定北向二维，不适合直接作为通用 3D/全平台补充层。新作品优先创建所选 SDK 地图及该图商的数据层，Mapbox 可用上方原生配方，其他图商按对应能力文档实现。
+`assets/adapters/providers.mjs` 是保留兼容旧作品的北向二维 SDK 加载/投影封装，不包含各家原生数据图层，也未提供完整原生图层接入接口。它本身不是数据渲染器；原生路线不能照搬 project → 自绘流程。能力不足需要二维 Canvas 补充时，可核验这些接口后复用；当前封装锁定北向二维，不适合直接作为通用 3D/全平台补充层。新作品优先使用[统一生成器已支持的组合](providers.md)，未接入的组合再核查图商能力文档。
 
-`assets/adapters/coords.mjs` 的坐标转换可按来源契约单独复用，它是数据准备而非渲染；近似公式不能声称测绘精度。高德海外数据须设置 showOversea: true 并核验 Key 权限；开关或 complete 事件不等于真实海外地图可见。跨图商视野按地理范围恢复，不复制各家的 zoom 数字。
+复用 `assets/adapters/coords.mjs` 时，跨坐标系转换应显式传入已核实的 `region`。高德海外显示需另核实 `showOversea` 开关和 Key 权限，并查看真实底图。跨图商视野按地理范围恢复，不复制各家的 zoom 数字。
 
 ## 验收重点
 
@@ -80,12 +108,15 @@ Mapbox 已支持效果的底层参数见[图层实现](mapbox-recipes.md)。`ass
 
 ## 生成失败的可处理信息
 
-两个 HTML 命令行入口都向 stderr 返回 JSON：`{"error":{"code":"OUTPUT_EXISTS","message":"...","hint":"..."}}`，退出码 2。Agent 按 code/hint 修复，不重复盲试，也不回显配置和 Key。
+`build_visual_html.py` 出错时向 stderr 返回 `{"error":{"code":"OUTPUT_EXISTS","message":"...","hint":"..."}}` 格式的 JSON，退出码为 2。按 `code` 与 `hint` 修复，不回显凭据。
 
-常见 code：UNKNOWN_SPEC_FIELD（修正未知配置字段与拼写）、LOCALE_CONFIG（使用 zh-CN 或 en）、OUTPUT_EXISTS（更换输出路径）、CRS_UNRESOLVED（核实坐标/转换）、METRIC_REQUIRED（绑定指标和单位或改用位置/边界表达）、GEOMETRY_EFFECT_MISMATCH（选择几何层）、COLOR_SCALE（校正色域和颜色数量）、TOKEN_MISSING（仅核查指定授权来源）、PROVIDER_RECIPE_REQUIRED（读取所选图商能力文档与配方，保持选择）、INVALID_JSON/INVALID_OBJECT（修复输入结构）。
+- `PROVIDER_CONFLICT`、`CONFIG_PROVIDER_CONFLICT` 或 `AMBIGUOUS_PROVIDER` 表示请求与配置冲突或存在多个候选。核对本次任务要求后选择一个图商。
+- `PROVIDER_COMPONENT_REQUIRED` 表示该图商、组件和输出形式尚未接通。保留要求，核查图商 API 与定制方案。`UNSUPPORTED_WEIGHT` 表示热力权重不兼容，不能把业务指标改成记录数。
+- `INVALID_PROVIDER_CONFIG`、`TOKEN_SOURCE_CONFLICT`、`TOKEN_MISSING` 或 `INVALID_REGION` 需检查所选配置、凭据来源和地域。`CRS_UNRESOLVED` 需核实数据来源与坐标系。
+- `METRIC_REQUIRED`、`GEOMETRY_EFFECT_MISMATCH` 或 `COLOR_SCALE` 需核实字段、单位、几何和色域。`UNKNOWN_SPEC_FIELD` 或 `UNSUPPORTED_VISUAL_OPTIONS` 需检查拼写及当前模板的参数范围。
+- `OUTPUT_EXISTS` 时选择新路径。`INVALID_JSON` 和 `INVALID_OBJECT` 需修复输入结构。
 
-
-页面风格支持 spec 顶层 `theme: dark|light` 与 `themeSwitcher: true|false`，配置和底图切换生命周期见 [主题说明](themes.md)。
+地图的 GL 通用页面支持 `theme: dark|light` 和 `themeSwitcher: true|false`。高德、百度、Google 和腾讯的页面选项见[图商配置](providers.md)。主题和底图切换生命周期见[主题说明](themes.md)。
 
 布局、当前筛选统计、详情字段、可视图例与像素参数见 [布局与交互](presentation.md)。`scripts/html_template.py` 与 `assets/shared/view-model.mjs` 是生成器的共用依赖，分发时需一起带上。
 

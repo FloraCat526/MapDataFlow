@@ -16,7 +16,7 @@ function run(binary, args) {
   return execFileSync(binary, args, {cwd: repo, encoding: 'utf8', timeout: 30000});
 }
 
-test('the packaged Skill turns a CSV into a working interactive map', {timeout: 90000}, async () => {
+test('the installed Skill generates map, globe and scene pages and runs map and story controls', {timeout: 90000}, async () => {
   const work = await mkdtemp(join(tmpdir(), 'mapdataflow-package-test-'));
   try {
     const packArgs = ['pack', '--ignore-scripts', '--offline', '--json', '--pack-destination', work];
@@ -31,6 +31,32 @@ test('the packaged Skill turns a CSV into a working interactive map', {timeout: 
     const skills = join(work, 'skills');
     run(process.execPath, [join(unpacked, 'package', 'bin', 'geo-data-viz.mjs'), 'install', '--dir', skills]);
     const scripts = join(skills, 'geo-data-viz', 'scripts');
+    const components = join(skills, 'geo-data-viz', 'assets', 'components');
+    const {COMPONENTS, getCapabilities} = await import(pathToFileURL(join(components, 'index.mjs')));
+    const catalog = await getCapabilities();
+    assert.deepEqual(catalog.map.providers.amap.heatWeights, ['count']);
+    assert.equal(COMPONENTS.map.points.name, 'PointViz');
+    assert.equal(COMPONENTS.globe.flight.name, 'GlobeFlightLayer');
+    assert.equal(COMPONENTS.scene.narrative.name, 'SceneNarrativeViz');
+
+    const globe = join(work, 'globe.html');
+    const examples = join(repo, 'examples', 'data');
+    const flights = JSON.parse(run('python3', [join(scripts, 'build_globe_html.py'),
+      join(examples, 'flights.json'), '--effect', 'flight', '--title', 'Routes', '--out', globe,
+    ]));
+    assert.equal(flights.effect, 'flight');
+    assert.ok(flights.count > 0);
+    const html = await readFile(globe, 'utf8');
+    const module = html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
+    assert.ok(module, 'missing inline globe script');
+    assert.doesNotMatch(module, /^\s*(?:import\b|export\s+\*\s+from)/m);
+    execFileSync(process.execPath, ['--input-type=module', '--check'], {input: module});
+
+    const story = join(work, 'story.html');
+    const storyInput = join(examples, 'story-timeline.json');
+    const {events} = JSON.parse(await readFile(storyInput, 'utf8'));
+    run('python3', [join(scripts, 'build_story_html.py'), storyInput, '--out', story]);
+
     const input = join(work, 'locations.csv');
     await writeFile(input, [
       'name,longitude,latitude,visits,type',
@@ -104,6 +130,50 @@ test('the packaged Skill turns a CSV into a working interactive map', {timeout: 
       await waitForMap({effect: 'bubble', filteredCount: 2});
       await page.locator('button[data-theme="light"]').click();
       await waitForMap({effect: 'bubble', filteredCount: 2, theme: 'light'});
+      await page.goto(pathToFileURL(story).href);
+      const waitForChapter = index => page.waitForFunction(title =>
+        document.querySelector('#event-title')?.textContent === title,
+      events[index].title, {timeout: 15000});
+      await waitForChapter(0);
+      await page.locator('#next').click();
+      await waitForChapter(1);
+      await page.locator('#prev').click();
+      await waitForChapter(0);
+      const hosts = {
+        google: 'maps.googleapis.com', amap: 'webapi.amap.com',
+        baidu: 'api.map.baidu.com', tencent: 'map.qq.com',
+      };
+      const requests = [];
+      await page.route('https://**/*', route => {
+        const url = new URL(route.request().url());
+        requests.push(url.hostname);
+        const callback = url.searchParams.get('callback');
+        if (!Object.values(hosts).includes(url.hostname) || !callback) return route.abort();
+        return route.fulfill({
+          contentType: 'text/javascript',
+          body: '(' + mockBrowserSDK.toString() + ')(' + JSON.stringify(callback) + ')',
+        });
+      });
+      for (const [provider, host] of Object.entries(hosts)) {
+        const target = join(work, provider + '.html');
+        await writeFile(spec, JSON.stringify({
+          domain: 'map', title: 'Store locations', description: 'Synthetic points', effect: 'points', provider,
+        }));
+        const native = JSON.parse(run('python3', [join(scripts, 'build_visual_html.py'),
+          join(profileDir, 'normalized.geojson'), '--spec', spec, '--out', target]));
+        assert.equal(native.verification, 'pending-key');
+        requests.length = 0;
+        await page.goto(pathToFileURL(target).href);
+        await page.locator('#key').waitFor({state: 'visible', timeout: 4000});
+        assert.deepEqual(requests, [], 'no SDK should be requested before configuration');
+        await page.fill('#key', 'synthetic');
+        if (provider !== 'google') await page.selectOption('#region', 'overseas');
+        await page.locator('button[type=submit]').click();
+        await page.waitForSelector('#status[data-state=mounted]', {state: 'attached', timeout: 5000});
+        assert.deepEqual(requests, [host]);
+        await page.waitForFunction(() => document.querySelector('#detail').textContent.includes('Cedar'),
+          undefined, {timeout: 3000});
+      }
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();
@@ -112,3 +182,40 @@ test('the packaged Skill turns a CSV into a working interactive map', {timeout: 
     await rm(work, {recursive: true, force: true});
   }
 });
+
+// Intercept only the browser SDK bootstrap. The installed page owns its form, renderer, and pick flow.
+function mockBrowserSDK(callback) {
+  class Shape {
+    on(event, fn) {
+      if (event === 'click' && !window.picked) {
+        window.picked = true;
+        setTimeout(() => fn({geometry: {id: '0'}}), 0);
+      }
+      if (['complete', 'idle', 'tilesloaded'].includes(event)) setTimeout(fn, 0);
+    }
+    addEventListener(...args) {this.on(...args);}
+    addListener(...args) {this.on(...args); return {remove() {}};}
+    addOverlay() {}
+    centerAndZoom() {}
+    enableScrollWheelZoom() {}
+    add() {}
+    setMap() {}
+    off() {}
+    removeEventListener() {}
+    removeOverlay() {}
+    remove() {}
+  }
+  class Data extends Shape {
+    addGeoJson(data) {this.rows = data.features.map(row => ({getId: () => row.id}));}
+    setStyle(style) {this.rows.forEach(style);}
+    addListener(event, fn) {
+      setTimeout(() => fn({feature: this.rows[0]}), 0);
+      return {remove() {}};
+    }
+  }
+  globalThis.google = {maps: {Map: Shape, Data, SymbolPath: {CIRCLE: 0}, event: {clearInstanceListeners() {}}}};
+  globalThis.AMap = {Map: Shape, LngLat: Shape, CircleMarker: Shape};
+  globalThis.BMapGL = {Map: Shape, Marker: Shape, Size: Shape, Icon: Shape, Point: Shape};
+  globalThis.TMap = {Map: Shape, LatLng: Shape, MarkerStyle: Shape, MultiMarker: Shape};
+  globalThis[callback]();
+}

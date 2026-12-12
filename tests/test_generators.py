@@ -58,7 +58,7 @@ class SceneVideoGeneratorTests(unittest.TestCase):
             )
             for relative in (
                 'LICENSE',
-                'assets/components/scene-narrative.mjs',
+                'assets/components/scene/scene-narrative.mjs',
                 'assets/shared/basemap.mjs',
                 *(f'assets/video/{name}' for name in template_files),
             ):
@@ -93,6 +93,10 @@ class SceneVideoGeneratorTests(unittest.TestCase):
             for relative in ('package.json', 'src/index.jsx', '.gitignore', 'video-manifest.json'):
                 self.assertTrue((output / relative).is_file(), relative)
             self.assertEqual((output / 'public/media/000-poster.png').read_bytes(), b'Referenced media fixture')
+            runtime = output / 'src/runtime'
+            narrative = (runtime / 'components/scene-narrative.mjs').read_text(encoding='utf-8')
+            self.assertIn("from '../shared/basemap.mjs';", narrative)
+            self.assertTrue((runtime / 'shared/basemap.mjs').is_file())
 
 
 if __name__ == '__main__':

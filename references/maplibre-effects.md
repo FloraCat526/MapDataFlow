@@ -2,7 +2,7 @@
 
 不确定该用哪个组件时，先查 [业务目标到组件的统一选型表](selection.md#2-分析目标--字段--聚合--组件)。本页负责接口与输入，不另设业务选型规则。
 
-本页说明飞线、呼吸点、雷达、蜂窝四种组件的实现细节。公开选择与统一调用先看[组件清单](visualizations.md)；底层源码为 `assets/components/maplibre-effects.mjs`。这些实现仅适用 MapLibre；不能接管用户指定的其他图商。
+本页说明飞线、呼吸点、雷达、蜂窝四种组件的实现细节。公开选择与统一调用先看[组件清单](visualizations.md)；底层源码为 `assets/components/map/maplibre-effects.mjs`。这些实现仅适用 MapLibre；不能接管用户指定的其他图商。
 
 ## 已实现范围
 
@@ -17,7 +17,7 @@
 
 ## 组件接口约定
 
-公开 API 从 `assets/components/visualizations.mjs` 导入，使用 `new FlyLineViz(map, {data, spec, ...})` 等公开类，或 `createViz(map, {effect, provider:'maplibre', id, data, theme, spec, onPick})`。`maplibre-effects.mjs` 中的 `FlightLayer`、`PulsePointLayer`、`RadarScanLayer`、`HexagonLayer` 是底层渲染实现；Agent 的组件选择与新页面调用统一使用公开 API。`id` 作为图层命名空间，不得重复；输入在组件内复制。公共接口为 `ready`、`setData(data)`、`setFilter(predicate)`、`setTheme('dark'|'light')`、`inspect()`、`destroy()`。`setData` 与 `setFilter` 返回保留的**输入记录数**，筛选回调收到原始 OD 行或 Point Feature；无效输入或筛选函数抛错时保留现有状态。公开 `onPick` 统一收到 `{effect,kind,items,count}`；蜂窝的 items 是聚合网格，不是原始站点。
+公开 API 从 `assets/components/map/index.mjs` 导入，使用 `new FlyLineViz(map, {data, spec, ...})` 等公开类，或 `createViz(map, {effect, provider:'maplibre', id, data, theme, spec, onPick})`。`maplibre-effects.mjs` 中的 `FlightLayer`、`PulsePointLayer`、`RadarScanLayer`、`HexagonLayer` 是底层渲染实现；Agent 的组件选择与新页面调用统一使用公开 API。`id` 作为图层命名空间，不得重复；输入在组件内复制。公共接口为 `ready`、`setData(data)`、`setFilter(predicate)`、`setTheme('dark'|'light')`、`inspect()`、`destroy()`。`setData` 与 `setFilter` 返回保留的**输入记录数**，筛选回调收到原始 OD 行或 Point Feature；无效输入或筛选函数抛错时保留现有状态。公开 `onPick` 统一收到 `{effect,kind,items,count}`；蜂窝的 items 是聚合网格，不是原始站点。
 
 `inspect()` 统一包含 `id`、`effect`、`provider`、`rendererOwner`、`count`、`paused`、`destroyed`，另有各组件自己的字段。飞线、呼吸点、雷达有持续动画，提供 `pause()`、`play()`；蜂窝静态展示，另提供 `setMode('flat'|'3d')`、`setCellSize(metres)`。所有平面可视化组件都遵循统一生命周期；具体方法见组件清单。
 
@@ -60,7 +60,7 @@ map.on('load', () => {
 });
 ```
 
-示例页由 `examples/build_extended.py` 从组件源码复制模块，勿单独维护第二份逻辑。新任务用统一 `build_visual_html.py` 生成；`build_effect_html.py` 保留为内部打包和旧作品兼容入口。
+示例页由 `examples/build_map.py` 从组件源码复制模块，勿单独维护第二份逻辑。新任务用统一 `build_visual_html.py` 生成；`build_effect_html.py` 保留为内部打包和旧作品兼容入口。
 
 ## 雷达扫描 RadarScanViz
 

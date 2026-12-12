@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "map": {
+    "default": "maplibre",
+    "providers": {
+      "maplibre": {
+        "label": "MapLibre + OpenFreeMap", "renderer": "gl", "basemaps": ["vector", "imagery", "terrain"],
+        "effects": ["points", "category-points", "point-color", "bubble", "cluster", "heatmap", "line", "fill", "extrusion", "flight", "pulse", "radar", "hexagon"],
+        "heatWeights": ["count", "value"], "outputs": ["html"]
+      },
+      "mapbox": {
+        "label": "Mapbox", "renderer": "gl", "basemaps": ["vector", "imagery", "terrain"],
+        "effects": ["points", "category-points", "point-color", "bubble", "cluster", "heatmap", "line", "fill", "extrusion"],
+        "heatWeights": ["count", "value"], "outputs": ["html"], "credential": "token"
+      },
+      "amap": {
+        "label": "高德地图", "renderer": "native", "basemaps": ["vector"],
+        "effects": ["points", "category-points", "point-color", "line", "fill", "heatmap"],
+        "heatWeights": ["count"], "extensions": {"heatmap": "Loca"},
+        "outputs": ["html"], "credential": "key", "requiresRegion": true
+      },
+      "baidu": {
+        "label": "百度地图", "renderer": "native", "basemaps": ["vector"],
+        "effects": ["points", "category-points", "point-color", "line", "fill", "heatmap"],
+        "heatWeights": ["count"], "extensions": {"heatmap": "MapVGL"},
+        "outputs": ["html"], "credential": "key", "requiresRegion": true
+      },
+      "google": {
+        "label": "Google Maps", "renderer": "native", "basemaps": ["vector"],
+        "effects": ["points", "category-points", "point-color", "line", "fill"],
+        "outputs": ["html"], "credential": "key"
+      },
+      "tencent": {
+        "label": "腾讯地图", "renderer": "native", "basemaps": ["vector"],
+        "effects": ["points", "category-points", "point-color", "line", "fill"],
+        "outputs": ["html"], "credential": "key", "requiresRegion": true
+      }
+    }
+  },
+  "globe": {
+    "default": "globe.gl",
+    "providers": {
+      "globe.gl": {"effects": ["flight", "choropleth", "spikes"], "outputs": ["html"], "renderer": "globe.gl"}
+    }
+  },
+  "scene": {
+    "default": "maplibre",
+    "providers": {
+      "maplibre": {
+        "effects": ["itinerary", "story", "narrative", "native-remotion"], "outputs": ["html", "video"],
+        "outputsByEffect": {"itinerary": ["html"], "story": ["html"], "native-remotion": ["video"]}
+      },
+      "mapbox": {"effects": ["narrative"], "outputs": ["html", "video"], "credential": "token"},
+      "maptiler": {"effects": ["narrative"], "outputs": ["html", "video"], "credential": "apiKey"},
+      "cesium": {"effects": ["narrative"], "outputs": ["html", "video"]},
+      "static": {"effects": ["narrative"], "outputs": ["html", "video"]}
+    }
+  }
+}

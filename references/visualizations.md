@@ -1,26 +1,28 @@
-# 平面地图可视化组件
+# 地图数据可视化
 
 Agent 根据[分析目标与数据条件](selection.md#2-分析目标--字段--聚合--组件)在下表中平等选择。每个 effect 是一个可单独调用的组件；必要数据条件不同，是为了保持分析含义准确，并非组件等级。所有空间坐标都必须核实来源和 CRS。
 
 这些数据组件共用矢量、影像或地形[底图选项](basemaps.md)，不增加新的 effect。镜头、章节和视频由[场景叙事组件](scene-narrative.md)组织；底图与叙事形式不改变组件的业务输入和统计语义。
 
+表中的类名对应 GL 实现。指定高德、百度、Google 或腾讯时，由统一入口选择对应 SDK。可选样式和数据权重受[图商能力](providers.md)约束，例如加法叠加仅提供给 GL 散点。
+
 | effect / 组件 | 用途与必要输入 | 当前直接生成的图商 |
 | --- | --- | --- |
-| `points` / `PointViz` | 地点分布，可选柔光/加法叠加；规范化 Point GeoJSON、稳定 ID | MapLibre、Mapbox |
-| `category-points` / `CategoryPointsViz` | 类别分布；Point + 明确类别，固定类别色表 | MapLibre、Mapbox |
-| `point-color` / `MetricPointsViz` | 数值、正负变化的点位设色；Point + 可解释指标、单位 | MapLibre、Mapbox |
+| `points` / `PointViz` | 地点分布，可选柔光/加法叠加；规范化 Point GeoJSON、稳定 ID | MapLibre、Mapbox、高德、百度、Google、腾讯 |
+| `category-points` / `CategoryPointsViz` | 类别分布；Point + 明确类别，固定类别色表 | MapLibre、Mapbox、高德、百度、Google、腾讯 |
+| `point-color` / `MetricPointsViz` | 数值、正负变化的点位设色；Point + 可解释指标、单位 | MapLibre、Mapbox、高德、百度、Google、腾讯 |
 | `bubble` / `BubbleViz` | 单体规模比较；Point + 可比较数值、单位，圆面积编码 | MapLibre、Mapbox |
 | `cluster` / `ClusterViz` | 密集点逐条浏览；Point + 稳定 ID，屏幕聚合随缩放变化 | MapLibre、Mapbox |
-| `heatmap` / `HeatmapViz` | 事件密度或非负可加值的空间贡献；Point，显式 `weight` | MapLibre、Mapbox |
-| `line` / `LineViz` | 已提供路线或边界的线状分布；LineString / MultiLineString | MapLibre、Mapbox |
-| `fill` / `ChoroplethViz` | 已提供区域的分类或数值差异；Polygon / MultiPolygon | MapLibre、Mapbox |
+| `heatmap` / `HeatmapViz` | 事件密度或非负可加值的空间贡献；Point，显式 `weight` | MapLibre、Mapbox、高德与百度仅计数 |
+| `line` / `LineViz` | 已提供路线或边界的线状分布；LineString / MultiLineString | MapLibre、Mapbox、高德、百度、Google、腾讯 |
+| `fill` / `ChoroplethViz` | 已提供区域的分类或数值差异；Polygon / MultiPolygon | MapLibre、Mapbox、高德、百度、Google、腾讯 |
 | `extrusion` / `ExtrusionViz` | 区域指标三维拉伸；Polygon + 非负数值、单位和 `heightScale` | MapLibre、Mapbox |
 | `flight` / `FlyLineViz` | 已提供起终点的示意连接；唯一 ID、WGS84 source/target 的 OD JSON | MapLibre |
 | `pulse` / `RippleViz` | 需要持续强调的地点；WGS84 Point GeoJSON | MapLibre |
 | `radar` / `RadarScanViz` | 已知站点的贴地扇形面扫描；WGS84 Point GeoJSON，可配半径、周期、扇形角度与峰值透明度 | MapLibre |
 | `hexagon` / `HexagonViz` | 固定边长平面／3D 空间汇总；WGS84 Point GeoJSON，可配 count/sum/mean | MapLibre |
 
-这些类均在[公开组件源码](../assets/components/visualizations.mjs)中定义。下方是接口摘要；逐类的构造参数、方法和数据格式见[类参考手册](class-reference.md)。源码是最终依据，`effect` 值与上表一一对应：
+这些类均在[公开组件源码](../assets/components/map/index.mjs)中定义。下方是接口摘要；逐类的构造参数、方法和数据格式见[类参考手册](class-reference.md)。源码是最终依据，`effect` 值与上表一一对应：
 
 ```ts
 interface FlatViz<Input> {
@@ -66,43 +68,12 @@ class HexagonViz       { static effect = 'hexagon'; setMode(mode: 'flat' | '3d')
 
 上表只对照名称与实现路线，**不代表**本项目的 MapLibre 类已经适配高德、百度或腾讯。Google Maps 则主要通过 `Data`、标记和独立的 markerclusterer 表达相关数据，同样没有这一套同名类；连续热力应按当前 Google 能力文档核查，不默认采用已弃用的旧 `HeatmapLayer`。各家精确数据契约和支持状态以[图商能力索引](capabilities/index.md)及对应官方文档为准。平面可视化组件统一使用 `PointViz` 等短类名、`VIZ_COMPONENTS`、`createViz` 与 `createVizSwitcher`。[高德 Loca 类参考](https://a.amap.com/Loca/static/loca-v2/doc/html/index.html) · [百度 MapVGL](https://mapv.baidu.com/gl/docs/index.html) · [腾讯可视化](https://lbs.qq.com/webApi/visualizationApi/visualizationGuide/visualizationOverview) · [Google Data](https://developers.google.com/maps/documentation/javascript/datalayer)
 
-旅游规划和故事时间轴分别由 [TravelItineraryLayer](../assets/components/travel-itinerary.mjs) 与 [StoryTimelineLayer](../assets/components/story-timeline.mjs) 实现。它们使用各自的叙事数据结构，**不承诺**平面组件的 `setData/setFilter/setTheme` 接口。球面飞线、区域设色、事件指标柱分别由 [GlobeFlightLayer、GlobeChoroplethLayer、GlobeSpikeLayer](../assets/components/globe-effects.mjs) 实现，使用 Globe.GL 对象而非平面地图实例；它们不进入平面可视化注册表。
-
-```ts
-// 场景叙事组件，当前仅 MapLibre。
-declare class TravelItineraryLayer {
-  constructor(map: unknown, options: {data: unknown; provider?: 'maplibre'; id?: string; padding?: object; onSelect?: Function});
-  setDay(dayId: string | null, options?: {fit?: boolean}): void;
-  selectStop(stopId: string, options?: {fly?: boolean}): object;
-  fit(): void; inspect(): object; destroy(): void;
-}
-declare class StoryTimelineLayer {
-  constructor(map: unknown, options: {data: unknown; provider?: 'maplibre'; id?: string; padding?: object; onChange?: Function; onSelect?: Function});
-  setProgress(progress: number): void; seekEvent(index: number, options?: {select?: boolean}): object;
-  play(options?: {duration?: number}): void; pause(): void;
-  fit(): void; inspect(): object; destroy(): void;
-}
-// 地球模式组件，先调用 createGlobe(host)，再实例化独立 Globe.GL 组件。
-declare class GlobeFlightLayer {
-  constructor(globe: unknown, options?: {onPick?: Function; motion?: boolean});
-  setData(odRows: unknown): this; pause(): void; play(): void; inspect(): object; destroy(): void;
-}
-declare class GlobeChoroplethLayer {
-  constructor(globe: unknown, options?: {onPick?: Function; motion?: boolean});
-  setData(regionGeoJSON: unknown): this; pause(): void; play(): void; inspect(): object; destroy(): void;
-}
-declare class GlobeSpikeLayer {
-  constructor(globe: unknown, options?: {onPick?: Function; motion?: boolean; minValue?: number; maxValue?: number; unit?: string});
-  setData(pointGeoJSON: unknown): this; pause(): void; play(): void; inspect(): object; destroy(): void;
-}
-```
-
-叙事组件的输入与语义分别见[旅游规划](travel-itinerary.md)和[故事时间轴](story-timeline.md)；地球输入见[地球模式](globe-effects.md)。上述代码是阅读用签名摘要，省略了默认值和内部类型，实际导出以源码为准。
+球面表达见[地球数据可视化](globe-effects.md)。行程、章节和镜头的输入及方法见[场景叙事可视化](class-reference.md#3-场景叙事可视化)。
 
 ## 统一调用
 
 ```js
-import {createViz} from './assets/components/visualizations.mjs';
+import {createViz} from './assets/components/map/index.mjs';
 const layer = createViz(map, {
   effect: 'bubble', provider: 'maplibre', data: normalizedGeoJSON,
   spec: {unit: '处', maxRadius: 28},
@@ -126,4 +97,4 @@ HTML 作品统一使用 `scripts/build_visual_html.py DATA --spec SPEC --out OUT
 {"effect":"category-points","title":"地点类别","description":"按类别查看位置","colorBy":"category"}
 ```
 
-飞线的 spec 可用 `{"effect":"flight","title":"航线连接"}`，输入改为已核实 WGS84 的 OD JSON；雷达、蜂窝的专有选项见[效果细节](maplibre-effects.md)。点线面参数及规范化数据见[图层参数](mapbox-recipes.md)和[数据契约](data-contract.md)。旧的 `build_map_html.py` / `build_effect_html.py` 保留供既有作品和内部打包调用，新作品从统一入口开始。当前工具不会为 Google、百度、高德、腾讯生成同构 HTML，也不会把 MapLibre 专属效果偷偷切换到用户指定的 Mapbox；查对应图商能力再实现。
+飞线的 spec 可用 `{"effect":"flight","title":"航线连接"}`，输入改为已核实 WGS84 的 OD JSON；雷达、蜂窝的专有选项见[效果细节](maplibre-effects.md)。点线面参数及规范化数据见[图层参数](mapbox-recipes.md)和[数据契约](data-contract.md)。旧的 `build_map_html.py` / `build_effect_html.py` 保留供既有作品和内部打包调用，新作品从统一入口开始。高德、百度、Google 与腾讯使用各自的 SDK 模板。若指定图商不支持该效果，生成器返回 `PROVIDER_COMPONENT_REQUIRED`。

@@ -13,6 +13,9 @@ from pathlib import Path
 
 from build_errors import BuildError, diagnostic, read_object
 from build_scene_video import run_project
+from coordinate_contract import require_wgs84
+from provider_config import resolve_provider
+from scene_runtime import copy_scene_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 ISO_TIME = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$')
@@ -57,6 +60,8 @@ def validate_data(data, crs=None, *, background=False):
         fail('DATA_CRS', 'Conflicting or legacy CRS declaration.', 'Transform and explicitly declare verified WGS84 coordinates first.')
     if declared != 'wgs84' and crs != 'wgs84':
         fail('DATA_CRS', 'The input CRS is not explicitly confirmed.', 'Use metadata.dataCrs="wgs84" or --data-crs wgs84 after checking the source.')
+    # An explicit --data-crs supplies the missing declaration without mutating the source.
+    require_wgs84({**data, 'metadata': {**metadata, 'dataCrs': declared or crs}})
     points = []
     for feature in data['features']:
         if not isinstance(feature, dict) or feature.get('type') != 'Feature' or not isinstance(feature.get('properties', {}), (dict, type(None))):
@@ -90,12 +95,14 @@ def fitted_camera(points, width, height):
             'zoom': zoom, 'pitch': 0, 'bearing': 0}
 
 
-def build(data_path, out_dir, *, mode='overview', data_crs=None, time_field=None,
+def build(data_path, out_dir, *, provider=None, mode='overview', data_crs=None, time_field=None,
           time_format='number', time_label='源数据刻度', value_field=None, value_label=None,
           title='地图叙事', attribution=None, background_path=None, background_attribution=None,
           duration=24, fps=30, width=1280, height=720):
     data_path, out_dir = Path(data_path), Path(out_dir)
     data = read_object(data_path, 'GeoJSON')
+    selected = resolve_provider(domain='scene', effect='native-remotion', output='video',
+                                provider=provider, requested=data.get('provider'))
     points = validate_data(data, data_crs)
     if mode not in ('overview', 'track', 'events') or time_format not in ('number', 'iso8601'):
         fail('NARRATIVE_MODE', 'Unknown narrative mode or time format.', 'Choose overview, track or events with number or iso8601 time.')
@@ -148,13 +155,10 @@ def build(data_path, out_dir, *, mode='overview', data_crs=None, time_field=None
         shutil.copyfile(ROOT / 'LICENSE', stage / 'LICENSE')
         (stage / 'gitignore.txt').rename(stage / '.gitignore')
         (stage / 'public').mkdir()
-        for relative in ('components/scene-narrative.mjs', 'shared/basemap.mjs'):
-            target = stage / 'src/runtime' / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / 'assets' / relative, target)
+        copy_scene_runtime(ROOT / 'assets', stage / 'src/runtime')
         for name, content in [('data.json', data), ('background.json', background), ('project-config.json', config)]:
             (stage / 'src' / name).write_text(json.dumps(content, ensure_ascii=False, allow_nan=False), encoding='utf-8')
-        manifest = {'schemaVersion': 1, 'engine': 'remotion', 'template': 'native', 'provider': 'maplibre',
+        manifest = {'schemaVersion': 1, 'engine': 'remotion', 'template': 'native', 'provider': selected,
                     'mode': mode, 'duration': frames / fps, 'fps': fps, 'width': width, 'height': height,
                     'features': len(data['features']), 'dataSha256': hashlib.sha256(data_path.read_bytes()).hexdigest(),
                     'sourceFile': data_path.name, 'timeDomain': source_domain, 'video': 'out/story.mp4',
@@ -171,6 +175,7 @@ def main():
     parser.add_argument('--out-dir', required=True, type=Path)
     parser.add_argument('--mode', choices=('overview', 'track', 'events'), default='overview')
     parser.add_argument('--data-crs', choices=('wgs84',))
+    parser.add_argument('--provider', help='This native Remotion template currently supports maplibre')
     parser.add_argument('--time-field')
     parser.add_argument('--time-format', choices=('number', 'iso8601'), default='number')
     parser.add_argument('--time-label', default='源数据刻度')
@@ -189,7 +194,7 @@ def main():
     parser.add_argument('--browser-executable', type=Path)
     args = parser.parse_args()
     try:
-        result = build(args.data, args.out_dir, mode=args.mode, data_crs=args.data_crs, time_field=args.time_field,
+        result = build(args.data, args.out_dir, provider=args.provider, mode=args.mode, data_crs=args.data_crs, time_field=args.time_field,
                        time_format=args.time_format, time_label=args.time_label, value_field=args.value_field,
                        value_label=args.value_label, title=args.title, attribution=args.attribution,
                        background_path=args.background, background_attribution=args.background_attribution,

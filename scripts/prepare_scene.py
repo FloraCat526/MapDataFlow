@@ -6,13 +6,17 @@ import math
 from pathlib import Path
 
 from build_errors import BuildError, diagnostic, read_object
+from coordinate_contract import require_wgs84
+from provider_config import resolve_provider
 from scene_plan import PROVIDERS, validate_scene
 
 
-def prepare(data, *, provider='maplibre', chapter_seconds=4, schematic_links=False):
-    if data.get('metadata', {}).get('dataCrs') != 'wgs84':
-        raise BuildError('CRS_UNRESOLVED', 'The narrative input needs verified WGS84 coordinates.',
-                         'Use prepare_story.py or prepare_itinerary.py on the uploaded source first.')
+def prepare(data, *, provider=None, config=None, chapter_seconds=4, schematic_links=False):
+    require_wgs84(data)
+    # A plan created before choosing a service can still be targeted by the later HTML/video build.
+    unbound = provider is None and data.get('provider') is None and not config
+    provider = resolve_provider(domain='scene', effect='narrative', provider=provider,
+                                requested=data.get('provider'), config=config)
     if isinstance(chapter_seconds, bool) or not isinstance(chapter_seconds, (int,float)) or not math.isfinite(chapter_seconds) or not 1 <= chapter_seconds <= 60:
         raise BuildError('CHAPTER_DURATION', 'Chapter duration must be between 1 and 60 seconds.',
                          'Choose an editorial duration; it does not represent travel or historical speed.')
@@ -85,18 +89,25 @@ def prepare(data, *, provider='maplibre', chapter_seconds=4, schematic_links=Fal
             chapter['camera']['followRoute'] = True
         chapters.append(chapter)
         previous = row['coordinates']
-    return validate_scene({'schemaVersion':1, 'title':data.get('title', '地图故事'), 'provider':provider,
-                           'metadata':{**data['metadata'], 'routeSemantics':'schematic' if schematic_links else 'provided-only',
-                                       'timing':'Editorial chapter durations, not travel or historical speed'},
-                           'duration':len(rows)*chapter_seconds, 'fps':30, 'width':1920, 'height':1080,
-                           'locations':locations, 'routes':routes, 'chapters':chapters, 'audio':[]}, provider=provider)
+    scene = validate_scene({
+        'schemaVersion': 1, 'title': data.get('title', '地图故事'), 'provider': provider,
+        'metadata': {**data['metadata'],
+                     'routeSemantics': 'schematic' if schematic_links else 'provided-only',
+                     'timing': 'Editorial chapter durations, not travel or historical speed'},
+        'duration': len(rows) * chapter_seconds, 'fps': 30, 'width': 1920, 'height': 1080,
+        'locations': locations, 'routes': routes, 'chapters': chapters, 'audio': [],
+    })
+    if unbound:
+        scene.pop('provider')
+    return scene
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('data', type=Path)
     parser.add_argument('--out', required=True, type=Path)
-    parser.add_argument('--provider', choices=PROVIDERS, default='maplibre')
+    parser.add_argument('--provider', choices=PROVIDERS)
+    parser.add_argument('--config', type=Path, help='Select provider-specific camera defaults without copying credentials')
     parser.add_argument('--chapter-seconds', type=float, default=4)
     parser.add_argument('--schematic-links', action='store_true', help='Explicitly add straight schematic chapter links when route geometry is absent')
     args = parser.parse_args()
@@ -104,6 +115,7 @@ def main():
         if args.out.exists():
             raise BuildError('OUTPUT_EXISTS', 'Scene output exists.', 'Choose a new filename.')
         result = prepare(read_object(args.data, 'Narrative data'), provider=args.provider,
+                         config=read_object(args.config, 'Authorized config') if args.config else None,
                          chapter_seconds=args.chapter_seconds, schematic_links=args.schematic_links)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')

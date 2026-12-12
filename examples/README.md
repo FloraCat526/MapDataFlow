@@ -39,7 +39,7 @@ SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL
 
 接口核查：发光散点与住宅通过统一 `build_visual_html.py` 重建，在页面使用 `createVizSwitcher`。历史航空飞线与地震的主要动效调用 `createViz`，其中出发点、普通位置点、地震底图切换等辅助图层与交互仍为页面定制。公路事故与出租车快照使用专门的页面代码，展示数据驱动的 MapLibre 图层；其特殊指标线宽与快照交互**尚无对应的通用组件接口**。不能把这些页面定制效果计入已封装组件清单。
 
-## 地球模式可视化
+## 地球数据可视化
 
 | 示例 | 数据 | 主要交互 |
 | --- | --- | --- |
@@ -75,7 +75,15 @@ SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL
 python3 examples/build.py
 ```
 
-只需 Python 标准库。这会重建默认示例中心的 12 个页面及其共享脚本。先将手动修改过的页面另存，再重建。山地飞越也可单独重建：
+以上命令使用 Python 标准库重建 12 个页面和共享脚本。页面输出位置仍为 `maps/`。修改单类示例时，也可以只执行对应命令。
+
+```sh
+npm run examples:build -- --domain map    # 地图数据可视化 · build_map.py
+npm run examples:build -- --domain globe  # 地球数据可视化 · build_globe.py
+npm run examples:build -- --domain scene  # 场景叙事可视化 · build_scene.py
+```
+
+山地飞越还支持单独重建。
 
 ```sh
 python3 examples/build_mountain_flyover.py
@@ -83,7 +91,7 @@ python3 examples/build_mountain_flyover.py
 
 部分页面内嵌数据，其他页面加载 `assets/` 脚本和 `data/` 文件；请保留整个 `examples/` 目录，通过本地 HTTP 服务运行。分发时保留 `SOURCES.md` 和 `licenses/`。
 
-新增示例：准备符合所选组件输入契约的数据和 spec，再调用仓库 `scripts/build_visual_html.py`，在主页添加指向新 HTML 的链接。仅替换数据时需重新核对几何、指标、单位、坐标系，不能把任意数据直接套入旧指标定义。
+新增示例时，在所属类别的构建模块中接入[对应生成器](../references/architecture.md)，将输出文件名（不含扩展名）加入构建返回值，并在 `index.html` 同类导航中添加链接。执行 `npm test`，核对页面可以独立重建。替换数据时重新核对几何、指标、单位和坐标系。
 
 ## 分发范围
 
@@ -91,6 +99,6 @@ python3 examples/build_mountain_flyover.py
 
 部分示例读取 `data/` 下的数据，使用本地 HTTP 服务运行。点、线、面与呼吸点使用 MapLibre 原生图层；三维流光飞线由 deck.gl 补充。重建命令仍为 `npm run examples:build`。平面组件已统一从 `build_visual_html.py` 与 `createViz` 选择；页面定制效果仍应按具体作品单独验收。
 
-地球示例由 `scripts/build_globe_html.py` 与 `assets/components/globe-effects.mjs` 生成。球面由 Globe.GL 绘制，实际渲染归属为第三方，不是 MapLibre 或任意商业图商的原生图层。组件输入与复用方式见 [地球模式说明](../references/globe-effects.md)。弧线与柱高是示意视觉参数；人口为总量，不是密度。球体一次只能显示一个半球，旋转查看另一侧。
+地球示例由 `scripts/build_globe_html.py` 与 `assets/components/globe/index.mjs` 生成。球面由 Globe.GL 绘制，实际渲染归属为第三方，不是 MapLibre 或任意商业图商的原生图层。组件输入与复用方式见 [地球数据可视化说明](../references/globe-effects.md)。弧线与柱高是示意视觉参数；人口为总量，不是密度。球体一次只能显示一个半球，旋转查看另一侧。
 
 航空飞线与地震呼吸点分别通过统一 `createViz` 入口调用 `FlyLineViz` 和 `RippleViz`。公开类与参数见[类参考手册](../references/class-reference.md)；底层渲染实现由组件内部管理。示例构建时把组件源码打包到 `examples/assets/visualizations.js`；不要直接修改该生成文件。

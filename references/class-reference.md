@@ -1,12 +1,30 @@
 # MapDataFlow 类参考手册
 
-本文按项目公开的三类能力列出**19 个实际导出的类、参数和方法**：13 个可视化组件、3 个场景叙事组件、3 个地球模式组件。类签名以当前源码为准；这里的 `spec` 指 JavaScript 组件构造参数，不等同于 HTML 生成器使用的完整页面配置 JSON。选择效果前先按[选型表](selection.md)确认字段和聚合含义；生成单文件 HTML 则使用[生成指南](generation.md)。
+本文按项目公开的三类能力列出**19 个实际导出的类、参数和方法**：地图数据可视化 13 个、地球数据可视化 3 个、场景叙事可视化 3 个。类签名以当前源码为准；这里的 `spec` 指 JavaScript 组件构造参数，不等同于 HTML 生成器使用的完整页面配置 JSON。选择效果前先按[选型表](selection.md)确认字段和聚合含义；生成单文件 HTML 则使用[生成指南](generation.md)。
 
-## 1. 可视化组件：平面地图
+## 1. 地图数据可视化
 
-源码：[visualizations.mjs](../assets/components/visualizations.mjs)。这些类接收地图实例；前九类可等待样式就绪，后四类要求 MapLibre 样式已加载。`PointViz` 至 `ExtrusionViz` 支持 **MapLibre / Mapbox**，默认使用所选图商的 GeoJSON source 和原生样式层；散点可选的加法叠加由 deck.gl 补充，原生源保留拾取与选中；`FlyLineViz`、`RippleViz`、`RadarScanViz`、`HexagonViz` 当前仅支持 **MapLibre**。飞线另由 deck.gl 绘制。类名是本项目接口，**不是**高德、百度、腾讯或 Google SDK 的同名类。
+公开入口为 [map/index.mjs](../assets/components/map/index.mjs)。这些类接收地图实例；前九类可等待样式就绪，后四类要求 MapLibre 样式已加载。`PointViz` 至 `ExtrusionViz` 支持 **MapLibre / Mapbox**，默认使用所选图商的 GeoJSON source 和原生样式层；散点可选的加法叠加由 deck.gl 补充，原生源保留拾取与选中；`FlyLineViz`、`RippleViz`、`RadarScanViz`、`HexagonViz` 当前仅支持 **MapLibre**。飞线另由 deck.gl 绘制。类名是本项目接口，**不是**高德、百度、腾讯或 Google SDK 的同名类。
 
-### 统一构造与公共方法
+### 按图商挂载图层
+
+在已有的高德、百度、Google 或腾讯地图实例上，使用 `map.createViz` 挂载[支持的效果](providers.md)。下例以中国大陆的高德地图为例。`data` 使用规范化 WGS84 GeoJSON，点击回调保留原始要素。
+
+```js
+import {map} from './assets/components/index.mjs';
+
+const layer = map.createViz(amapInstance, {
+  provider: 'amap', SDK: AMap, region: 'mainland', effect: 'points', data,
+  onPick: ({items}) => console.log(items[0].id),
+});
+await layer.ready;
+layer.setFilter(feature => feature.properties.visible !== false);
+// 卸载时调用 layer.destroy()
+```
+
+这四个适配器提供 `ready`、`legend`、`setData`、`setTheme`、`setFilter`、`inspect` 和 `destroy`。若需要一并创建地图，可先用 `map.projectMapData(data, {provider, region})` 取得视野定位副本，再传给 `map.createProviderMap(host, {provider, config, data: projected, theme, effect})`。返回的 `map` 和 `SDK` 用于挂载图层，图层输入仍传原始数据。卸载图层后再调用地图句柄的 `destroy()`。
+
+### GL 类的统一构造与公共方法
 
 ```ts
 new PointViz(map, {
@@ -87,7 +105,7 @@ await points.ready;
 ### 工厂与同数据切换
 
 ```js
-import {createViz, createVizSwitcher, VIZ_COMPONENTS} from './assets/components/visualizations.mjs';
+import {createViz, createVizSwitcher, VIZ_COMPONENTS} from './assets/components/map/index.mjs';
 
 const layer = createViz(map, {
   effect: 'bubble', data: normalized, provider: 'maplibre',
@@ -108,9 +126,33 @@ switcher.destroy();
 
 `VIZ_COMPONENTS` 是 effect → 类的只读注册表。`createViz()` 负责按 effect 实例化；`createVizSwitcher()` 用同一份**已规范化数据**切换前九种 spec 型效果，等待新层就绪再移除旧层。它不会把 Point 自动变成 Polygon，也不会为飞线自动补 OD 数据或 deck.gl。`show(spec)` 的颜色、权重、单位等视觉字段直接写在传入的 `spec` 对象中；切换器内部再将其传给类的 `spec` 参数。飞线、呼吸点、雷达与蜂窝也可用 `createViz()`，但跨数据结构的切换由页面自行管理。
 
-## 2. 场景叙事组件
+## 2. 地球数据可视化
 
-旅游与故事时间轴源码分别在 [travel-itinerary.mjs](../assets/components/travel-itinerary.mjs) 与 [story-timeline.mjs](../assets/components/story-timeline.mjs)，只支持 MapLibre 原生点线/文字图层；新增镜头叙事在 [scene-narrative.mjs](../assets/components/scene-narrative.mjs)，支持按目标调用 MapLibre、Mapbox、MapTiler、Cesium 或静态地图。三者**不是**平面组件的子类，也不进入 `VIZ_COMPONENTS`。旧两类先加载地图样式再实例化；新类通过 `ready` 等待目标就绪。文字详情由页面安全显示。
+公开入口为 [globe/index.mjs](../assets/components/globe/index.mjs)。这一组使用独立的 **Globe.GL** 渲染器，不是 MapLibre 球面图层，也不需要地图 Key。先 `createGlobe(host, options)` 获取球体，再按 `GLOBE_COMPONENTS` 中的效果创建图层。`destroy()` 仅清除当前图层仍持有的数据。飞线端点与指标柱共用点通道，后写入的数据会替换先前的点。
+
+```js
+import {createGlobe, createGlobeViz} from './assets/components/globe/index.mjs';
+const globe = createGlobe(document.getElementById('globe'), {
+  // GlobeCtor 默认 globalThis.Globe；texture 默认项目固定的夜间纹理 URL
+  center: {lat: 16, lng: 12, altitude: 2.1},
+  motion: true
+});
+const layer = createGlobeViz(globe, {
+  effect: 'flight', data: odRows, onPick: row => console.log(row), motion: true
+});
+```
+
+| 类 | 构造参数与数据 | 方法与拾取 |
+| --- | --- | --- |
+| `GlobeFlightLayer` | `new GlobeFlightLayer(globe, {onPick, motion:true})`；`setData()` 接受 OD 数组或 `{origin:{position}, routes:[...]}`。每条有 WGS84 `source/target`（或 `airport.position`），建议提供唯一 `id`；缺失时按数组索引生成，重复 ID 会报错。可有 `label/name`、`category/region`。 | 球面弧线、类别色与目的地点；`onPick` 收到规范化 OD 行。 |
+| `GlobeChoroplethLayer` | `new GlobeChoroplethLayer(globe, {onPick, motion:true})`；`setData()` 接受 Polygon/MultiPolygon FeatureCollection，数值取 `properties.__viz.value`、`value` 或 `population`；允许 `null`，不允许负数。 | 球面区域设色；缺失灰色，零值保留；`onPick` 收到 `{id,label,value,geometry}`。当前颜色按 `log10(1+value)` 映射。 |
+| `GlobeSpikeLayer` | `new GlobeSpikeLayer(globe, {onPick, motion:true, minValue?, maxValue?, unit?})`；`setData()` 接受 Point FeatureCollection，有限指标取 `properties.__viz.value`、`value` 或 `mag`。若同时指定 min/max，必须递增。 | 球面指标柱；`onPick` 收到 `{id,lng,lat,value,label}`。高度和颜色是指标的视觉映射，不是海拔；`unit` 用于标签。 |
+
+三个类均提供 `setData(data): this`、`pause()`、`play()`、`inspect()`、`destroy()`。`pause()/play()` 控制球体自动旋转；飞线同时控制流光。`motion:false` 时 `play()` 不启用动画。`inspect()` 返回 `rendererOwner:'third-party'`、`provider:'globe.gl'`、类名、数据量和暂停状态。`createGlobe()` 的 `texture` 与 Globe.GL SDK 默认需联网；可自行提供并托管资源。[地球输入示例与生成命令](globe-effects.md)。
+
+## 3. 场景叙事可视化
+
+公开入口为 [scene/index.mjs](../assets/components/scene/index.mjs)。`SCENE_COMPONENTS` 以 `itinerary`、`story`、`narrative` 分别注册以下三个类。行程与时间轴接收已加载样式的 MapLibre 实例。镜头叙事使用 `createSceneTarget` 创建的目标，支持 MapLibre、Mapbox、MapTiler、Cesium 或静态地图，通过 `ready` 等待就绪。
 
 | 类 | 构造参数 | 方法与回调 |
 | --- | --- | --- |
@@ -124,29 +166,6 @@ switcher.destroy();
 
 `SceneNarrativeViz.data` 为 `{schemaVersion:1,metadata:{dataCrs:'wgs84'},title,provider,theme?,basemap?,attribution?,duration,fps,width,height,locations,routes,chapters,audio}`。章节用 `start/end` 秒数、`camera.from/to` 与 `routeProgress.from/to` 定义；`camera.followRoute:true` 需 routeId，中心随该用户路线推进。真实路径与示意连接用 `routes[].kind` 区分。`sampleScene(data,seconds)` 返回时间、章节、相机及路线进度；Remotion 导出逐帧使用相同状态，不让真实时钟驱动动画。既有故事/旅游 JSON 可经 `prepare_scene.py` 生成可编辑计划。[完整场景与目标配置](scene-narrative.md)、[视频输出](video-export.md)。
 
-## 3. 地球模式组件
-
-源码：[globe-effects.mjs](../assets/components/globe-effects.mjs)。这一组使用独立的 **Globe.GL** 渲染器，不是 MapLibre 球面图层，也不需要地图 Key。先 `createGlobe(host, options)` 获取球体，再实例化一个地球图层；当前图层的 `destroy()` 会清空该球体的弧线、点和面数据，组合多个图层时须自行管理生命周期。
-
-```js
-import {createGlobe, GlobeFlightLayer} from './assets/components/globe-effects.mjs';
-const globe = createGlobe(document.getElementById('globe'), {
-  // GlobeCtor 默认 globalThis.Globe；texture 默认项目固定的夜间纹理 URL
-  center: {lat: 16, lng: 12, altitude: 2.1},
-  motion: true
-});
-const layer = new GlobeFlightLayer(globe, {onPick: row => console.log(row), motion: true});
-layer.setData(odRows);
-```
-
-| 类 | 构造参数与数据 | 方法与拾取 |
-| --- | --- | --- |
-| `GlobeFlightLayer` | `new GlobeFlightLayer(globe, {onPick, motion:true})`；`setData()` 接受 OD 数组或 `{origin:{position}, routes:[...]}`。每条有 WGS84 `source/target`（或 `airport.position`），建议提供唯一 `id`；缺失时按数组索引生成，重复 ID 会报错。可有 `label/name`、`category/region`。 | 球面弧线、类别色与目的地点；`onPick` 收到规范化 OD 行。 |
-| `GlobeChoroplethLayer` | `new GlobeChoroplethLayer(globe, {onPick, motion:true})`；`setData()` 接受 Polygon/MultiPolygon FeatureCollection，数值取 `properties.__viz.value`、`value` 或 `population`；允许 `null`，不允许负数。 | 球面区域设色；缺失灰色，零值保留；`onPick` 收到 `{id,label,value,geometry}`。当前颜色按 `log10(1+value)` 映射。 |
-| `GlobeSpikeLayer` | `new GlobeSpikeLayer(globe, {onPick, motion:true, minValue?, maxValue?, unit?})`；`setData()` 接受 Point FeatureCollection，有限指标取 `properties.__viz.value`、`value` 或 `mag`。若同时指定 min/max，必须递增。 | 球面指标柱；`onPick` 收到 `{id,lng,lat,value,label}`。高度和颜色是指标的视觉映射，不是海拔；`unit` 用于标签。 |
-
-三个类均提供 `setData(data): this`、`pause()`、`play()`、`inspect()`、`destroy()`。`pause()/play()` 控制球体自动旋转；飞线同时控制流光。`motion:false` 时 `play()` 不启用动画。`inspect()` 返回 `rendererOwner:'third-party'`、`provider:'globe.gl'`、类名、数据量和暂停状态。`createGlobe()` 的 `texture` 与 Globe.GL SDK 默认需联网；可自行提供并托管资源。[地球输入示例与生成命令](globe-effects.md)。
-
 ## 使用边界
 
-本手册记录**已封装的公开类**。仓库有少数为特定数据制作的页面效果，例如停车占用率方格、充电站图标和事故指标线宽；它们尚无对应通用类，不能算入上述类清单。高德、百度、腾讯、Google 等指定图商需按各自[能力文档](capabilities/index.md)选择其 SDK 方法；不能实例化本项目的 MapLibre 专有类后声称由该图商实现。
+本手册记录**已封装的公开类**。仓库有少数为特定数据制作的页面效果，例如公路事故的指标线宽与出租车快照切换；它们尚无对应通用类，不能算入上述类清单。高德、百度、腾讯和 Google 的渲染适配器由工厂调度，不重复计入上述 19 个类。各平台的其他扩展方案见[能力文档](capabilities/index.md)。
