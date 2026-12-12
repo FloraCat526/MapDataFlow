@@ -32,6 +32,45 @@ class HtmlContractTests(unittest.TestCase):
         self.spec.write_text(json.dumps(spec))
         return build(self.data, self.spec, self.out, overwrite=overwrite)
 
+    def test_scene_basemap_file_matches_inline_config_and_cannot_override_it(self):
+        source = self.root / 'basemap.json'
+        basemap = {'type': 'vector', 'styleUrl': 'https://example.org/styles/test.json'}
+        source.write_text(json.dumps(basemap))
+        for effect, file in [('itinerary', 'travel-itinerary.json'), ('story', 'story-timeline.json')]:
+            with self.subTest(effect=effect):
+                path = ROOT / 'examples/data' / file
+                request = {'domain': 'scene', 'effect': effect}
+                if effect == 'itinerary':
+                    request['title'] = 'Itinerary override'
+                self.spec.write_text(json.dumps(request))
+                build(path, self.spec, self.out, basemap_path=source, overwrite=True)
+                actual = self.out.read_bytes()
+                self.assertIn(basemap['styleUrl'].encode(), actual)
+                if effect == 'itinerary':
+                    self.assertIn(b'<title>Itinerary override</title>', actual)
+                self.spec.write_text(json.dumps({**request, 'basemap': basemap}))
+                build(path, self.spec, self.out, overwrite=True)
+                self.assertEqual(self.out.read_bytes(), actual)
+                with self.assertRaises(BuildError) as error:
+                    build(path, self.spec, self.out, basemap_path=source, overwrite=True)
+                self.assertEqual(error.exception.code, 'BASEMAP_CONFIG')
+                self.assertEqual(self.out.read_bytes(), actual)
+
+    def test_rejects_file_options_for_unrelated_effects(self):
+        for domain, effect, options, code in [
+            ('globe', 'flight', {'basemap_path': self.root / 'absent.json'}, 'BASEMAP_CONFIG'),
+            ('scene', 'narrative', {'basemap_path': self.root / 'absent.json'}, 'BASEMAP_CONFIG'),
+            ('scene', 'story', {'media_root': self.root}, 'MEDIA_ROOT'),
+            ('map', 'points', {'media_root': self.root}, 'MEDIA_ROOT'),
+            ('globe', 'spikes', {'media_root': self.root}, 'MEDIA_ROOT'),
+        ]:
+            with self.subTest(effect=effect):
+                self.spec.write_text(json.dumps({'domain': domain, 'effect': effect}))
+                with self.assertRaises(BuildError) as error:
+                    build(self.data, self.spec, self.out, **options)
+                self.assertEqual(error.exception.code, code)
+                self.assertFalse(self.out.exists())
+
     def test_category_is_a_first_class_effect_on_every_tab(self):
         spec = {
             'effect': 'points',

@@ -9,25 +9,6 @@ from mapdataflow.bundle import bundle_modules
 from mapdataflow.html import check_output, inline_json, read_template, substitute, write_html
 from mapdataflow.paths import ROOT
 from mapdataflow.scene.media import local_media_file
-from mapdataflow.scene.plan import resolve_scene_target
-
-
-def build(
-    data_path,
-    out,
-    *,
-    provider=None,
-    config_path=None,
-    token_env=None,
-    media_root=None,
-    theme=None,
-    overwrite=False,
-):
-    check_output(out, data_path, config_path, overwrite=overwrite)
-    scene, config = resolve_scene_target(
-        data_path, provider=provider, config_path=config_path, token_env=token_env
-    )
-    return render(data_path, out, scene, config, media_root=media_root, theme=theme, overwrite=overwrite)
 
 
 def render(data_path, out, data, config, *, media_root=None, theme=None, overwrite=False, playback_url=None):

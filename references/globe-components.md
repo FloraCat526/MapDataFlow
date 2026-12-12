@@ -10,7 +10,7 @@
 
 球体只能同时看到一个半球；若要精确比较数值或研究一个城市，配套平面图与明细通常更合适。飞线弧高、流光速度与柱高是视觉参数，不能写成真实轨迹、速度、震源深度。区域设色须区分总量与密度、缺失与零；样例人口使用对数色阶，不是按面积标准化的人口密度。
 
-HTML 入口为 `scripts/build_globe_html.py`，组件入口为 `src/globe/index.mjs`。输入为分析后、已确认 WGS84 的 OD JSON 或 GeoJSON；对于原始数据，先按 [数据契约](data-contract.md) 与 [转换](transforms.md) 核实坐标、ID、指标，不能仅凭坐标范围猜 CRS。仓库的 `examples/` 有完整演示数据，但不随 Skill 安装；下面的输入格式可在独立安装后直接使用。
+使用 `scripts/build_visual_html.py` 生成 HTML，在配置中指定 `"domain":"globe"`。组件入口为 `src/globe/index.mjs`。输入为分析后、已确认 WGS84 的 OD JSON 或 GeoJSON；对于原始数据，先按 [数据契约](data-contract.md) 与 [转换](transforms.md) 核实坐标、ID、指标，不能仅凭坐标范围猜 CRS。仓库的 `examples/` 有完整演示数据，但不随 Skill 安装；下面的输入格式可在独立安装后直接使用。
 
 ### 输入格式
 
@@ -20,7 +20,7 @@ HTML 入口为 `scripts/build_globe_html.py`，组件入口为 `src/globe/index.
 [{"id":"SIN-ROM","source":[103.994,1.350],"target":[12.251,41.800],"label":"Rome","category":"Europe"}]
 ```
 
-区域设色和指标柱接受 GeoJSON FeatureCollection。区域用 Polygon/MultiPolygon 和 `properties.__viz.value`；指标柱用 Point 和数值。`__viz.label` 用于拾取详情，数值缺失的区域保留 `null`；已绑定的 `__viz.value` 或显式 `value` 为 `null` 时，不回退到其他源列。源属性也可通过 `--value-field`、`--label-field` 显式绑定；只有区域设色允许缺失指标。
+区域设色和指标柱接受 GeoJSON FeatureCollection。区域用 Polygon/MultiPolygon 和 `properties.__viz.value`；指标柱用 Point 和数值。`__viz.label` 用于拾取详情，数值缺失的区域保留 `null`；已绑定的 `__viz.value` 或显式 `value` 为 `null` 时，不回退到其他源列。可用 `valueField` 和 `labelField` 指向源属性。只有区域设色允许缺失指标。
 
 ```json
 {"type":"FeatureCollection","metadata":{"dataCrs":"wgs84"},"features":[{"type":"Feature","id":"AAA","geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]},"properties":{"__viz":{"label":"Area A","value":1200}}}]}
@@ -30,16 +30,33 @@ HTML 入口为 `scripts/build_globe_html.py`，组件入口为 `src/globe/index.
 {"type":"FeatureCollection","metadata":{"dataCrs":"wgs84"},"features":[{"type":"Feature","id":"quake-1","geometry":{"type":"Point","coordinates":[142.5,38.2]},"properties":{"__viz":{"label":"Event 1","value":5.4}}}]}
 ```
 
+### 生成 HTML
+
+每个请求使用独立的配置文件，数据文件只包含航线或地理要素。
+
 ```bash
-python3 SKILL_DIR/scripts/build_globe_html.py WORK/routes.json \
-  --effect flight --title '全球连接' --out WORK/globe.html
-python3 SKILL_DIR/scripts/build_globe_html.py WORK/regions.geojson \
-  --effect choropleth --title '区域人口' --unit 人 --out WORK/globe.html
-python3 SKILL_DIR/scripts/build_globe_html.py WORK/events.geojson \
-  --effect spikes --title '全球事件' --unit M --out WORK/globe.html
+printf '%s\n' '{"domain":"globe","effect":"flight","title":"全球连接"}' > WORK/flight-spec.json
+printf '%s\n' '{"domain":"globe","effect":"choropleth","title":"区域人口","unit":"人"}' > WORK/regions-spec.json
+printf '%s\n' '{"domain":"globe","effect":"spikes","title":"全球事件","unit":"M"}' > WORK/events-spec.json
+
+python3 SKILL_DIR/scripts/build_visual_html.py WORK/routes.json \
+  --spec WORK/flight-spec.json --out WORK/flights.html
+python3 SKILL_DIR/scripts/build_visual_html.py WORK/regions.geojson \
+  --spec WORK/regions-spec.json --out WORK/regions.html
+python3 SKILL_DIR/scripts/build_visual_html.py WORK/events.geojson \
+  --spec WORK/events-spec.json --out WORK/events.html
 ```
 
-直接用源字段时传 `--value-field`、`--label-field`；已绑定 `properties.__viz` 时无需再传。`--center LAT LNG ALT` 控制初始球面视角；`--unit` 让详情和指标柱图例标明单位；`--count-label` 可调整统计文案。`spikes` 可加 `--min-value`、`--max-value` 固定指标域；未指定时从数据计算，单一数值也可生成。类别颜色、飞线图例及指标柱色阶根据实际数据形成，不使用演示数据的固定震级阈值。已有输出需明确传 `--overwrite`；输出路径不能与输入数据相同。输出 HTML 内嵌数据与组件业务代码，但 Globe.GL 固定版本和地球纹理仍需联网；无需地图 Key。离线或生产部署时需按第三方许可自行托管并重新验收依赖资源。
+| 配置字段 | 用法 |
+| --- | --- |
+| `valueField`、`labelField` | 直接使用源字段。已绑定 `properties.__viz` 时可以省略 |
+| `center` | 初始视角，按 `[纬度, 经度, 正数高度]` 排列。数据坐标仍用 `[经度, 纬度]` |
+| `unit`、`countLabel` | 指标单位与数量说明 |
+| `minValue`、`maxValue` | 固定 `spikes` 的指标范围，省略时从数据计算 |
+| `title`、`description`、`note` | 页面标题、简介和注释 |
+| `credit`、`sourceUrl` | 数据来源和链接 |
+
+已有输出需显式传 `--overwrite`。HTML 内嵌数据与组件代码，Globe.GL 和地球纹理仍需联网。图例和色阶由数据决定。
 
 自定义页面可调用 `createGlobe(host)`，再用 `createViz(globe, {effect: 'flight', data: rows, onPick})` 创建图层。`effect` 取自 `COMPONENTS`。组件支持 `inspect()`、`pause()`、`play()` 和 `destroy()`。暂停控制自动旋转与飞线流光。球面飞线端点与指标柱共享点通道，后写入的数据会替换前一组点。图层销毁时只清空自己仍持有的通道。从 `src/globe/index.mjs` 导入地球组件。
 

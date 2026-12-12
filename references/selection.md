@@ -41,19 +41,19 @@
 | 用三维强调空间集聚或贡献 | 上述蜂窝输入，或已有统计面＋非负指标 | 与二维方案完全相同；再映射高度 | `hexagon` 的 3D 模式；已有面用 `extrusion` | 高度为值×比例，不是建筑高度；遮挡妨碍比较时以平面为主、3D 为备选 |
 | 突出少量告警或关注事件 | Point＋已确定的事件筛选/等级依据 | 通常不聚合，先筛选待强调事件 | `pulse` 呼吸点组件 | 呼吸是视觉强调，不是新增分析，不代表影响半径或实时波传播 |
 | 物流、迁徙、机场之间有什么连接 | 起点＋终点坐标、唯一连接 ID；可选类别/流量 | 明细按 OD 与时间窗口合并；按业务决定连接去重或流量求和 | `flight` 飞线组件 | 只有单端地点不可造 OD；弧线非真实路线。当前组件不自动按流量映射线宽，不宣称有此编码 |
-| 全球跨洲连接如何分布 | 起点＋终点 WGS84 坐标、唯一 ID、可选类别；OD 记录 | 按连接与时间窗去重；有流量才可另行编码流量 | 地球 `FlightViz`；`build_globe_html.py --effect flight` | 全球视角才有价值；球面弧线不是实际航迹，只有一端坐标不能生成 |
+| 全球跨洲连接如何分布 | 起点＋终点 WGS84 坐标、唯一 ID、可选类别；OD 记录 | 按连接与时间窗去重；有流量才可另行编码流量 | 地球 `FlightViz`；`{"domain":"globe","effect":"flight"}` | 全球视角才有价值；球面弧线不是实际航迹，只有一端坐标不能生成 |
 | 已有道路、管线、轨迹形状在哪里 | LineString / MultiLineString；原始顶点顺序与分段 | 保留线形，不连接无关段 | `line` 组件 | OD 两点不是已知实际道路；未知路径不通过平滑补成“真实路线” |
-| 多日旅游行程怎样总览与逐日查看 | WGS84 站点、稳定 ID、所属日期或天序、日内顺序；可选时间/说明；真实路线另需 LineString | 不聚合，按天组织并保持原顺序；路径几何按可靠关联绑定日期 | `prepare_itinerary.py` → `ItineraryViz` / `build_itinerary_html.py`；[输入与交互](travel-itinerary.md) | 只有站点时仅画虚线示意连接，不推断道路、路程或用时；只有地址不能生成点 |
-| 历史故事、出征或事件如何按章节在地图上展开 | WGS84 事件点、稳定 ID、明确顺序；日期和叙述可选；真实路段另需 LineString | 不聚合，保持叙事顺序；动画按章节推进 | `prepare_story.py` → `StoryViz` / `build_story_html.py`；[故事时间轴](story-timeline.md) | 缺路径只画虚线示意；章节播放不等于真实时刻、真实路线或行进速度 |
-| 地理故事怎样通过镜头、地点和路线进行讲解 | WGS84 地点/已提供路线＋章节文本；可选图片、已有旁白；镜头帧段独立于业务时间 | 不聚合；按章节组织内容与相机起止状态 | `NarrativeViz` / `build_scene_html.py`；明确要视频时 `build_scene_video.py`；[场景镜头](scene-narrative.md) | 不调用 Directions；镜头轨迹不能当作业务轨迹，只有地点时路线标为示意 |
+| 多日旅游行程怎样总览与逐日查看 | WGS84 站点、稳定 ID、所属日期或天序、日内顺序；可选时间/说明；真实路线另需 LineString | 不聚合，按天组织并保持原顺序；路径几何按可靠关联绑定日期 | `prepare_itinerary.py` → `ItineraryViz` / `{"domain":"scene","effect":"itinerary"}`；[输入与交互](travel-itinerary.md) | 只有站点时仅画虚线示意连接，不推断道路、路程或用时；只有地址不能生成点 |
+| 历史故事、出征或事件如何按章节在地图上展开 | WGS84 事件点、稳定 ID、明确顺序；日期和叙述可选；真实路段另需 LineString | 不聚合，保持叙事顺序；动画按章节推进 | `prepare_story.py` → `StoryViz` / `{"domain":"scene","effect":"story"}`；[故事时间轴](story-timeline.md) | 缺路径只画虚线示意；章节播放不等于真实时刻、真实路线或行进速度 |
+| 地理故事怎样通过镜头、地点和路线进行讲解 | WGS84 地点/已提供路线＋章节文本；可选图片、已有旁白；镜头帧段独立于业务时间 | 不聚合；按章节组织内容与相机起止状态 | `NarrativeViz` / `{"domain":"scene","effect":"narrative"}`；明确要视频时 `build_scene_video.py`；[场景镜头](scene-narrative.md) | 不调用 Directions；镜头轨迹不能当作业务轨迹，只有地点时路线标为示意 |
 | 在山地或三维城市中跟随用户路线飞越 | 已提供路线与地点；另有可用 DEM/影像/3D Tiles 和授权配置 | 保留用户几何，叙事高度单独配置 | 地形底图＋`NarrativeViz`；三维资产用 Cesium 场景目标；[底图](basemaps.md)、[Cesium](capabilities/cesium.md) | 缺地形或三维资源不伪造；影像纹理不等于真实地形，指标拉伸不等于地面高程 |
 | 按实际观测时间追踪移动对象，或逐条回放事件 | WGS84 Point 与明确的源时间、指标和单位 | 仅位置插值，指标取最近观测；事件按源时间累计 | `build_geojson_video.py --mode track` 或 `--mode events`；[原生 Remotion](remotion-narratives.md) | 不用几何距离进度冒充业务时间，装饰光圈不表示影响范围 |
 | 基于一张已有地图图片讲解地点与路线 | 用户提供图片＋WGS84 `geoBounds`＋地点/路线，或不定位的纯图解 | 不聚合；在明确地理范围内映射位置 | `NarrativeViz` 的 `static` 目标；[静态场景](scene-narrative.md) | 本组件需地图图片覆盖范围；一般海报/非地理插画不适用，不把任意图片自动当地图 |
 | 按真实时间查看车辆/人员移动 | 实体 ID＋坐标＋时间戳，采样顺序明确 | 按实体、时间排序，处理缺口并分段 | **需任务实现**：时间戳轨迹播放；详见转换配方与所选图商能力 | 普通线只呈现路径形状，不是已封装的真实轨迹回放组件 |
 | 比较行政区指标或比例 | Polygon / MultiPolygon＋稳定地域编码＋指标；边界年份匹配 | 按区域关联；比率上卷用 sum(分子)/sum(分母) | `fill, colorBy: value` 组件 | 只有名称不造边界；不得平均百分比代替加权比率；统计缺失与零区分 |
 | 展示已有区域的类别或范围 | Polygon / MultiPolygon；按类别着色时还需明确类别字段 | 不聚合，不编造统计值 | `fill, colorBy: category/constant` 组件 | 颜色不表示数值大小；没有面几何时不能凭名称补造边界 |
-| 全球国家/地区指标如何分布 | WGS84 国家/地区 Polygon＋明确年份、区域关联键、数值及单位 | 按稳定编码关联边界与指标；缺失保留 null | 地球 `ChoroplethViz`；`build_globe_html.py --effect choropleth` | 总量不能解释成密度；单半球不利于准确排名，必要时配平面图/表格 |
-| 全球事件强度在哪里较高 | WGS84 Point＋可比较的数值及单位；每行一个事件 | 明确时间窗；异常与重复事件先处理 | 地球 `SpikesViz`；`build_globe_html.py --effect spikes` | 点密时遮挡明显；视觉柱高不是物理高度或影响范围 |
+| 全球国家/地区指标如何分布 | WGS84 国家/地区 Polygon＋明确年份、区域关联键、数值及单位 | 按稳定编码关联边界与指标；缺失保留 null | 地球 `ChoroplethViz`；`{"domain":"globe","effect":"choropleth"}` | 总量不能解释成密度；单半球不利于准确排名，必要时配平面图/表格 |
+| 全球事件强度在哪里较高 | WGS84 Point＋可比较的数值及单位；每行一个事件 | 明确时间窗；异常与重复事件先处理 | 地球 `SpikesViz`；`{"domain":"globe","effect":"spikes"}` | 点密时遮挡明显；视觉柱高不是物理高度或影响范围 |
 | 展示建筑高度或区域指标柱 | 面轮廓＋非负高度/指标＋单位 | 物理高度直接使用；指标高度明确缩放比例 | `extrusion, heightScale, unit`，配二维 `fill` | 经纬度点不是建筑 footprint；不能把人口柱称作真实楼高 |
 | 展示雷达站扫描或风场/栅格 | 扫描须已知站点坐标；真实覆盖须另有范围依据；风场须向量，栅格须专用地理元数据 | 扫描逐站点绘制；半径为视觉参数，只有来源支持时才标为实测范围 | `radar` 雷达组件；风场/GeoTIFF **需专用解析与渲染** | 不把示意扇区称实测覆盖，不把普通点热力当作风场或遥感栅格 |
 
@@ -72,8 +72,8 @@
 
 1. 根据表中目标绑定源字段，确认记录粒度、时间窗、CRS 和指标单位。关键语义缺失才询问；可由数据或上下文判断则直接推进。
 2. 写清统计口径并完成转换；验证记录数守恒、缺失处理、区域关联或 OD 配对。脚本候选只提供结构证据，不自动完成这些分析。
-3. 使用[统一 HTML 入口](generation.md#默认路由与平面可视化统一入口)，按 `domain` 和 `effect` 选择组件。地图读取[组件清单与接口](map-components.md)。全球球面模式使用独立 Globe.GL 渲染器，也可通过 `build_globe_html.py` 生成[地球作品](globe-components.md)。
-   旅游规划、故事时间轴或镜头叙事分别读取对应场景文档；镜头叙事用 `build_scene_html.py`，视频输出见[Remotion 入口](video-export.md)。底图类型单独记录，不能用 DEM 改写指标高度或统计值。
+3. 使用[统一 HTML 入口](generation.md#统一-html-入口)，按 `domain` 和 `effect` 选择组件。地图读取[组件清单与接口](map-components.md)。[地球作品](globe-components.md)使用 Globe.GL 渲染器，指定 `"domain":"globe"`。
+   旅游规划、故事时间轴或镜头叙事分别读取对应场景文档；镜头叙事使用 `scene` 类别的 `narrative` 效果，视频输出见[Remotion 入口](video-export.md)。底图类型单独记录，不能用 DEM 改写指标高度或统计值。
 4. 不同表达仍有不同必要输入：点线面规范化数据读取 `properties.__viz`；蜂窝 `valueField` 指向原始数值属性；飞线要转换为唯一 ID、source、target 的 OD 数组。需要 MultiPoint 展开或字段提升时显式转换并保留来源 ID。
 5. 若所选方法标为“仅示例/需任务实现”，不得承诺现成组件支持。改用已实现且能回答问题的方案，或基于已验证 API 完成本次实现后验收。
 

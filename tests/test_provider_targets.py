@@ -14,7 +14,6 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import mapdataflow.builder as builder
 import mapdataflow.globe.page as globe_page
 import mapdataflow.scene.itinerary as itinerary
-import mapdataflow.scene.narrative as narrative
 import mapdataflow.scene.plan as scene_plan
 import mapdataflow.scene.prepare_narrative as prepare_scene
 import mapdataflow.scene.story as story
@@ -39,6 +38,7 @@ class ProviderTargetTests(unittest.TestCase):
             'chapters': [{'id': 'one', 'start': 0, 'end': 1, 'camera': {'from': {'center': [0, 0]}}}],
         }
         self.scene = self.write('scene.json', self.spec)
+        self.request = self.write('visual.json', {'domain': 'scene', 'effect': 'narrative'})
 
     def write(self, name, value):
         path = self.root / name
@@ -65,8 +65,8 @@ class ProviderTargetTests(unittest.TestCase):
 
     def test_config_selects_the_same_provider_for_html_and_video(self):
         config = self.write('settings.json', {'provider': 'mapbox', 'token': 'pk.synthetic'})
-        page = narrative.build(self.scene, self.root / 'scene.html', config_path=config)
-        document = page.read_text(encoding='utf-8')
+        page = builder.build(self.scene, self.request, self.root / 'scene.html', config_path=config)
+        document = Path(page['html']).read_text(encoding='utf-8')
         data = json.loads(re.search(r'<script id="scene-data"[^>]*>(.*?)</script>', document).group(1))
         self.assertEqual(data['provider'], 'mapbox')
         project = self.root / 'project'
@@ -135,11 +135,11 @@ class ProviderTargetTests(unittest.TestCase):
     def test_missing_key_or_unsupported_config_never_results_in_a_default_map(self):
         for provider, code in [('mapbox', 'TOKEN_MISSING'), ('amap', 'PROVIDER_COMPONENT_REQUIRED')]:
             config = self.write('settings.json', {'provider': provider})
-            for build in (narrative.build, scene_video.build):
+            for build, args in ((builder.build, (self.request,)), (scene_video.build, ())):
                 target = self.root / 'result'
                 with self.subTest(provider=provider, builder=build.__module__):
                     with self.assertRaises(BuildError) as caught:
-                        build(self.scene, target, config_path=config)
+                        build(self.scene, *args, target, config_path=config)
                     self.assertEqual(caught.exception.code, code)
                     self.assertFalse(target.exists())
 

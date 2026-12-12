@@ -1,6 +1,6 @@
 # 高德 Loca / 百度 MapVGL 图层实现
 
-[地图生成器](generation.md#默认路由与平面可视化统一入口)在高德和百度上优先使用原生覆盖物绘制散点、分类点、数值着色点、线和面。只有 `heatmap` 且 `weight: "count"` 时，生成器才加载高德 Loca 或百度 MapVGL，由 `src/map/layers/native.mjs` 调用 `mountExtensionLayer`。返回的 `rendererOwner` 为 `provider-official-extension`。加权热力需要另行实现，不能改成按记录数计数。
+[地图生成器](generation.md#统一-html-入口)在高德和百度上优先使用原生覆盖物绘制散点、分类点、数值着色点、线和面。只有 `heatmap` 且 `weight: "count"` 时，生成器才加载高德 Loca 或百度 MapVGL，由 `src/map/layers/native.mjs` 调用 `mountExtensionLayer`。返回的 `rendererOwner` 为 `provider-official-extension`。加权热力需要另行实现，不能改成按记录数计数。
 
 ## 自定义页面使用扩展图层
 

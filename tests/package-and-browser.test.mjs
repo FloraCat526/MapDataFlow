@@ -93,21 +93,32 @@ test(
       assert.equal(COMPONENTS.globe.flight.name, 'FlightViz');
       assert.equal(COMPONENTS.scene.narrative.name, 'NarrativeViz');
 
-      const globe = join(work, 'globe.html');
       const examples = join(repo, 'examples', 'data');
-      const flights = JSON.parse(
-        run('python3', [
-          join(scripts, 'build_globe_html.py'),
-          join(examples, 'flights.json'),
-          '--effect',
-          'flight',
-          '--title',
-          'Routes',
-          '--out',
-          globe,
-        ])
-      );
-      assert.equal(flights.effect, 'flight');
+      const spec = join(work, 'visual-spec.json');
+      const buildPage = async (input, output, request, ...flags) => {
+        await writeFile(spec, JSON.stringify(request));
+        const result = JSON.parse(
+          run('python3', [
+            join(scripts, 'build_visual_html.py'),
+            input,
+            '--spec',
+            spec,
+            '--out',
+            output,
+            ...flags,
+          ])
+        );
+        assert.equal(result.effects[0], request.effect);
+        assert.ok((await readFile(output)).length);
+        return result;
+      };
+      const globe = join(work, 'globe.html');
+      const flights = await buildPage(join(examples, 'flights.json'), globe, {
+        domain: 'globe',
+        effect: 'flight',
+        title: 'Routes',
+      });
+      assert.equal(flights.provider, 'globe.gl');
       assert.ok(flights.count > 0);
       const html = await readFile(globe, 'utf8');
       const module = html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
@@ -118,7 +129,45 @@ test(
       const story = join(work, 'story.html');
       const storyInput = join(examples, 'story-timeline.json');
       const { events } = JSON.parse(await readFile(storyInput, 'utf8'));
-      run('python3', [join(scripts, 'build_story_html.py'), storyInput, '--out', story]);
+      await buildPage(storyInput, story, { domain: 'scene', effect: 'story' });
+      const basemap = join(work, 'basemap.json');
+      await writeFile(basemap, JSON.stringify({ type: 'vector', styleUrl: 'https://example.org/test.json' }));
+      const itinerary = join(work, 'itinerary.html');
+      await buildPage(
+        join(examples, 'travel-itinerary.json'),
+        itinerary,
+        { domain: 'scene', effect: 'itinerary', title: 'Selected stops' },
+        '--basemap',
+        basemap
+      );
+      assert.match(await readFile(itinerary, 'utf8'), /https:\/\/example\.org\/test\.json/);
+
+      const scene = join(work, 'scene.json');
+      const media = join(work, '本地 素材');
+      await mkdir(media);
+      await writeFile(join(media, 'city.png'), await readFile(join(repo, 'examples/assets/mapdataflow.png')));
+      await writeFile(
+        scene,
+        JSON.stringify({
+          schemaVersion: 1,
+          metadata: { dataCrs: 'wgs84' },
+          duration: 1,
+          chapters: [
+            { id: 'start', start: 0, end: 1, camera: { from: { center: [0, 0] } }, image: 'city.png' },
+          ],
+        })
+      );
+      const narrative = join(work, 'narrative.html');
+      await buildPage(
+        scene,
+        narrative,
+        { domain: 'scene', effect: 'narrative', theme: 'light' },
+        '--media-root',
+        media
+      );
+      const asset = (await readFile(narrative, 'utf8')).match(/narrative-assets\/[0-9a-f]{12}\.png/)?.[0];
+      assert.ok(asset);
+      assert.deepEqual(await readFile(join(work, asset)), await readFile(join(media, 'city.png')));
 
       const input = join(work, 'locations.csv');
       await writeFile(
@@ -194,29 +243,16 @@ test(
         }
       }
 
-      const spec = join(work, 'visual-spec.json');
-      await writeFile(
-        spec,
-        JSON.stringify({
-          title: 'Store locations',
-          description: 'Synthetic store locations and their visit counts.',
-          effect: 'points',
-          colorBy: 'category',
-          unit: 'visits',
-          alternatives: [{ effect: 'bubble' }, { effect: 'category-points', pointRadius: 5 }],
-        })
-      );
       const map = join(work, 'map.html');
-      const result = JSON.parse(
-        run('python3', [
-          join(scripts, 'build_visual_html.py'),
-          join(profileDir, 'normalized.geojson'),
-          '--spec',
-          spec,
-          '--out',
-          map,
-        ])
-      );
+      const points = join(profileDir, 'normalized.geojson');
+      const result = await buildPage(points, map, {
+        title: 'Store locations',
+        description: 'Synthetic store locations and their visit counts.',
+        effect: 'points',
+        colorBy: 'category',
+        unit: 'visits',
+        alternatives: [{ effect: 'bubble' }, { effect: 'category-points', pointRadius: 5 }],
+      });
       assert.equal(result.provider, 'maplibre');
       assert.deepEqual(result.effects, ['points', 'bubble', 'category-points']);
 
@@ -293,15 +329,7 @@ test(
 
         // Exercise the separate effects bundle from the installed Skill in the same browser.
         const pulse = join(work, 'pulse.html');
-        await writeFile(spec, JSON.stringify({ effect: 'pulse', title: '位置' }));
-        run('python3', [
-          join(scripts, 'build_visual_html.py'),
-          join(profileDir, 'normalized.geojson'),
-          '--spec',
-          spec,
-          '--out',
-          pulse,
-        ]);
+        await buildPage(points, pulse, { effect: 'pulse', title: '位置' });
         await page.goto(pathToFileURL(pulse).href);
         await page.waitForFunction(() => document.querySelector('#pause')?.onclick != null, undefined, {
           timeout: 10000,
@@ -335,7 +363,39 @@ test(
               body: '<iframe width="1024" height="740" src="maps/housing.html"></iframe>',
             });
           }
-          if (file === '/maps/housing.html' || file === '/css/demo-panels.css') {
+          if (file === '/data/highways.json') {
+            // Keep the real historical CSV. Put one synthetic road across the initial camera center.
+            return route.fulfill({
+              json: {
+                type: 'FeatureCollection',
+                features: [
+                  {
+                    type: 'Feature',
+                    properties: { state: 'AL', type: 'I', id: '65', name: 'Test road', length: 100 },
+                    geometry: {
+                      type: 'LineString',
+                      coordinates: [
+                        [-101, 38],
+                        [-95, 38],
+                      ],
+                    },
+                  },
+                ],
+              },
+            });
+          }
+          if (
+            [
+              '/maps/housing.html',
+              '/maps/highways.html',
+              '/css/demo-panels.css',
+              '/css/map-demo.css',
+              '/js/map-demo.js',
+              '/js/basemap-picker.js',
+              '/js/maplibre-effects.js',
+              '/data/accidents.csv',
+            ].includes(file)
+          ) {
             return route.fulfill({ path: join(repo, 'examples', file.slice(1)) });
           }
           return route.abort();
@@ -349,6 +409,36 @@ test(
         assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
         await toggle.click();
         assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+        await page.goto('https://gallery.test/maps/highways.html');
+        const year = page.getByRole('combobox', { name: '统计年份' });
+        await year.waitFor({ timeout: 10000 });
+        assert.deepEqual(
+          await year.locator('option').evaluateAll((items) => items.map((item) => item.value)),
+          ['1990', '1995', '2000', '2005', '2010', '2015']
+        );
+        assert.equal(await year.inputValue(), '2015');
+        await page.waitForFunction(() => document.getElementById('count').textContent === '1', undefined, {
+          timeout: 10000,
+        });
+        await page.locator('[data-mode="指标线宽"]').click();
+        for (const [date, deaths] of [
+          ['2015', 37],
+          ['1990', 44],
+        ]) {
+          await year.selectOption(date);
+          // The GeoJSON source is transferred to a worker after each year change.
+          const canvas = page.locator('#map canvas.maplibregl-canvas');
+          const details = page.locator('#detail');
+          const deadline = Date.now() + 5000;
+          let info;
+          do {
+            await canvas.click({ timeout: 3000 });
+            info = await details.textContent();
+          } while (!info.includes('year: ' + date) && Date.now() < deadline);
+          assert.ok(info.includes('year: ' + date), info);
+          assert.ok(info.includes('fatalities: ' + deaths), info);
+          assert.ok(info.includes('value: ' + deaths * 10), info);
+        }
         await checkMountainPlayback(browser, repo);
         const hosts = {
           google: 'maps.googleapis.com',
@@ -369,26 +459,13 @@ test(
         });
         for (const [provider, host] of Object.entries(hosts)) {
           const target = join(work, provider + '.html');
-          await writeFile(
-            spec,
-            JSON.stringify({
-              domain: 'map',
-              title: 'Store locations',
-              description: 'Synthetic points',
-              effect: 'points',
-              provider,
-            })
-          );
-          const native = JSON.parse(
-            run('python3', [
-              join(scripts, 'build_visual_html.py'),
-              join(profileDir, 'normalized.geojson'),
-              '--spec',
-              spec,
-              '--out',
-              target,
-            ])
-          );
+          const native = await buildPage(points, target, {
+            domain: 'map',
+            title: 'Store locations',
+            description: 'Synthetic points',
+            effect: 'points',
+            provider,
+          });
           assert.equal(native.verification, 'pending-key');
           requests.length = 0;
           await page.goto(pathToFileURL(target).href);

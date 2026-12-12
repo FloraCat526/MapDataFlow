@@ -1,5 +1,7 @@
 """Check the three gallery builds against the public navigation and tracked pages."""
 
+import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -29,6 +31,19 @@ class GalleryLinks(HTMLParser):
 
 
 class GalleryTests(unittest.TestCase):
+    def test_manifest_describes_every_distributed_dataset(self):
+        gallery = ROOT / 'examples'
+        records = json.loads((gallery / 'manifest.json').read_text(encoding='utf-8'))['data']
+        paths = [gallery / record['file'] for record in records]
+        self.assertCountEqual(
+            paths, [p for p in (gallery / 'data').iterdir() if p.is_file() and not p.name.startswith('.')]
+        )
+        for path, record in zip(paths, records):
+            with self.subTest(file=path.name):
+                data = path.read_bytes()
+                self.assertEqual(len(data), record['bytes'])
+                self.assertEqual(hashlib.sha256(data).hexdigest(), record['sha256'])
+
     def test_each_domain_rebuilds_only_its_linked_pages(self):
         links = GalleryLinks()
         gallery = ROOT / 'examples'
@@ -38,7 +53,7 @@ class GalleryTests(unittest.TestCase):
             root = Path(tmp)
             output = root / 'examples'
             shutil.copyfile(ROOT / 'LICENSE', root / 'LICENSE')
-            for name in ('scripts', 'src', 'templates', 'assets', 'examples'):
+            for name in ('scripts', 'src', 'templates', 'examples'):
                 shutil.copytree(
                     ROOT / name,
                     root / name,

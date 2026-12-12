@@ -6,11 +6,6 @@
       "sha256": "d18db4eb590ff9bb837996c985a15ca6dc34c61c20eca8e5aaccddb32035d6f2"
     },
     {
-      "file": "data/accidents.json",
-      "bytes": 1250768,
-      "sha256": "5ee556e305d8929de6e084da26a6c29cc0deebf39ad513a4efbcfb193f98ed9b"
-    },
-    {
       "file": "data/flight-source-routes.csv",
       "bytes": 14570,
       "sha256": "53855a10dc81b13592eecaa10a8fba7ef7068cac5654abe284d508736464fbc7"

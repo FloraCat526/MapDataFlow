@@ -15,7 +15,7 @@
 | `google` | 5 | 无 | 矢量。使用 `key` |
 | `tencent` | 5 | 无 | 矢量。使用 `key` 与 `region` |
 
-MapLibre 和 Mapbox 支持 `weight: "count"` 及 `weight: "value"`。高德和百度的热力图仅接受 `weight: "count"`。用户需要按人口、金额等数值加权时须保留原指标，不能改为统计记录数。详见[生成命令与状态](generation.md#默认路由与平面可视化统一入口)。
+MapLibre 和 Mapbox 支持 `weight: "count"` 及 `weight: "value"`。高德和百度的热力图仅接受 `weight: "count"`。用户需要按人口、金额等数值加权时须保留原指标，不能改为统计记录数。详见[生成命令与状态](generation.md#统一-html-入口)。
 
 ### 图商选择与授权
 
@@ -60,7 +60,7 @@ MapLibre 和 Mapbox 支持 `weight: "count"` 及 `weight: "value"`。高德和�
 | Google | Maps JavaScript API 的 Data 图层 | 解除图层、事件和地图绑定 |
 | 腾讯 | TMap 的 MultiMarker、MultiPolyline、MultiPolygon | 先移除数据层和事件，再销毁地图 |
 
-地图底图可按[影像/地形配置](basemaps.md)为 MapLibre/Mapbox 加载 raster 与 DEM；默认 OpenFreeMap 是矢量背景。场景叙事另提供[MapTiler SDK](capabilities/maptiler.md)、[CesiumJS](capabilities/cesium.md)和具有地理范围的静态地图目标。它们由 `build_scene_html.py` 与 `NarrativeViz` 接入，不代表 `build_visual_html.py` 已支持所有 SDK 的统一数据图层。
+地图底图可按[影像/地形配置](basemaps.md)为 MapLibre/Mapbox 加载 raster 与 DEM；默认 OpenFreeMap 是矢量背景。场景叙事另提供[MapTiler SDK](capabilities/maptiler.md)、[CesiumJS](capabilities/cesium.md)和具有地理范围的静态地图目标。在 `build_visual_html.py` 的请求中设置 `{"domain":"scene","effect":"narrative"}` 即可使用这些镜头目标。各目标适用的效果和地图图层仍由[图商清单](../src/providers/capabilities.json)分别约束。
 
 地球数据可视化的 HTML 使用 Globe.GL。旅游行程和故事时间轴 HTML、原生 Remotion 视频模板使用 MapLibre。选择输出格式时核对 `outputsByEffect`。`videoTemplates` 列出图商可用的视频模板。`scene` 接受镜头计划，`geojson` 接受 GeoJSON 数据，后者仅支持 MapLibre。
 

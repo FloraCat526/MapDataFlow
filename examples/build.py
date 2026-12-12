@@ -3,7 +3,6 @@
 import argparse
 import sys
 from pathlib import Path
-from shutil import copyfile
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / 'scripts'))
@@ -33,10 +32,8 @@ BUILDERS = {'map': build_map, 'globe': build_globe, 'scene': build_scene}
 
 
 def main(domain=None):
-    (ROOT / 'assets').mkdir(exist_ok=True)
     (ROOT / 'js').mkdir(exist_ok=True)
     (ROOT / 'maps').mkdir(exist_ok=True)
-    copyfile(ROOT.parent / 'assets/brand/mapdataflow.png', ROOT / 'assets/mapdataflow.png')
     for name in [domain] if domain else BUILDERS:
         pages = BUILDERS[name]()
         apply_demo_styles(ROOT, page_names=pages)

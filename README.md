@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/mapdataflow.png" width="160" alt="MapDataFlow：地图上的数据定位标记">
+  <img src="examples/assets/mapdataflow.png" width="160" alt="MapDataFlow：地图上的数据定位标记">
 </p>
 
 <h1 align="center">MapDataFlow</h1>
@@ -168,7 +168,41 @@ npx @floracat/geo-data-viz@latest install --dir /path/to/skills --force
 npx @floracat/geo-data-viz@latest install --dry-run --force
 ```
 
-默认安装的备份位于 `~/.agents/.geo-data-viz-backups/`。安装包检查方法见 [安装包下载与校验](references/installation-review.md)。
+默认安装的备份位于 `~/.agents/.geo-data-viz-backups/`。
+
+</details>
+
+<details>
+<summary>下载并校验 npm 安装包</summary>
+
+在空目录中运行以下 Bash 脚本，下载并校验同一版本的归档。默认查询 npm 当前发布的版本。复核指定版本时，直接给 `version` 赋值。
+
+```bash
+set -e
+version=$(npm view @floracat/geo-data-viz@latest version)
+pkg="@floracat/geo-data-viz@$version"
+expected=$(npm view "$pkg" dist.integrity)
+archive=$(npm pack "$pkg" --ignore-scripts --silent)
+node - "$archive" "$expected" <<'NODE'
+const fs = require('node:fs')
+const {createHash} = require('node:crypto')
+const [file, expected] = process.argv.slice(2)
+const digest = createHash('sha512').update(fs.readFileSync(file)).digest('base64')
+if ('sha512-' + digest !== expected) throw new Error('SHA-512 mismatch')
+console.log('SHA-512 OK', file)
+NODE
+tar -tf "$archive"
+tar -xOf "$archive" package/package.json
+```
+
+校验通过后，检查文件清单、安装器和脚本，按对应版本核对源码。确认可信后，在该空目录中解包并预览安装内容。
+
+```bash
+tar -xzf "$archive"
+node package/bin/geo-data-viz.mjs install --dry-run
+```
+
+实际安装时移除 `--dry-run`，目标目录和更新选项见上一节。
 
 </details>
 
@@ -241,13 +275,22 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 
 [组件总目录](src/index.mjs) 按类别导出 **19 个可复用组件**。示例中心从中选取部分能力组成 12 个作品，单个作品可以使用多个组件。
 
-| 类别 | 组件数 | JavaScript 入口 | 生成脚本 |
-| --- | --- | --- | --- |
-| 地图数据可视化 | 13 | [map/index.mjs](src/map/index.mjs) | `build_visual_html.py` |
-| 地球数据可视化 | 3 | [globe/index.mjs](src/globe/index.mjs) | `build_globe_html.py` |
-| 场景叙事可视化 | 3 | [scene/index.mjs](src/scene/index.mjs) | `build_itinerary_html.py`、`build_story_html.py`、`build_scene_html.py` |
+| 类别 | 组件数 | JavaScript 入口 | `domain` | `effect` 示例 |
+| --- | ---: | --- | --- | --- |
+| 地图数据可视化 | 13 | [map/index.mjs](src/map/index.mjs) | `map` | `points`、`heatmap`、`flight` |
+| 地球数据可视化 | 3 | [globe/index.mjs](src/globe/index.mjs) | `globe` | `flight`、`choropleth`、`spikes` |
+| 场景叙事可视化 | 3 | [scene/index.mjs](src/scene/index.mjs) | `scene` | `itinerary`、`story`、`narrative` |
 
-三个类别都导出 `COMPONENTS` 和 `createViz(target, {effect, data})`。`scripts/build_visual_html.py` 可以通过 `domain` 选择 `map`、`globe` 或 `scene`。视频工程按输入分别使用 `build_scene_video.py` 和 `build_geojson_video.py`。
+三个类别都导出 `COMPONENTS` 和 `createViz(target, {effect, data})`。生成 HTML 时，使用同一个命令，在 `--spec` 指定的 JSON 文件中选择类别和效果。例如，在仓库根目录用示例数据生成球面航线图。
+
+```bash
+mkdir -p work
+printf '%s\n' '{"domain":"globe","effect":"flight","title":"全球航空连接"}' > work/flight-spec.json
+python3 scripts/build_visual_html.py examples/data/flights.json \
+  --spec work/flight-spec.json --out work/flight.html
+```
+
+迁移已有脚本时，将标题、主题、指标字段等展示参数写入[可视化配置](references/generation.md)。镜头计划和 GeoJSON 数据分别使用 `build_scene_video.py` 和 `build_geojson_video.py` 生成视频工程。
 
 ### 源码结构
 
@@ -256,7 +299,7 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 | [src/](src/) | JavaScript 组件、图商接入与跨类别公用模块 |
 | [scripts/](scripts/) | 顶层是 Python 命令，[mapdataflow/](scripts/mapdataflow/) 负责数据处理与生成 |
 | [templates/](templates/) | HTML 页面和两类 Remotion 工程模板 |
-| [assets/](assets/) | 品牌图片等静态资源 |
+| [examples/assets/](examples/assets/) | 品牌图片及示例缩略图 |
 | [examples/](examples/) | 可独立部署的示例站、数据与构建脚本 |
 | [references/](references/) | Skill 选型、接口和使用指引 |
 | [bin/](bin/) | npm 安装器 |

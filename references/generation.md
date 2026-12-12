@@ -21,9 +21,9 @@
 - 保留图例单位、固定数值域、缺失编码、数据来源与必要统计说明。最终回复给出 HTML 链接、启动方式、主要发现、选图理由和验证状态；profile 与选型说明留在工作目录。
 - 所选服务缺少 Key 时，先完成数据处理，并根据接口返回[待配置页面或缺项说明](#读取生成状态)。宿主无浏览器时标记视觉验收未完成。
 
-## 默认路由与平面可视化统一入口
+## 统一 HTML 入口
 
-`scripts/build_visual_html.py` 接受数据文件、页面 spec 和输出路径。`domain` 默认是 `map`，`output` 默认是 `html`。用户只给数据和效果需求时，无需先询问 Key。没有显式图商选择或配置时使用 [MapLibre + OpenFreeMap](capabilities/maplibre.md) 在线矢量底图。图商选择、授权与地域规则见[跨地图接入](providers.md)。
+`scripts/build_visual_html.py` 接受数据文件、页面 spec 和输出路径。`domain` 默认是 `map`，`output` 默认是 `html`。用户只给数据和效果需求时，无需先询问 Key。地图和场景默认使用 [MapLibre + OpenFreeMap](capabilities/maplibre.md)，地球默认使用 Globe.GL。图商选择、授权与地域规则见[跨地图接入](providers.md)。
 
 例如，准备经过 `profile_geo.py` 规范化的点要素，确认 `metadata.dataCrs` 为 `wgs84`。以下 `WORK/spec.json` 在多个图商间复用相同的位置和统计口径。
 
@@ -67,8 +67,8 @@ python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson -
 ### 其他 HTML 类别
 
 - `{"domain":"globe","effect":"flight","title":"跨洲航线"}` 配合已核实的 OD 数据使用 Globe.GL。区域设色和指标柱需要对应几何与数值字段，详见[地球组件](globe-components.md)。
-- `{"domain":"scene","effect":"story"}` 配合[故事数据](story-timeline.md)生成时间轴，`itinerary` 使用[行程数据](travel-itinerary.md)。两者可在 spec 中设置 `basemap`。
-- `{"domain":"scene","effect":"narrative"}` 配合 `scene.json` 生成镜头叙事。可在 spec 中指定 `theme`。镜头、路线与媒体保留在场景文件内。视频使用下方的工程生成器。
+- `{"domain":"scene","effect":"story"}` 配合[故事数据](story-timeline.md)生成时间轴，`itinerary` 使用[行程数据](travel-itinerary.md)。两者可在 spec 中设置 `basemap`，也可以传 `--basemap FILE`，二选一。
+- `{"domain":"scene","effect":"narrative"}` 配合 `scene.json` 生成镜头叙事。可在 spec 中指定 `theme`。镜头、路线和媒体引用保留在场景文件内。可用 `--media-root DIR` 指定本地素材目录。视频使用下方的工程生成器。
 
 ### 影像与地形底图
 
@@ -76,7 +76,7 @@ python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson -
 
 ## 场景叙事与视频交付
 
-旅行日期浏览和事件时间轴分别使用已有旅游/故事生成器。需要镜头、章节、媒体和路线同步时，可用 `scripts/prepare_scene.py` 将已有规范化故事/旅游数据生成可编辑计划，或按[场景镜头](scene-narrative.md)直接编排 `scene.json`，再调用 `scripts/build_scene_html.py`。它按目标创建真实地图 SDK、Cesium Viewer 或具有地理范围及投影的静态图片场景。转换默认不补路线；只有明确要求示意连接才启用 `--schematic-links`。
+需要镜头、章节、媒体和路线同步时，可用 `scripts/prepare_scene.py` 将已有故事或行程转换为镜头计划，或按[场景镜头](scene-narrative.md)直接编排 `scene.json`。用 `scripts/validate_scene.py` 检查计划，再通过统一 HTML 入口选择 `narrative`。转换默认保留已有路线，只有明确要求示意连接时才启用 `--schematic-links`。
 
 用户要求短片或动画叙事时，复杂时间数据和定制视觉优先用[原生 Remotion](remotion-narratives.md)及 `build_geojson_video.py`；已有 `scene.json` 用 `build_scene_video.py` 复用并实际渲染。scene 工程与 HTML 共享数据和地图采样，字幕/卡片布局并非自动像素一致；要求一致时还需对齐布局并比对同时间截图。工程生成不等于视频导出成功。保留媒体与地图许可，分享源工程前清除浏览器凭据；画面保留可见署名。
 

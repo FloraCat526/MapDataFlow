@@ -69,12 +69,18 @@
 
 ## HTML 入口
 
+将镜头计划保存在 `scene.json`，页面配置单独保存。省略配置中的 `theme` 会沿用镜头计划的主题，也可显式选择 `dark` 或 `light`。
+
 ```bash
-python3 "SKILL_DIR/scripts/build_scene_html.py" "WORK/scene.json" \
-  --out "WORK/story.html"
+python3 "SKILL_DIR/scripts/validate_scene.py" "WORK/scene.json"
+printf '%s\n' '{"domain":"scene","effect":"narrative","theme":"dark"}' > "WORK/scene-spec.json"
+python3 "SKILL_DIR/scripts/build_visual_html.py" "WORK/scene.json" \
+  --spec "WORK/scene-spec.json" --out "WORK/narrative.html"
 ```
 
-`--provider maplibre|mapbox|maptiler|cesium|static` 指定目标，`--config FILE` 提供本任务授权的运行配置，`--token-env NAME` 读取明确授权的变量；`--theme dark|light` 覆盖场景主题。如果场景数据、命令行和配置文件显式指定了不同图商，生成器会报告冲突，已有选择不会被覆盖。已有输出明确传 `--overwrite`。默认 MapLibre + OpenFreeMap；组件数据和脚本内嵌，SDK、瓦片与远程媒体仍可能联网。本地图片与音频仅从 scene.json 同目录或明确的 `--media-root DIR` 复制；不读取越界文件或符号链接目标，需连同生成的媒体目录交付。
+- `--provider` 选择目标，`--config FILE` 提供授权配置，`--token-env NAME` 读取明确授权的变量。不同来源指定的图商必须一致。未指定时使用 MapLibre + OpenFreeMap。
+- 本地图片和音频默认以 `scene.json` 所在目录为根。若文件存放在其他目录，通过命令行传入 `--media-root DIR`。只复制场景引用的媒体，拒绝越界路径和符号链接。交付时保留 HTML 同级的 `<页面名>-assets/` 目录。
+- 组件数据和脚本内嵌，SDK、瓦片与远程媒体仍可能联网。覆盖已有输出需传 `--overwrite`。
 
 | 目标 | 运行配置与表达 |
 | --- | --- |
@@ -99,8 +105,9 @@ HTML 默认使用场景 `basemap`，运行配置 `config.basemap` 可显式覆�
 ```bash
 python3 "SKILL_DIR/scripts/prepare_scene.py" "WORK/story.json" \
   --out "WORK/scene.json" --chapter-seconds 4
-python3 "SKILL_DIR/scripts/build_scene_html.py" "WORK/scene.json" \
-  --out "WORK/scene.html"
+printf '%s\n' '{"domain":"scene","effect":"narrative"}' > "WORK/scene-spec.json"
+python3 "SKILL_DIR/scripts/build_visual_html.py" "WORK/scene.json" \
+  --spec "WORK/scene-spec.json" --out "WORK/scene.html"
 ```
 
 输入也可换成 `WORK/itinerary.json`。`prepare_scene.py` 保留事件顺序与 `routeFromPrevious` 的原始顶点；旅游的整日 `day.route` 完整放到当日路线概览章节，再逐站讲解，不按最近地点擅自切割几何。默认缺少真实几何时只展示地点与镜头，不添加路线；用户明确需要示意连接才加 `--schematic-links`，生成的连接标为 schematic。`--chapter-seconds` 默认 4、范围 1–60 秒，是叙事停留时间。`--provider` 可明确目标引擎。

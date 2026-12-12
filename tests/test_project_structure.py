@@ -20,12 +20,17 @@ from mapdataflow.html import inline_json, substitute
 
 class ProjectStructureTests(unittest.TestCase):
     def test_static_assets_are_separate_from_code(self):
-        for directory in (ROOT / 'assets', ROOT / 'examples/assets'):
-            for path in directory.rglob('*'):
-                if path.is_file() and not path.name.startswith('.'):
-                    self.assertIn(
-                        path.suffix, {'.jpg', '.jpeg', '.png', '.svg', '.webp', '.avif', '.woff2'}, path
-                    )
+        assets = ROOT / 'examples/assets'
+        for path in assets.rglob('*'):
+            if path.is_file() and not path.name.startswith('.'):
+                self.assertIn(path.suffix, {'.jpg', '.jpeg', '.png', '.svg', '.webp', '.avif', '.woff2'}, path)
+        logo = assets / 'mapdataflow.png'
+        self.assertTrue(logo.is_file())
+        self.assertIn(logo.relative_to(ROOT).as_posix(), (ROOT / 'README.md').read_text(encoding='utf-8'))
+        self.assertIn('assets/mapdataflow.png', (ROOT / 'examples/index.html').read_text(encoding='utf-8'))
+
+    def test_html_commands_use_one_entry_point(self):
+        self.assertEqual(sorted(SCRIPTS.glob('build_*_html.py')), [SCRIPTS / 'build_visual_html.py'])
 
     def test_commands_are_runnable_outside_the_repository(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -70,6 +75,12 @@ class ProjectStructureTests(unittest.TestCase):
         ]
         for page in pages:
             text = page.read_text(encoding='utf-8')
+            for command in re.findall(r'\bbuild_\w+_html\.py\b', text):
+                self.assertEqual(command, 'build_visual_html.py', (page, command))
+            for line in text.replace('\\\n', ' ').splitlines():
+                if line.startswith('python3 ') and 'build_visual_html.py' in line:
+                    self.assertIn('--spec ', line, (page, line))
+                    self.assertIn('--out ', line, (page, line))
             for url in re.findall(r'\]\(([^)\s]+)\)', text):
                 link = urlsplit(url)
                 if link.scheme or link.netloc or not link.path:

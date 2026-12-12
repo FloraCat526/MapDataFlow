@@ -81,11 +81,13 @@ python3 scripts/build_visual_html.py DATA --spec REQUEST.json --out OUTPUT.html
 
 ### 3. 场景叙事可视化
 
-| 效果 | 渲染目标 | 准备与生成 |
+| 效果 | 渲染目标 | 数据准备 |
 | --- | --- | --- |
-| `itinerary` | 已加载的 MapLibre 地图 | [行程](travel-itinerary.md) · `prepare_itinerary.py` → `build_itinerary_html.py` |
-| `story` | 已加载的 MapLibre 地图 | [时间轴](story-timeline.md) · `prepare_story.py` → `build_story_html.py` |
-| `narrative` | `scene.createSceneTarget` 创建的地图、静态图或三维场景 | [镜头](scene-narrative.md) · `prepare_scene.py` → `build_scene_html.py` 或 `build_scene_video.py` |
+| `itinerary` | 已加载的 MapLibre 地图 | [行程](travel-itinerary.md) · `prepare_itinerary.py` 准备每日站点 |
+| `story` | 已加载的 MapLibre 地图 | [时间轴](story-timeline.md) · `prepare_story.py` 准备有序事件 |
+| `narrative` | `scene.createSceneTarget` 创建的地图、静态图或三维场景 | [镜头](scene-narrative.md) · `prepare_scene.py` 准备镜头，`validate_scene.py` 校验计划 |
+
+三种场景都用 `build_visual_html.py` 生成 HTML。`itinerary` 与 `story` 支持 `--basemap FILE`，`narrative` 支持 `--media-root DIR`，也可使用 `build_scene_video.py` 将同一镜头计划导出为视频工程。
 
 `src/scene/plan.mjs` 校验并采样场景计划，`target.mjs` 创建地图或三维场景，`narrative.mjs` 控制播放与回收。HTML 和视频共用采样逻辑。未绑定图商的镜头计划可在生成阶段选择服务，明确选择冲突时停止生成。
 
@@ -96,5 +98,5 @@ python3 scripts/build_visual_html.py DATA --spec REQUEST.json --out OUTPUT.html
 1. `src/` 存放可独立导入的 JavaScript 模块。新增组件时在所属类别实现并注册，补齐数据契约、图商能力、生命周期测试和文档。类别间共享的代码放在 `shared/` 或 `providers/`。
 2. `scripts/` 顶层仅存放 Python 命令。`scripts/mapdataflow/` 的实现可以被命令、示例和测试导入，内部模块不依赖命令行解析。
 3. `templates/html/` 存放页面骨架。生成器按入口解析本地模块的具名导入，依次内嵌依赖，每个模块只加入一次。视频工程按相同依赖关系复制源码。模板插值只执行一轮，数据中的占位符按原文保留。
-4. 源码仓库的 `assets/` 仅存静态资源。`examples/` 独立维护示例、数据和页面控制，公开页面保留 `examples/maps/` 路径。重建时运行 `npm run examples:build`。
+4. 静态图片存放于 `examples/assets/`。`examples/` 独立维护示例、数据和页面控制，公开页面保留 `examples/maps/` 路径。重建时运行 `npm run examples:build`。
 5. `package.json` 的 `files` 列出发布内容，安装器按同一清单复制 Skill 文件。`bin/` 只在安装时使用。运行 `npm test` 检查组件、生成结果、离线打包、安装和浏览器交互。示例与开发测试仅随源码提供。

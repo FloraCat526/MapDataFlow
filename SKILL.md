@@ -61,41 +61,37 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 
 ## 3. 生成作品
 
-按分析目标在以下三类中选择入口，不默认读取所有参考资料。平面可视化从[统一组件清单](references/map-components.md)平等选择；各组件的必要输入因其表达含义而异。直接编写组件调用或核对构造参数时读[类参考手册](references/class-reference.md)。[源码架构](references/architecture.md)仅用于开发，不决定业务选型。
+### 交互式 HTML
 
-### 地图数据可视化
+所有类别都使用 `scripts/build_visual_html.py`。先按分析目标选择 `domain` 与 `effect`，再查对应的数据要求。生成配置与业务数据分开保存。
 
-| 任务 | 入口与按需参考 |
-|---|---|
-| 散点、分类点、数值着色点、气泡、聚合、热力、线、区域设色、3D 拉伸、飞线、呼吸点、雷达扫描、蜂窝 | `scripts/build_visual_html.py`；[组件清单、输入与统一 API](references/map-components.md) |
+| 任务 | `domain` | `effect` | 输入与准备 |
+| --- | --- | --- | --- |
+| 地图上的点、线、面、热力及动效 | `map` | 从 [13 种地图组件](references/map-components.md)中选择 | 规范化 GeoJSON 或已核实的起终点数据 |
+| 全球连接、区域设色或指标柱 | `globe` | `flight`、`choropleth`、`spikes` | [地球组件与输入](references/globe-components.md) |
+| 多日旅游与站点讲解 | `scene` | `itinerary` | 用 `scripts/prepare_itinerary.py` 将站点表整理成[行程数据](references/travel-itinerary.md) |
+| 历史事件与故事时间轴 | `scene` | `story` | 用 `scripts/prepare_story.py` 将有序事件整理成[故事数据](references/story-timeline.md) |
+| 镜头、路线和媒体同步 | `scene` | `narrative` | 使用已有镜头计划，或用 `scripts/prepare_scene.py` 转换行程或故事。用 `scripts/validate_scene.py` 核对[镜头计划](references/scene-narrative.md) |
 
-### 地球数据可视化
+将 `WORK/visual-spec.json` 写成所选类别的配置。例如，球面航线用 `{"domain":"globe","effect":"flight","title":"全球航线"}`，故事时间轴用 `{"domain":"scene","effect":"story"}`。把 `DATA` 换成本次任务的数据路径。
 
-| 任务 | 入口与按需参考 |
-|---|---|
-| 未指定图商、需要全球球面飞线、区域设色或指标柱 | `scripts/build_globe_html.py`；[地球组件与输入](references/globe-components.md) |
+```bash
+python3 "SKILL_DIR/scripts/build_visual_html.py" DATA \
+  --spec "WORK/visual-spec.json" --out "WORK/map.html"
+```
 
-### 场景叙事可视化
+默认类别为 `map`。地图、行程和故事时间轴的底图写入 `spec.basemap`，或单独传 `--basemap FILE`。镜头叙事从 `scene.json` 和授权配置读取底图，本地媒体可显式传 `--media-root DIR`。组件参数见[类参考](references/class-reference.md)，开发时可查[源码架构](references/architecture.md)。
 
-| 任务 | 入口与按需参考 |
-|---|---|
-| 多日旅游行程、日期切换与站点讲解 | 原始站点表先用 `scripts/prepare_itinerary.py` 核实字段、顺序和路径关联，再用 `scripts/build_itinerary_html.py`；[旅游规划组件](references/travel-itinerary.md) |
-| 故事讲述、历史事件或出征地点的章节时间轴 | 原始点位表先用 `scripts/prepare_story.py` 明确事件顺序与坐标，再用 `scripts/build_story_html.py`；[故事时间轴组件](references/story-timeline.md) |
-| 交互式镜头故事、既有章节/路线复用 | `prepare_scene.py` → `build_scene_html.py`；同一 `scene.json` 需要视频时用 `build_scene_video.py`。[场景镜头组件](references/scene-narrative.md) |
-| 电影感短片、真实时间轨迹、事件回放、定制图表/字幕/转场 | 优先原生 Remotion Composition；`build_geojson_video.py` 提供保留 GeoJSON 属性的总览、轨迹、事件起步工程，再按任务完成视觉编排。[原生 Remotion 叙事](references/remotion-narratives.md)；[导出与验收](references/video-export.md) |
+### 视频工程
+
+- 已有 `scene.json` 时，使用 `scripts/build_scene_video.py` 复用镜头和媒体。
+- 需要真实时间轨迹、事件回放、定制图表或转场时，用 `scripts/build_geojson_video.py` 从 GeoJSON 生成可编辑工程，再完成视觉编排。参见[原生 Remotion 叙事](references/remotion-narratives.md)和[导出与验收](references/video-export.md)。
 
 Remotion 负责帧时间、编排、媒体和视频渲染；地图引擎负责投影、地理图层和镜头。不要再造一套通用视频时间轴，也不要把带风速、震级、观测时刻的原始数据强塞进精简 `scene.json`。用户的“做地图短片/电影感示例”已表达影片意图，无需等其逐字指定 MP4；普通交互地图不增加视频依赖。
 
 指定其他图商时使用[接入配置](references/providers.md)、对应能力文档与[官方扩展实现](references/provider-extensions.md)。各类作品的深浅主题、布局和交互见[主题](references/themes.md)与[成品布局](references/presentation.md)；数据内嵌、启动和交付见[生成与验收](references/generation.md)。
 
-平面可视化生成命令：
-
-```bash
-python3 "SKILL_DIR/scripts/build_visual_html.py" "WORK/profile-bound/normalized.geojson" \
-  --spec "WORK/visual-spec.json" --out "WORK/map.html"
-```
-
-`build_visual_html.py` 的 `domain` 默认为 `map`，也可指定 `globe` 或 `scene` 并传入对应类型的数据和效果。飞线使用已核实坐标的 OD JSON。地图要素集需明确 `metadata.dataCrs`。指定图商时用 `--provider` 或 `spec.provider`。配置通过 `--config FILE` 提供。通过 `--token-env NAME` 读取获授权的浏览器凭据时，必须同时明确选择图商。高德、百度和腾讯的坐标转换还需确认地域，跨地域输入先分开处理。
+飞线使用已核实坐标的 OD JSON。地图要素集需明确 `metadata.dataCrs`。指定图商时用 `--provider` 或 `spec.provider`。配置通过 `--config FILE` 提供。通过 `--token-env NAME` 读取获授权的浏览器凭据时，必须同时明确选择图商。高德、百度和腾讯的坐标转换还需确认地域，跨地域输入先分开处理。
 
 - `pending-key` 或 `pending-configuration` 表示页面仍需授权或配置。`pending-browser` 表示等待浏览器检查。只有通过真实目标环境的画面和交互检查后才可声明验收完成。不要发布内含凭据的页面。
 - 默认交付 `map.html`，内嵌必要数据和业务代码；需要外部资源时提供完整目录及启动命令。按用户语言设置标题、单位、业务说明和 `locale`。

@@ -1,15 +1,42 @@
 import { createViz } from './maplibre-effects.js';
 import { createBasemapPicker } from './basemap-picker.js';
+
+// The bundled snapshot has a fixed, unquoted schema. Keep road IDs such as 89A intact.
+async function loadFatalities() {
+  const response = await fetch('../data/accidents.csv');
+  if (!response.ok) throw Error('Missing highway observations');
+  const [header, ...rows] = (await response.text()).trim().split(/\r?\n/);
+  if (header !== 'state,type,id,year,incidents,fatalities' || !rows.length) {
+    throw Error('Unexpected highway observations');
+  }
+  const byYear = new Map();
+  for (const line of rows) {
+    const fields = /^([A-Z]{2}),([A-Z]+),([A-Z0-9]+),(\d{4}),\d+,(\d+)$/.exec(line);
+    if (!fields) throw Error('Invalid highway observation');
+    const [, state, type, id, year, deaths] = fields;
+    if (!byYear.has(year)) byYear.set(year, new Map());
+    const roads = byYear.get(year);
+    const key = `${state}-${type}-${id}`;
+    if (roads.has(key)) throw Error('Duplicate highway observation');
+    roads.set(key, Number(deaths));
+  }
+  return byYear;
+}
+
 async function main() {
   const { maplibregl } = globalThis;
   const $ = (id) => document.getElementById(id),
     cfg = JSON.parse($('config').textContent),
     fc = (features) => ({ type: 'FeatureCollection', features }),
     feature = (geometry, properties = {}) => ({ type: 'Feature', geometry, properties });
-  const data = await fetch(`../data/${cfg.id}.json`).then((r) => {
-    if (!r.ok) throw Error('data');
-    return r.json();
-  });
+  const [data, fatalitiesByYear] = await Promise.all([
+    fetch(`../data/${cfg.id}.json`).then((r) => {
+      if (!r.ok) throw Error('data');
+      return r.json();
+    }),
+    cfg.id === 'highways' ? loadFatalities() : null,
+  ]);
+  const years = fatalitiesByYear ? [...fatalitiesByYear.keys()].sort() : [];
   const map = new maplibregl.Map({
     container: 'map',
     style: 'https://tiles.openfreemap.org/styles/dark',
@@ -38,8 +65,7 @@ async function main() {
     running = !matchMedia('(prefers-reduced-motion: reduce)').matches,
     ready = false,
     epoch = '08',
-    year = '2015',
-    accidents,
+    year = years.at(-1),
     basemapMode = 'dark';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   $('collapse').onclick = () => {
@@ -152,7 +178,6 @@ async function main() {
     }
     $('legend').before(legend);
   }
-  if (cfg.id === 'highways') accidents = await fetch('../data/accidents.json').then((r) => r.json());
   function render() {
     clear();
     pulseEffect?.destroy();
@@ -213,16 +238,17 @@ async function main() {
       else pointLayer('#22d3ee', 3);
     }
     if (cfg.id === 'highways') {
+      const roads = fatalitiesByYear.get(year);
       d = fc(
         data.features.map((f) => {
-          const p = f.properties,
-            a = accidents[year]?.[`${p.state}-${p.type}-${p.id}`];
+          const p = f.properties;
+          const fatalities = roads.get(`${p.state}-${p.type}-${p.id}`) ?? null;
           return feature(f.geometry, {
             name: p.name,
             state: p.state,
             year,
-            fatalities: a?.fatalities ?? null,
-            value: a && p.length > 0 ? (a.fatalities / p.length) * 1000 : null,
+            fatalities,
+            value: fatalities !== null && p.length > 0 ? (fatalities / p.length) * 1000 : null,
           });
         })
       );
@@ -279,7 +305,7 @@ async function main() {
   if (cfg.id === 'taxis' || cfg.id === 'highways') {
     const select = document.createElement('select');
     select.setAttribute('aria-label', cfg.id === 'taxis' ? '快照时段' : '统计年份');
-    const values = cfg.id === 'taxis' ? ['08', '14', '20'] : Object.keys(accidents).sort();
+    const values = cfg.id === 'taxis' ? ['08', '14', '20'] : years;
     for (const v of values) {
       const o = document.createElement('option');
       o.value = v;
@@ -290,7 +316,7 @@ async function main() {
     select.onchange = () => {
       if (cfg.id === 'taxis') epoch = select.value;
       else year = select.value;
-      render();
+      if (ready) render();
     };
     $('modes').append(select);
   }

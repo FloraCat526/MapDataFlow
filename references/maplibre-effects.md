@@ -114,5 +114,5 @@ python3 SKILL_DIR/scripts/build_visual_html.py points.geojson \
 
 - 默认只内嵌几何、ID、name/label、category/region、color 和选定的蜂窝指标。额外详情使用可重复的 `--detail-field FIELD`（Python：`detail_fields=[...]`），仅支持标量字段；未知属性不会进入 HTML。
 - 同名输出默认拒绝覆盖；明确需要更新时使用 `--overwrite`（Python：`overwrite=True`）。输出路径不能与输入相同。示例重建脚本显式覆盖自己负责的生成页面。
-- `--locale en` 输出英文按钮、提示与图例，默认 `zh-CN`；标题及业务数据文字由调用方提供。`--theme light` 使用 Positron 浅色底图，dark 使用深色底图；当前导出器在生成时选择主题，不提供运行时主题切换。
+- 在 spec 中设 `"locale":"en"` 可输出英文按钮、提示与图例，默认 `zh-CN`。标题和业务文字由调用方提供。`"theme":"light"` 使用 Positron 浅色底图，`"theme":"dark"` 选择深色底图。主题在生成时确定。
 - 导出前检查必需坐标、几何类型、唯一 ID、颜色、有限指标以及飞线极区/对跖点、蜂窝区域限制；浏览器仍需核对最终画面和交互。

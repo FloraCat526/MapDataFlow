@@ -23,7 +23,9 @@
 ```sh
 python3 SKILL_DIR/scripts/prepare_story.py WORK/events.csv --crs wgs84 \
   --order-field sequence --title-field place --out WORK/story.json
-python3 SKILL_DIR/scripts/build_story_html.py WORK/story.json --out WORK/story.html
+printf '%s\n' '{"domain":"scene","effect":"story"}' > WORK/story-spec.json
+python3 SKILL_DIR/scripts/build_visual_html.py WORK/story.json \
+  --spec WORK/story-spec.json --out WORK/story.html
 ```
 
 默认列名 `order,id,title,longitude,latitude,date,chapter,summary`，每条记录一个事件；`order` 必须是唯一整数。其他列可通过对应 `--*-field` 显式绑定。转换器只处理点，不推断路线；真实 LineString 可在规范化 JSON 中逐段补入并校验端点。`--crs wgs84` 是来源核实后的声明，脚本不会转换坐标。发布日期或史料仅在来源明确时填写到日期与叙述中。
@@ -32,7 +34,7 @@ python3 SKILL_DIR/scripts/build_story_html.py WORK/story.json --out WORK/story.h
 
 `src/scene/story.mjs` 的 `StoryViz` 使用 MapLibre 原生 `line`、`circle`、`symbol` 图层。`setProgress(0..1)` 展开已提供路线或示意连接；`seekEvent(index)` 跳章；`play({duration})`、`pause()` 控制动画；`fit()` 调整视野；`inspect()` 给出真实/示意路段数量；`destroy()` 清理事件、图层和数据源。页面播放从当前进度继续，到末尾后重新播放；切换后台自动暂停。地图上的点和地点名称可点击跳章。
 
-`build_story_html.py` 生成内嵌数据和组件代码的独立 HTML，默认使用 MapLibre + OpenFreeMap 浅色底图，联网加载 SDK、字体和瓦片。示例见 `examples/maps/story-timeline.html`。用户指定其他图商时沿用同一故事数据契约，但应使用该图商原生线、点、标签与事件能力实现并验收，不实例化 MapLibre 组件。地图版权控件仍保留并收起为右下角信息按钮。
+`build_visual_html.py` 根据 `scene` 类别的 `story` 配置生成内嵌数据和组件代码的独立 HTML，默认使用 MapLibre + OpenFreeMap 浅色底图，联网加载 SDK、字体和瓦片。示例见 `examples/maps/story-timeline.html`。用户指定其他图商时沿用同一故事数据契约，但应使用该图商原生线、点、标签与事件能力实现并验收，不实例化 MapLibre 组件。地图版权控件仍保留并收起为右下角信息按钮。
 
 用户需要地貌背景时可加 `--basemap WORK/basemap.json`，按[底图](basemaps.md)加载授权影像或 DEM。需要不同镜头、照片、旁白或 MP4 时，将事件、已提供路径和叙述编排为[场景镜头](scene-narrative.md)的 `scene.json`；镜头时长与历史日期分别表达。视频使用[Remotion 入口](video-export.md)，不依赖故事组件实时 `play()` 的时钟来采帧。
 

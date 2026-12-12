@@ -99,8 +99,8 @@ python3 examples/build_mountain_flyover.py
 
 本目录随 GitHub 源码提供；不复制到用户安装的 Skill 目录，不增加 npm Skill 安装体积。页面不包含商业地图凭证，不会上传数据到服务端进行分析。地图服务会接收加载底图资源的普通网络请求。
 
-部分示例读取 `data/` 下的数据，使用本地 HTTP 服务运行。点、线、面与呼吸点使用 MapLibre 原生图层；三维流光飞线由 deck.gl 补充。重建命令仍为 `npm run examples:build`。平面组件已统一从 `build_visual_html.py` 与 `createViz` 选择；页面定制效果仍应按具体作品单独验收。
+公路示例同时读取 `data/highways.json` 和 `data/accidents.csv`，按年份与道路编码关联统计。请保留两个文件并通过本地 HTTP 服务运行。点、线、面与呼吸点使用 MapLibre 原生图层；三维流光飞线由 deck.gl 补充。重建命令仍为 `npm run examples:build`。平面组件已统一从 `build_visual_html.py` 与 `createViz` 选择；页面定制效果仍应按具体作品单独验收。
 
-地球示例由 `scripts/build_globe_html.py` 与 `src/globe/index.mjs` 生成。球面由 Globe.GL 绘制，实际渲染归属为第三方，不是 MapLibre 或任意商业图商的原生图层。组件输入与复用方式见 [地球数据可视化说明](../references/globe-components.md)。弧线与柱高是示意视觉参数；人口为总量，不是密度。球体一次只能显示一个半球，旋转查看另一侧。
+地球示例由 `build_globe.py` 调用 `scripts/mapdataflow/globe/page.py` 生成。通过命令行重建同类作品时，使用 `scripts/build_visual_html.py` 并在配置中指定 `"domain":"globe"`。球面由 Globe.GL 绘制，实际渲染归属为第三方，不是 MapLibre 或任意商业图商的原生图层。组件输入与复用方式见 [地球数据可视化说明](../references/globe-components.md)。弧线与柱高是示意视觉参数；人口为总量，不是密度。球体一次只能显示一个半球，旋转查看另一侧。
 
 航空飞线与地震呼吸点分别通过统一 `createViz` 入口调用 `FlightViz` 和 `PulseViz`。公开类与参数见[类参考手册](../references/class-reference.md)；底层渲染实现由组件内部管理。示例构建时把组件源码打包到 `examples/js/maplibre-effects.js`；不要直接修改该生成文件。

@@ -45,8 +45,6 @@ python3 SKILL_DIR/scripts/prepare_itinerary.py WORK/stops.csv \
   --name-field place_name --lng-field longitude --lat-field latitude \
   --time-field arrival_time --summary-field note \
   --out WORK/itinerary.json
-python3 SKILL_DIR/scripts/build_itinerary_html.py WORK/itinerary.json \
-  --out WORK/travel.html
 ```
 
 对于 GeoJSON 站点，坐标取 Point 几何；可在同一文件加入当天的 LineString，或用 `--routes WORK/routes.geojson` 提供另一个含 LineString 的文件。路线要有与站点一致的日期/天序属性；列名不同用 `--route-day-field` 指定。没有日内顺序列时，只有用户明确表示文件行序即游览顺序，才加 `--row-order`；只有一天且没有日期字段时加 `--single-day`。`--detail-field '提示=tip'` 可多次提供，把用户指定的说明列放到地点详情中。工具拒绝重复顺序、无法关联的路线和非 WGS84 声明，不会请求路线服务，也不会把两点间直线当作真实道路。
@@ -63,9 +61,12 @@ python3 SKILL_DIR/scripts/build_itinerary_html.py WORK/itinerary.json \
 
 ## 构建与接口
 
+将 `domain` 设为 `scene`、`effect` 设为 `itinerary`。配置中可选的 `title` 会覆盖行程数据里的标题。
+
 ```bash
-python3 SKILL_DIR/scripts/build_itinerary_html.py WORK/itinerary.json \
-  --out OUTPUT/travel.html
+printf '%s\n' '{"domain":"scene","effect":"itinerary"}' > WORK/itinerary-spec.json
+python3 SKILL_DIR/scripts/build_visual_html.py WORK/itinerary.json \
+  --spec WORK/itinerary-spec.json --out OUTPUT/travel.html
 ```
 
 输出为独立 HTML，内嵌本次行程数据与组件代码；MapLibre SDK、OpenFreeMap 底图、字体和瓦片仍需联网。已经是规范化行程 JSON 时，可直接运行本节构建命令。示例从 `examples/data/travel-itinerary-stops.csv` 生成 `examples/data/travel-itinerary.json`，可运行页面是 `examples/maps/travel-itinerary.html`。示例地点与时间为演示行程，不是用户上传数据或实际导航建议。

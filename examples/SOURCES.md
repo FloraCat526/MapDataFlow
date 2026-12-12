@@ -73,11 +73,11 @@ Source files are from [visgl/deck.gl-data](https://github.com/visgl/deck.gl-data
 
 - `roads.json`: 20,592 GeoJSON features, 125,998 paths, 404,879 vertices (12,028,224 bytes).
 - `accidents.csv`: 29,342 records for 1990, 1995, 2000, 2005, 2010 and 2015 (546,545 bytes).
-- `LICENSE`: upstream MIT license, Copyright (c) 2017 Uber Technologies, Inc.
+- [Upstream MIT license](licenses/highway-LICENSE), Copyright (c) 2017 Uber Technologies, Inc.
 
 The [deck.gl highway example](https://deck.gl/examples/geojson-layer-paths) attributes the underlying accident data to [NHTSA](https://www.nhtsa.gov/). This is a historical demonstration dataset, not current traffic information.
 
-仓库将道路文件保存为 `data/highways.json`，保留原始 `data/accidents.csv`，并提供页面使用的 `data/accidents.json`。Join using `state-type-id`, plus `year` for accident records. The metric `fatalities / length * 1000` expresses fatalities per 1,000 miles. 本示例将未匹配年份统计保留为缺失并显示灰色，不将其补为零；缺失不代表该路段没有事故。
+页面直接读取[道路几何](data/highways.json)和[原始事故表](data/accidents.csv)，按 `year` 和 `state-type-id` 关联。公路编号保留字母。每千英里死亡人数按 `fatalities / length × 1000` 计算。未匹配年份或长度无效的路段显示灰色，缺失值和零值分开处理。
 
 ## 地球数据可视化的派生数据
 
