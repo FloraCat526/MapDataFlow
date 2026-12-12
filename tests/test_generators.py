@@ -1,17 +1,16 @@
 import json
-from pathlib import Path
 import shutil
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
-
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-import build_globe_html
-import build_scene_video
+import mapdataflow.video.scene as scene_video
+from mapdataflow.globe.inputs import prepare as prepare_globe
 
 
 class GlobeGeneratorTests(unittest.TestCase):
@@ -19,14 +18,16 @@ class GlobeGeneratorTests(unittest.TestCase):
         self.data = {'type': 'FeatureCollection', 'metadata': {'dataCrs': 'wgs84'}, 'features': []}
 
     def add_region(self, properties):
-        self.data['features'].append({
-            'type': 'Feature',
-            'geometry': {'type': 'Polygon', 'coordinates': [[[0, 0], [1, 0], [1, 1], [0, 0]]]},
-            'properties': properties,
-        })
+        self.data['features'].append(
+            {
+                'type': 'Feature',
+                'geometry': {'type': 'Polygon', 'coordinates': [[[0, 0], [1, 0], [1, 1], [0, 0]]]},
+                'properties': properties,
+            }
+        )
 
     def values(self, **options):
-        prepared = build_globe_html.prepare(self.data, 'choropleth', **options)
+        prepared = prepare_globe(self.data, 'choropleth', **options)
         return [feature['properties']['__viz']['value'] for feature in prepared['features']]
 
     def test_unknown_explicit_metric_is_rejected(self):
@@ -53,15 +54,23 @@ class SceneVideoGeneratorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             template_files = (
-                'package.json', 'remotion.config.ts', 'gitignore.txt',
-                'src/index.jsx', 'src/SceneComposition.jsx',
+                'remotion.config.ts',
+                'gitignore.txt',
+                'src/index.jsx',
+                'src/SceneComposition.jsx',
             )
             for relative in (
                 'LICENSE',
-                'assets/components/scene/scene-narrative.mjs',
-                'assets/shared/basemap.mjs', 'assets/shared/map-frame.mjs', 'assets/shared/crs.mjs',
-                'assets/video-common/tsconfig.json', 'assets/video-common/record-render.mjs',
-                *(f'assets/video/{name}' for name in template_files),
+                'src/scene/narrative.mjs',
+                'src/scene/plan.mjs',
+                'src/scene/target.mjs',
+                'src/shared/basemap.mjs',
+                'src/shared/map-frame.mjs',
+                'src/shared/crs.mjs',
+                'templates/video/shared/tsconfig.json',
+                'templates/video/shared/package.template.json',
+                'templates/video/shared/record-render.mjs',
+                *(f'templates/video/scene/{name}' for name in template_files),
             ):
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -69,25 +78,34 @@ class SceneVideoGeneratorTests(unittest.TestCase):
 
             local_files = ('node_modules/local-dep/index.js', 'out/previous.mp4', 'public/local.txt', '.env')
             for relative in local_files:
-                target = root / 'assets/video' / relative
+                target = root / 'templates/video/scene' / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text('Local fixture', encoding='utf-8')
 
             scene = root / 'scene.json'
-            scene.write_text(json.dumps({
-                'schemaVersion': 1,
-                'metadata': {'dataCrs': 'wgs84'},
-                'duration': 1,
-                'chapters': [{
-                    'id': 'intro', 'start': 0, 'end': 1,
-                    'camera': {'from': {'center': [0, 0]}},
-                    'image': 'poster.png',
-                }],
-            }), encoding='utf-8')
+            scene.write_text(
+                json.dumps(
+                    {
+                        'schemaVersion': 1,
+                        'metadata': {'dataCrs': 'wgs84'},
+                        'duration': 1,
+                        'chapters': [
+                            {
+                                'id': 'intro',
+                                'start': 0,
+                                'end': 1,
+                                'camera': {'from': {'center': [0, 0]}},
+                                'image': 'poster.png',
+                            }
+                        ],
+                    }
+                ),
+                encoding='utf-8',
+            )
             (root / 'poster.png').write_bytes(b'Referenced media fixture')
             output = root / 'generated'
-            with patch.object(build_scene_video, 'ROOT', root):
-                build_scene_video.build(scene, output)
+            with patch.object(scene_video, 'ROOT', root):
+                scene_video.build(scene, output)
 
             for relative in local_files:
                 self.assertFalse((output / relative).exists(), relative)
@@ -95,9 +113,12 @@ class SceneVideoGeneratorTests(unittest.TestCase):
                 self.assertTrue((output / relative).is_file(), relative)
             self.assertEqual((output / 'public/media/000-poster.png').read_bytes(), b'Referenced media fixture')
             runtime = output / 'src/runtime'
-            narrative = (runtime / 'components/scene/scene-narrative.mjs').read_text(encoding='utf-8')
-            self.assertIn("from '../../shared/basemap.mjs';", narrative)
-            self.assertIn("from '../../shared/map-frame.mjs';", narrative)
+            narrative = (runtime / 'scene/narrative.mjs').read_text(encoding='utf-8')
+            target = (runtime / 'scene/target.mjs').read_text(encoding='utf-8')
+            self.assertIn("from '../shared/basemap.mjs';", target)
+            self.assertIn("from './plan.mjs';", narrative)
+            self.assertTrue((runtime / 'scene/plan.mjs').is_file())
+            self.assertIn("from '../shared/map-frame.mjs';", narrative)
             for relative in ['tsconfig.json', 'scripts/record-render.mjs', 'src/runtime/shared/map-frame.mjs']:
                 self.assertTrue((output / relative).is_file(), relative)
             self.assertTrue((runtime / 'shared/basemap.mjs').is_file())

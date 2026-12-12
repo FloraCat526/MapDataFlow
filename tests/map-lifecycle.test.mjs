@@ -1,36 +1,62 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createViz, createVizSwitcher} from '../assets/components/map/index.mjs';
+import { createViz, createVizSwitcher } from '../src/map/index.mjs';
 
 const data = (...ids) => ({
-  type:'FeatureCollection', metadata:{dataCrs:'wgs84'},
-  features:ids.map(id => ({id, type:'Feature', properties:{},
-    geometry:{type:'Point', coordinates:[100,10]}})),
+  type: 'FeatureCollection',
+  metadata: { dataCrs: 'wgs84' },
+  features: ids.map((id) => ({
+    id,
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'Point', coordinates: [100, 10] },
+  })),
 });
-const media = {matches:true, addEventListener() {}, removeEventListener() {}};
-globalThis.window = {matchMedia:() => media};
-globalThis.document = {...media, hidden:true};
+const media = { matches: true, addEventListener() {}, removeEventListener() {} };
+globalThis.window = { matchMedia: () => media };
+globalThis.document = { ...media, hidden: true };
 
 class MapDouble {
   sources = new Map();
   layers = new Map();
   listeners = new Set();
-  on(event, fn) {this.listeners.add(fn);}
-  off(event, fn) {this.listeners.delete(fn);}
-  isStyleLoaded() {return true;}
-  isSourceLoaded() {return !this.pending;}
+  on(event, fn) {
+    this.listeners.add(fn);
+  }
+  off(event, fn) {
+    this.listeners.delete(fn);
+  }
+  isStyleLoaded() {
+    return true;
+  }
+  isSourceLoaded() {
+    return !this.pending;
+  }
   addSource(id, definition) {
-    const source = {...definition, setData:next => {
-      if (this.rejectData) throw Error('Rejected data');
-      source.data = next;
-    }};
+    const source = {
+      ...definition,
+      setData: (next) => {
+        if (this.rejectData) throw Error('Rejected data');
+        source.data = next;
+      },
+    };
     this.sources.set(id, source);
   }
-  getSource(id) {return this.sources.get(id);}
-  removeSource(id) {this.sources.delete(id);}
-  addLayer(layer) {this.layers.set(layer.id, layer);}
-  getLayer(id) {return structuredClone(this.layers.get(id));}
-  removeLayer(id) {this.layers.delete(id);}
+  getSource(id) {
+    return this.sources.get(id);
+  }
+  removeSource(id) {
+    this.sources.delete(id);
+  }
+  addLayer(layer) {
+    this.layers.set(layer.id, layer);
+  }
+  getLayer(id) {
+    return structuredClone(this.layers.get(id));
+  }
+  removeLayer(id) {
+    this.layers.delete(id);
+  }
   setLayoutProperty() {}
   setPaintProperty(id, key, value) {
     if (this.rejectPaint) {
@@ -43,9 +69,9 @@ class MapDouble {
 
 test('GL data, selection, theme and filter changes only commit after the SDK accepts them', () => {
   const map = new MapDouble();
-  const layer = createViz(map, {effect:'points', data:data('a','b')});
+  const layer = createViz(map, { effect: 'points', data: data('a', 'b') });
   const source = map.getSource(layer.inspect().id);
-  layer.setFilter(row => row.id === 'b');
+  layer.setFilter((row) => row.id === 'b');
   layer.setSelected(['b']);
   const previous = structuredClone(source.data);
   const initial = layer.inspect();
@@ -58,14 +84,14 @@ test('GL data, selection, theme and filter changes only commit after the SDK acc
   assert.throws(() => layer.setTheme('light'), /Rejected paint/);
   assert.deepEqual(layer.inspect(), initial);
   assert.deepEqual(source.data, previous);
-  assert.equal(layer.setData(data('a','b')), 1);
+  assert.equal(layer.setData(data('a', 'b')), 1);
   assert.deepEqual(source.data, previous);
   layer.destroy();
 });
 
 test('failed radar initialization releases all resources and its reserved name', () => {
   const map = new MapDouble();
-  const options = {effect:'radar', id:'r', data:data('a')};
+  const options = { effect: 'radar', id: 'r', data: data('a') };
   map.rejectData = true;
   assert.throws(() => createViz(map, options), /Rejected data/);
   assert.equal(map.sources.size + map.layers.size + map.listeners.size, 0);
@@ -77,31 +103,32 @@ test('failed radar initialization releases all resources and its reserved name',
 for (const effect of ['pulse', 'radar', 'hexagon']) {
   test(effect + ' leaves reused source and layer IDs untouched after a style replacement', () => {
     const map = new MapDouble();
-    const layer = createViz(map, {effect, data:data('a')});
-    const sources = [...map.sources.keys()], layers = [...map.layers.keys()];
-    for (const id of sources) map.addSource(id, {type:'geojson', data:data('foreign')});
-    for (const id of layers) map.addLayer({id, type:'background', paint:{}});
+    const layer = createViz(map, { effect, data: data('a') });
+    const sources = [...map.sources.keys()],
+      layers = [...map.layers.keys()];
+    for (const id of sources) map.addSource(id, { type: 'geojson', data: data('foreign') });
+    for (const id of layers) map.addLayer({ id, type: 'background', paint: {} });
     layer.setFilter(() => false);
     layer.setData(data('new'));
     layer.setTheme('light');
     layer.destroy();
     for (const id of sources) assert.deepEqual(map.getSource(id)?.data, data('foreign'));
-    for (const id of layers) assert.deepEqual(map.getLayer(id), {id, type:'background', paint:{}});
+    for (const id of layers) assert.deepEqual(map.getLayer(id), { id, type: 'background', paint: {} });
     assert.equal(map.listeners.size, 0);
   });
 }
 
 test('timed-out and superseded candidates never replace the active layer or leak listeners', async () => {
   const map = new MapDouble();
-  const switcher = createVizSwitcher(map, data('a'), {timeoutMs:20});
-  const first = await switcher.show({effect:'points'});
+  const switcher = createVizSwitcher(map, data('a'), { timeoutMs: 20 });
+  const first = await switcher.show({ effect: 'points' });
   map.pending = true;
-  const superseded = switcher.show({effect:'cluster'});
-  await assert.rejects(switcher.show({effect:'points'}), /did not become ready/);
+  const superseded = switcher.show({ effect: 'cluster' });
+  await assert.rejects(switcher.show({ effect: 'points' }), /did not become ready/);
   assert.equal(await superseded, null);
   assert.equal(switcher.active, first);
   assert.equal(map.sources.size, 1);
-  const interrupted = switcher.show({effect:'cluster'});
+  const interrupted = switcher.show({ effect: 'cluster' });
   switcher.destroy();
   assert.equal(await interrupted, null);
   assert.equal(map.sources.size + map.layers.size + map.listeners.size, 0);

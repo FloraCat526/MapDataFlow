@@ -1,7 +1,8 @@
 """Globe gallery pages with their data sources, scales and initial cameras."""
+
 from pathlib import Path
 
-from build_globe_html import build as build_globe
+from mapdataflow.globe.page import build as build_globe
 
 ROOT = Path(__file__).resolve().parent
 
@@ -14,7 +15,8 @@ def build():
         pages.append(page)
 
     render(
-        'globe-flights', 'flights.json',
+        'globe-flights',
+        'flights.json',
         effect='flight',
         title='全球航空连接',
         description='从新加坡出发的历史航线，按目的地洲着色。',
@@ -25,7 +27,8 @@ def build():
         count_label='条历史连接',
     )
     render(
-        'globe-countries', 'globe-countries.geojson',
+        'globe-countries',
+        'globe-countries.geojson',
         effect='choropleth',
         title='全球人口分布',
         description='2024 年各国总人口，球面颜色按对数色阶呈现。',
@@ -37,7 +40,8 @@ def build():
         count_label='个国家或地区 · 169 个有数据',
     )
     render(
-        'globe-earthquakes', 'globe-quakes.geojson',
+        'globe-earthquakes',
+        'globe-quakes.geojson',
         effect='spikes',
         title='全球地震事件',
         description='USGS 历史月度快照中震级 M 4.5 及以上的事件。',

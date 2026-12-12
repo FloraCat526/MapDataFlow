@@ -98,7 +98,7 @@ The [deck.gl highway example](https://deck.gl/examples/geojson-layer-paths) attr
 - 影像：[SWISSIMAGE 正射航片](https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10)，由瑞士联邦地形局提供。使用 `ch.swisstopo.swissimage / default / current`、EPSG:3857 XYZ、256 px JPEG、0–20 级；配置依据 [WMTS GetCapabilities](https://wmts.geo.admin.ch/EPSG/3857/1.0.0/WMTSCapabilities.xml?lang=en) 和 [XYZ 文档](https://docs.geo.admin.ch/visualize-data/xyz.html)。`current` 是不同采集年份航片的最新可用镶嵌，不是实时卫星图或统一拍摄日期。遵循 [swisstopo OGD 条款](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices)，地图保留可见署名 ©swisstopo。
 - 高程：[Mapterhorn DEM](https://mapterhorn.com/data-access/)，[TileJSON](https://tiles.mapterhorn.com/tilejson.json)，Terrarium RGB、512 px。瑞士区域来源为 swissALTI3D，保留 [Mapterhorn 来源署名](https://mapterhorn.com/attribution/)。地形夸张 1.2 倍用于取景。
 - 地点：从 [Wikidata EntityData P625](https://www.wikidata.org/wiki/Wikidata:Licensing) 提取六个 WGS84 地点坐标，CC0：格林德瓦 Q64004、小夏戴克 Q869540、艾格峰 Q4425、僧侣峰 Q16525、少女峰山坳 Q665676、少女峰 Q15312。`data/mountain-landmarks.geojson` 保留原始坐标、实体 ID、来源 URL、实体版本及访问日期，没有调用地理编码或路线规划。
-- 24 秒、4 个章节的相机中心、倾角、朝向和缩放为镜头关键帧编排，相邻章节首尾连续，业务路线为空；不代表实测飞机 / 无人机轨迹、徒步计划或实际旅行轨迹。通过原生 MapLibre `raster` / `raster-dem` / `setTerrain` 加载航片和真实高程，`SceneNarrativeViz` 播放镜头；组件不提供 DEM 避障或离地高度保证。
+- 24 秒、4 个章节的相机中心、倾角、朝向和缩放为镜头关键帧编排，相邻章节首尾连续，业务路线为空；不代表实测飞机 / 无人机轨迹、徒步计划或实际旅行轨迹。通过原生 MapLibre `raster` / `raster-dem` / `setTerrain` 加载航片和真实高程，`NarrativeViz` 播放镜头；组件不提供 DEM 避障或离地高度保证。
 - 资源获取日期：2026-10-08。`data/mountain-landmarks.geojson` 保存地点来源，`specs/mountain-flyover.scene.json` 保存地形、影像配置与章节镜头编排；重建入口为 `build_mountain_flyover.py`。
 
 ## 地图服务

@@ -1,19 +1,20 @@
 """Cross-renderer regression cases for the public HTML entry."""
+
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from build_errors import BuildError
-from build_visual_html import build
-from html_output import write_html
+from mapdataflow.builder import build
+from mapdataflow.errors import BuildError
+from mapdataflow.html import write_html
 from test_map_providers import fixture
 
 
@@ -32,8 +33,12 @@ class HtmlContractTests(unittest.TestCase):
         return build(self.data, self.spec, self.out, overwrite=overwrite)
 
     def test_category_is_a_first_class_effect_on_every_tab(self):
-        spec = {'effect': 'points', 'description': 'Preview', 'title': 'Locations',
-                'alternatives': [{'effect': 'category-points', 'blendMode': 'additive'}]}
+        spec = {
+            'effect': 'points',
+            'description': 'Preview',
+            'title': 'Locations',
+            'alternatives': [{'effect': 'category-points', 'blendMode': 'additive'}],
+        }
         for provider in ('maplibre', 'mapbox'):
             result = self.render(fixture('points'), {**spec, 'provider': provider})
             self.assertEqual(result['effects'], ['points', 'category-points'])
@@ -45,8 +50,10 @@ class HtmlContractTests(unittest.TestCase):
 
     def test_foreign_geometry_members_stay_out_of_the_page(self):
         for spec in [
-            {'effect': 'points'}, {'effect': 'points', 'provider': 'baidu'},
-            {'effect': 'pulse'}, {'effect': 'choropleth', 'domain': 'globe'},
+            {'effect': 'points'},
+            {'effect': 'points', 'provider': 'baidu'},
+            {'effect': 'pulse'},
+            {'effect': 'choropleth', 'domain': 'globe'},
         ]:
             with self.subTest(spec=spec):
                 polygon = spec['effect'] == 'choropleth'
@@ -57,13 +64,41 @@ class HtmlContractTests(unittest.TestCase):
                 self.render(data, spec)
                 self.assertNotIn('LOCAL_NOTE_ONLY', self.out.read_text())
 
+    def test_grid_outlines_and_panel_settings_are_typed_options(self):
+        spec = {
+            'effect': 'fill',
+            'title': 'Areas',
+            'description': 'Grid',
+            'colorBy': 'value',
+            'unit': 'homes',
+            'compactWidth': 1100,
+            'collapseInFrame': True,
+            'outlineMode': 'adaptive',
+        }
+        self.render(fixture('fill'), spec)
+        document = self.out.read_text(encoding='utf-8')
+        self.assertIn('@media(max-width:1100px)', document)
+        self.assertNotIn('__COMPACT_WIDTH__', document)
+        for option in (
+            {'outlineMode': 'custom'},
+            {'compactWidth': True},
+            {'compactWidth': '1100px'},
+            {'collapseInFrame': 1},
+            {'compactWidth': -1},
+        ):
+            with self.subTest(option=option), self.assertRaises(BuildError):
+                self.render(fixture('fill'), {**spec, **option})
+        self.assertEqual(document, self.out.read_text(encoding='utf-8'))
+
     def test_flight_checks_declarations_even_when_optional(self):
         spec = {'domain': 'globe', 'effect': 'flight'}
         flights = {'routes': fixture('flight')}
         self.render(flights, spec)
         prior = self.out.read_bytes()
-        for conflicting in [{'crs': 'EPSG:3857'}, {'metadata': {'source': {
-                'crsResolution': {'action': 'unresolved'}}}}]:
+        for conflicting in [
+            {'crs': 'EPSG:3857'},
+            {'metadata': {'source': {'crsResolution': {'action': 'unresolved'}}}},
+        ]:
             with self.assertRaises(BuildError) as error:
                 self.render({**flights, **conflicting}, spec)
             self.assertEqual(error.exception.code, 'CRS_UNRESOLVED')
@@ -110,9 +145,20 @@ class HtmlContractTests(unittest.TestCase):
         ]:
             self.data.write_text(json.dumps(data))
             self.spec.write_text(json.dumps(spec))
-            result = subprocess.run([sys.executable, str(ROOT / 'scripts/build_visual_html.py'), str(self.data),
-                                     '--spec', str(self.spec), '--out', str(self.out), '--overwrite'],
-                                    capture_output=True, text=True)
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / 'scripts/build_visual_html.py'),
+                    str(self.data),
+                    '--spec',
+                    str(self.spec),
+                    '--out',
+                    str(self.out),
+                    '--overwrite',
+                ],
+                capture_output=True,
+                text=True,
+            )
             self.assertEqual(result.returncode, 2)
             self.assertEqual(json.loads(result.stderr)['error']['code'], 'INVALID_INPUT')
             self.assertEqual(self.out.read_text(), 'keep')

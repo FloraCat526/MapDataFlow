@@ -6,7 +6,7 @@
 
 1. 读取 profile.json，确认有效/无效记录、源 CRS、绑定指标与几何类型。
 2. 按 [数据匹配规则](selection.md) 与 [所选平台的能力文档](capabilities/index.md) 形成选型说明。定义本次 visualSpec：指标字段、单位、颜色/面积/宽度映射、阈值、动画含义、筛选与图例。跨平台共用同一 spec，过滤时不偷偷重算色阶。
-3. 先查询[已接入能力](../assets/providers/capabilities.json)，核对类别、图商、数据效果与交付格式，再检查参数和数据约束。保持业务映射一致，按[渲染归属](provider-rendering.md)选择原生图层、官方扩展或有依据的补充方案。
+3. 先查询[已接入能力](../src/providers/capabilities.json)，核对类别、图商、数据效果与交付格式，再检查参数和数据约束。保持业务映射一致，按[渲染归属](provider-rendering.md)选择原生图层、官方扩展或有依据的补充方案。
 4. 生成的页面直接读取该数据与已授权的运行配置。若用户选择多个地图，加入简洁的切换控件；单平台作品不必出现各家按钮、Key 管理后台或再次上传入口。
 5. 按数据范围设置相机，加载成功后绘制，保存同一份业务状态。连接失败给出具体可处理的信息。验证实际结果后交付。
 
@@ -66,7 +66,7 @@ python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson -
 
 ### 其他 HTML 类别
 
-- `{"domain":"globe","effect":"flight","title":"跨洲航线"}` 配合已核实的 OD 数据使用 Globe.GL。区域设色和指标柱需要对应几何与数值字段，详见[地球组件](globe-effects.md)。
+- `{"domain":"globe","effect":"flight","title":"跨洲航线"}` 配合已核实的 OD 数据使用 Globe.GL。区域设色和指标柱需要对应几何与数值字段，详见[地球组件](globe-components.md)。
 - `{"domain":"scene","effect":"story"}` 配合[故事数据](story-timeline.md)生成时间轴，`itinerary` 使用[行程数据](travel-itinerary.md)。两者可在 spec 中设置 `basemap`。
 - `{"domain":"scene","effect":"narrative"}` 配合 `scene.json` 生成镜头叙事。可在 spec 中指定 `theme`。镜头、路线与媒体保留在场景文件内。视频使用下方的工程生成器。
 
@@ -78,13 +78,13 @@ python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson -
 
 旅行日期浏览和事件时间轴分别使用已有旅游/故事生成器。需要镜头、章节、媒体和路线同步时，可用 `scripts/prepare_scene.py` 将已有规范化故事/旅游数据生成可编辑计划，或按[场景镜头](scene-narrative.md)直接编排 `scene.json`，再调用 `scripts/build_scene_html.py`。它按目标创建真实地图 SDK、Cesium Viewer 或具有地理范围及投影的静态图片场景。转换默认不补路线；只有明确要求示意连接才启用 `--schematic-links`。
 
-用户要求短片或动画叙事时，复杂时间数据和定制视觉优先用[原生 Remotion](remotion-narratives.md)及 `create_remotion_project.py`；已有 `scene.json` 用 `build_scene_video.py` 复用并实际渲染。scene 工程与 HTML 共享数据和地图采样，字幕/卡片布局并非自动像素一致；要求一致时还需对齐布局并比对同时间截图。工程生成不等于视频导出成功。保留媒体与地图许可，分享源工程前清除浏览器凭据；画面保留可见署名。
+用户要求短片或动画叙事时，复杂时间数据和定制视觉优先用[原生 Remotion](remotion-narratives.md)及 `build_geojson_video.py`；已有 `scene.json` 用 `build_scene_video.py` 复用并实际渲染。scene 工程与 HTML 共享数据和地图采样，字幕/卡片布局并非自动像素一致；要求一致时还需对齐布局并比对同时间截图。工程生成不等于视频导出成功。保留媒体与地图许可，分享源工程前清除浏览器凭据；画面保留可见署名。
 
 镜头叙事与地图入口都支持命名配置 `{"mapbox":{"token":"<已授权的浏览器 Token>"}}`。若 `scene.json` 已声明图商，页面 spec、命令行与配置必须匹配。只在本任务显式传入 `--token-env NAME` 时读取指定变量。
 
 ## 地图参数与图商选择
 
-所有地图效果都通过 `build_visual_html.py` 生成。Mapbox 请显式选择 `--provider mapbox`，配置使用 `token`。矢量底图缺少浏览器 Token 时生成待授权页面。只有 `--token-env` 未明确选择图商时返回 `PROVIDER_REQUIRED`。参数细节见[Mapbox 图层实现](mapbox-recipes.md)。
+所有地图效果都通过 `build_visual_html.py` 生成。Mapbox 请显式选择 `--provider mapbox`，配置使用 `token`。矢量底图缺少浏览器 Token 时生成待授权页面。只有 `--token-env` 未明确选择图商时返回 `PROVIDER_REQUIRED`。参数细节见[Mapbox 图层实现](gl-layers.md)。
 
 MapLibre 和 Mapbox 的普通地图可在 `alternatives` 中列出备选效果。主效果和备选项都使用同一套组件标识。例如，在带类别的点数据上使用 `{"effect":"points","title":"门店","description":"每个点代表一家门店。","alternatives":[{"effect":"category-points"}]}` 可切换统一颜色和分类颜色。
 
@@ -116,7 +116,7 @@ MapLibre 和 Mapbox 的普通地图可在 `alternatives` 中列出备选效果�
 
 地图的 GL 通用页面支持 `theme: dark|light` 和 `themeSwitcher: true|false`。高德、百度、Google 和腾讯的页面选项见[图商配置](providers.md)。主题和底图切换生命周期见[主题说明](themes.md)。
 
-布局、当前筛选统计、详情字段、可视图例与像素参数见 [布局与交互](presentation.md)。`scripts/html_template.py` 与 `assets/shared/view-model.mjs` 是生成器的共用依赖，分发时需一起带上。
+布局、当前筛选统计、详情字段、可视图例与像素参数见 [布局与交互](presentation.md)。标准 GL 页面使用 `templates/html/map/gl.html` 和 `src/map/view-model.mjs`。生成器会将所需模块内嵌到 HTML。
 
 ## 许可声明
 

@@ -105,7 +105,7 @@ python3 "SKILL_DIR/scripts/build_visual_html.py" "WORK/normalized.geojson" \
 
 飞线等内部生成器以及旅游、故事生成器可使用 `--basemap WORK/basemap.json`；这是上述底图对象的独立 JSON，不是完整页面 spec。镜头叙事使用运行配置中的底图，见[场景组件](scene-narrative.md)。
 
-手写地图页面可使用 `assets/shared/basemap.mjs`：
+手写地图页面可使用 `src/shared/basemap.mjs`：
 
 ```js
 const config = normalizeBasemap(userBasemap, {provider: 'maplibre', theme: 'light'});

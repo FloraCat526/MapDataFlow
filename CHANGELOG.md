@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- Breaking change. Import `map`, `globe` and `scene` from `assets/components/index.mjs` or use the corresponding domain entry point. Use `map.createProviderMap` for SDK loading and camera controls, `map.createViz` for layers and `map.createVizSwitcher` for switching effects.
+- Provider catalog v2 lists only component IDs under `effects`. See `videoTemplates` for `scene` and `geojson` support. Generated projects use `SceneComposition` and `GeoJSONComposition` as their Remotion IDs.
+- Organize the JavaScript runtime under `src/`, Python generators under `scripts/mapdataflow/` and HTML and video templates under `templates/`. Keep `assets/` for static files.
+- Each domain exports `COMPONENTS` and `createViz`. Public classes follow the effect ID, for example `map.FlightViz`, `globe.FlightViz` and `scene.NarrativeViz`.
+- Use `scripts/list_providers.py` for the capability catalog, `scripts/validate_scene.py` for scene validation and `scripts/build_geojson_video.py` for GeoJSON video projects. The CLI and Skill identifiers stay `geo-data-viz`.
+- Generate the installed Skill from the npm file allowlist. Check the archive, installed modules and browser controls in the regression suite.
+- Breaking change. Import `map`, `globe` and `scene` from `src/index.mjs` or use the corresponding domain entry point. Use `map.createProviderMap` for SDK loading and camera controls, `map.createViz` for layers and `map.createVizSwitcher` for switching effects.
 - Generate map HTML with `scripts/build_visual_html.py DATA --spec REQUEST.json --out PAGE.html`. Put effect settings in the request. Select Mapbox explicitly and use `token` in its configuration or `--token-env NAME`. Separate map, Mapbox and effects commands have been removed.
 - Split map exports by renderer and share video configuration, frame readiness and render records across both video project generators.
 

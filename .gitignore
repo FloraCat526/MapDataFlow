@@ -27,10 +27,13 @@ venv/
 /uploads/
 /dist/
 /build/
-/assets/video/out/
-/assets/video/build/
-/assets/video/src/runtime/
-/assets/video/src/scene.json
+/templates/video/*/out/
+/templates/video/*/build/
+/templates/video/*/src/runtime/
+/templates/video/*/src/scene.json
+/templates/video/*/src/data.json
+/templates/video/*/public/
+/templates/video/*/video-manifest.json
 /tmp/
 .cache/
 .ipynb_checkpoints/

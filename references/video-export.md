@@ -4,7 +4,7 @@
 
 | 任务 | 工程入口 |
 | --- | --- |
-| 复杂时间数据、定制镜头/图表/字幕 | [原生 Remotion 叙事](remotion-narratives.md) → `create_remotion_project.py` → 编辑 `Composition.jsx` |
+| 复杂时间数据、定制镜头/图表/字幕 | [原生 Remotion 叙事](remotion-narratives.md) → `build_geojson_video.py` → 编辑 `GeoJSONComposition.jsx` |
 | 现有章节/地点/路线场景复用 | [场景镜头](scene-narrative.md) → `build_scene_video.py`，HTML 和视频共用 `scene.json` |
 
 下文生成命令用于镜头叙事；两条路径共用安装、媒体授权和验收原则。
@@ -51,7 +51,7 @@ python3 "SKILL_DIR/scripts/build_scene_video.py" "WORK/scene.json" \
 
 ## 按帧同步
 
-模板从当前 Remotion 帧和 FPS 算出秒数，调用 `SceneNarrativeViz.seek(frame/fps)`。相机、路线与地点高亮由同一采样状态确定，React 叠加章节文本、图片和已有音频。地图初始化及更新会暂停当前帧，等待资源/画面就绪后继续。真实时钟 `play()` 用于 HTML 预览；视频不依赖其 `requestAnimationFrame` 播放时间。
+模板从当前 Remotion 帧和 FPS 算出秒数，调用 `NarrativeViz.seek(frame/fps)`。相机、路线与地点高亮由同一采样状态确定，React 叠加章节文本、图片和已有音频。地图初始化及更新会暂停当前帧，等待资源/画面就绪后继续。真实时钟 `play()` 用于 HTML 预览；视频不依赖其 `requestAnimationFrame` 播放时间。
 
 当前目标为 MapLibre、Mapbox、MapTiler、Cesium 和静态地图。高德、百度、腾讯、Google 的专用 Remotion 适配尚未封装；不能因有对应 HTML 能力文档就宣称可直接视频导出。资源加载与源登记、当前帧可截图、完整 MP4、真实图商验收分别记录。[Remotion 地图动画实现](https://www.remotion.dev/docs/maps)、[官方 MapLibre 示例](https://github.com/remotion-dev/maplibre-example)。
 

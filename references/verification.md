@@ -11,7 +11,7 @@
 
 ## 场景与视频
 
-- `SceneNarrativeViz` 可在本地验证场景采样和工程生成。使用 MapTiler、Cesium ion 或 3D Tiles 时，另行检查授权和实际资源加载。
+- `NarrativeViz` 可在本地验证场景采样和工程生成。使用 MapTiler、Cesium ion 或 3D Tiles 时，另行检查授权和实际资源加载。
 - 分别验证 Remotion 工程生成、预览帧渲染和完整 MP4 输出。播放成片检查镜头运动和画面，有音轨时核对音画同步。高德、百度、腾讯、Google 暂无专用 Remotion 导出封装。
 
 ## 宿主与版本

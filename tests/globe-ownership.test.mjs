@@ -1,41 +1,56 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createGlobeViz} from '../assets/components/globe/index.mjs';
+import { createViz } from '../src/globe/index.mjs';
 
 function fakeGlobe() {
   const settings = new Map();
-  const controls = {autoRotate: true};
-  const globe = new Proxy({controls: () => controls}, {
-    get(target, name) {
-      if (Object.hasOwn(target, name)) return target[name];
-      // Globe.GL methods read the current value or set it and return the instance.
-      return (...args) => {
-        if (args.length === 0) return settings.get(name);
-        settings.set(name, args[0]);
-        return globe;
-      };
-    },
-  });
+  const controls = { autoRotate: true };
+  const globe = new Proxy(
+    { controls: () => controls },
+    {
+      get(target, name) {
+        if (Object.hasOwn(target, name)) return target[name];
+        // Globe.GL methods read the current value or set it and return the instance.
+        return (...args) => {
+          if (args.length === 0) return settings.get(name);
+          settings.set(name, args[0]);
+          return globe;
+        };
+      },
+    }
+  );
   return globe;
 }
 
 test('releasing an old globe layer preserves data owned by another effect', () => {
   const globe = fakeGlobe();
-  const flight = createGlobeViz(globe, {
+  const flight = createViz(globe, {
     effect: 'flight',
-    data: [{id: 'route', source: [10, 11], target: [20, 21]}],
+    data: [{ id: 'route', source: [10, 11], target: [20, 21] }],
   });
-  const region = createGlobeViz(globe, {
+  const region = createViz(globe, {
     effect: 'choropleth',
-    data: [{
-      type: 'Feature',
-      geometry: {type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]]},
-      properties: {value: 10},
-    }],
+    data: [
+      {
+        type: 'Feature',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [0, 0],
+              [1, 0],
+              [1, 1],
+              [0, 0],
+            ],
+          ],
+        },
+        properties: { value: 10 },
+      },
+    ],
   });
-  const spikes = createGlobeViz(globe, {
+  const spikes = createViz(globe, {
     effect: 'spikes',
-    data: [{type: 'Feature', geometry: {type: 'Point', coordinates: [20, 21]}, properties: {value: 2}}],
+    data: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [20, 21] }, properties: { value: 2 } }],
   });
 
   const spikeColor = globe.pointColor();
@@ -59,9 +74,9 @@ test('releasing an old globe layer preserves data owned by another effect', () =
 
 test('a replacement layer restores rotation only when motion is enabled', () => {
   const globe = fakeGlobe();
-  const data = [{id: 'route', source: [10, 11], target: [20, 21]}];
+  const data = [{ id: 'route', source: [10, 11], target: [20, 21] }];
   for (const motion of [true, false, true]) {
-    const layer = createGlobeViz(globe, {effect: 'flight', motion, data});
+    const layer = createViz(globe, { effect: 'flight', motion, data });
     assert.equal(globe.controls().autoRotate, motion);
     layer.destroy();
     assert.equal(globe.controls().autoRotate, false);
@@ -69,5 +84,5 @@ test('a replacement layer restores rotation only when motion is enabled', () => 
 });
 
 test('the globe factory rejects unknown effects', () => {
-  assert.throws(() => createGlobeViz(fakeGlobe(), {effect: 'unknown', data: []}), /Unknown globe visualization/);
+  assert.throws(() => createViz(fakeGlobe(), { effect: 'unknown', data: [] }), /Unknown globe visualization/);
 });

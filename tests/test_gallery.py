@@ -1,12 +1,13 @@
 """Check the three gallery builds against the public navigation and tracked pages."""
-from filecmp import cmp
-from html.parser import HTMLParser
-from pathlib import Path
+
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from filecmp import cmp
+from html.parser import HTMLParser
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,23 +38,33 @@ class GalleryTests(unittest.TestCase):
             root = Path(tmp)
             output = root / 'examples'
             shutil.copyfile(ROOT / 'LICENSE', root / 'LICENSE')
-            for name in ('scripts', 'assets', 'examples'):
-                shutil.copytree(ROOT / name, root / name,
-                                ignore=shutil.ignore_patterns('maps', 'node_modules', '__pycache__', 'visualizations.js'))
+            for name in ('scripts', 'src', 'templates', 'assets', 'examples'):
+                shutil.copytree(
+                    ROOT / name,
+                    root / name,
+                    ignore=shutil.ignore_patterns('maps', 'node_modules', '__pycache__', 'maplibre-effects.js'),
+                )
             scene_spec = output / 'specs/mountain-flyover.scene.json'
             scene_spec.unlink()
             for domain, pages in links.groups.items():
                 with self.subTest(domain=domain):
-                    subprocess.run([sys.executable, 'build.py', '--domain', domain],
-                                   cwd=output, check=True, stdout=subprocess.PIPE)
+                    subprocess.run(
+                        [sys.executable, 'build.py', '--domain', domain],
+                        cwd=output,
+                        check=True,
+                        stdout=subprocess.PIPE,
+                    )
                     built = list((output / 'maps').glob('*.html'))
                     self.assertCountEqual([p.relative_to(output).as_posix() for p in built], pages)
                     if domain == 'scene':
                         self.assertEqual(list(scene_spec.parent.glob('mountain-flyover.*.json')), [scene_spec])
                         self.assertTrue(cmp(scene_spec, gallery / 'specs' / scene_spec.name, shallow=False))
                     for page in built:
-                        self.assertTrue(cmp(page, gallery / 'maps' / page.name, shallow=False),
-                                        f'Rebuild {page.name} with npm run examples:build')
+                        self.assertTrue(
+                            cmp(page, gallery / 'maps' / page.name, shallow=False),
+                            f'Rebuild {page.name} with npm run examples:build',
+                        )
                         page.unlink()
-            self.assertTrue(cmp(output / 'assets/visualizations.js',
-                                gallery / 'assets/visualizations.js', shallow=False))
+            self.assertTrue(
+                cmp(output / 'js/maplibre-effects.js', gallery / 'js/maplibre-effects.js', shallow=False)
+            )

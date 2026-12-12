@@ -1,6 +1,6 @@
 # 场景镜头叙事
 
-用户需要地点解说、旅行回顾、历史故事、镜头跟随或地理叙事视频时使用。普通地点分布和统计比较仍按[选型表](selection.md)选择数据组件；日期浏览用 `TravelItineraryLayer`，简洁事件时间轴用 `StoryTimelineLayer`。本组件把相机、路线进度、章节及媒体组织为一份可按时间采样的场景。
+用户需要地点解说、旅行回顾、历史故事、镜头跟随或地理叙事视频时使用。普通地点分布和统计比较仍按[选型表](selection.md)选择数据组件；日期浏览用 `ItineraryViz`，简洁事件时间轴用 `StoryViz`。本组件把相机、路线进度、章节及媒体组织为一份可按时间采样的场景。
 
 ## 与原生 Remotion 的分工
 
@@ -117,11 +117,11 @@ python3 "SKILL_DIR/scripts/build_scene_video.py" "WORK/scene.json" \
 ## JavaScript 接口
 
 ```js
-import {createSceneTarget, SceneNarrativeViz} from './assets/components/scene/index.mjs';
+import {createSceneTarget, NarrativeViz} from './src/scene/index.mjs';
 const target = await createSceneTarget(host, {
   provider: 'maplibre', config: {}, theme: 'dark'
 });
-const scene = new SceneNarrativeViz(target, {
+const scene = new NarrativeViz(target, {
   data: sceneData, provider: 'maplibre', theme: 'dark',
   id: 'geo-scene', onChange: state => updateCaption(state.chapter)
 });
@@ -131,7 +131,7 @@ await scene.seek(5);
 
 `normalizeScene(data,{provider?})` 校验规范化输入；`sampleScene(data,timeSeconds)` 返回 `{time,progress,chapter,chapterProgress,location,route,camera,routeProgress,routeStates}`，用于共享时间状态；`routeStates` 保留已出现路线的揭示进度。`createSceneTarget(container,{provider,config,basemap,theme,interactive,libraries})` 创建目标，`libraries` 用于注入已加载 SDK；视频设 `interactive:false`。
 
-`SceneNarrativeViz` 构造参数为 `{data,provider,theme:'dark',id:'geo-scene',onChange}`；提供 `ready`、`seek(seconds)`、`play()`、`pause()`、`setData(data)`、`setTheme(theme)`、`inspect()`、`destroy()`。`seek` 异步更新目标并返回当前采样状态；手动播放与视频均使用同一场景数据。视频按帧调用 `seek(frame/fps)`，不以真实时钟运行 `play()`。[视频工程与导出](video-export.md)。
+`NarrativeViz` 构造参数为 `{data,provider,theme:'dark',id:'geo-scene',onChange}`；提供 `ready`、`seek(seconds)`、`play()`、`pause()`、`setData(data)`、`setTheme(theme)`、`inspect()`、`destroy()`。`seek` 异步更新目标并返回当前采样状态；手动播放与视频均使用同一场景数据。视频按帧调用 `seek(frame/fps)`，不以真实时钟运行 `play()`。[视频工程与导出](video-export.md)。
 
 ## 编排与验收
 

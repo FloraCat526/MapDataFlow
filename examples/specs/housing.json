@@ -4,6 +4,9 @@
   "dataDescription": "Q4 2022 私人住宅快照。250 m 等面积统计网格，不代表建筑轮廓；不涵盖全部 HDB 公屋。类别筛选按网格内住宅套数最多的类型分组，仍展示该网格全部住宅套数。",
   "sourceLabel": "来源：URA No of Dwelling Units / data.gov.sg；访问 2026-09-11；Singapore Open Data Licence 1.0（https://data.gov.sg/open-data-licence）；不代表 URA 背书。",
   "effect": "fill",
+  "outlineMode": "adaptive",
+  "compactWidth": 1100,
+  "collapseInFrame": true,
   "colorBy": "value",
   "colorScale": {
     "type": "threshold",

@@ -67,7 +67,7 @@ SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL
 
 `data/` 保存规范化 WGS84 数据，`specs/` 保存效果、字段和布局配置。
 
-发光散点复用 `data/taxis.json` 的晚间位置快照，通过统一 `PointViz` 接口切换普通、柔光与颜色叠加效果。颜色叠加使用 deck.gl 补充渲染，普通散点和柔光使用 MapLibre 原生圆图层。重建不依赖桌面上的原始文件。
+发光散点复用 `data/taxis.json` 的晚间位置快照，通过统一 `PointsViz` 接口切换普通、柔光与颜色叠加效果。颜色叠加使用 deck.gl 补充渲染，普通散点和柔光使用 MapLibre 原生圆图层。重建不依赖桌面上的原始文件。
 
 修改后在仓库根目录执行：
 
@@ -89,7 +89,9 @@ npm run examples:build -- --domain scene  # 场景叙事可视化 · build_scene
 python3 examples/build_mountain_flyover.py
 ```
 
-部分页面内嵌数据，其他页面加载 `assets/` 脚本和 `data/` 文件；请保留整个 `examples/` 目录，通过本地 HTTP 服务运行。分发时保留 `SOURCES.md` 和 `licenses/`。
+示例站从 `js/` 加载交互模块，从 `css/` 加载样式，从 `assets/` 加载图片。部分页面需要 `data/` 中的数据。保留整个 `examples/` 目录，通过本地 HTTP 服务运行。分发时保留 `SOURCES.md` 和 `licenses/`。
+
+`js/maplibre-effects.js` 由地图构建器从 `src/map/` 生成。修改组件后运行 `npm run examples:build`。山地飞越通过 `js/mountain-playback.mjs` 接入预览和播放控制。
 
 新增示例时，在所属类别的构建模块中接入[对应生成器](../references/architecture.md)，将输出文件名（不含扩展名）加入构建返回值，并在 `index.html` 同类导航中添加链接。执行 `npm test`，核对页面可以独立重建。替换数据时重新核对几何、指标、单位和坐标系。
 
@@ -99,6 +101,6 @@ python3 examples/build_mountain_flyover.py
 
 部分示例读取 `data/` 下的数据，使用本地 HTTP 服务运行。点、线、面与呼吸点使用 MapLibre 原生图层；三维流光飞线由 deck.gl 补充。重建命令仍为 `npm run examples:build`。平面组件已统一从 `build_visual_html.py` 与 `createViz` 选择；页面定制效果仍应按具体作品单独验收。
 
-地球示例由 `scripts/build_globe_html.py` 与 `assets/components/globe/index.mjs` 生成。球面由 Globe.GL 绘制，实际渲染归属为第三方，不是 MapLibre 或任意商业图商的原生图层。组件输入与复用方式见 [地球数据可视化说明](../references/globe-effects.md)。弧线与柱高是示意视觉参数；人口为总量，不是密度。球体一次只能显示一个半球，旋转查看另一侧。
+地球示例由 `scripts/build_globe_html.py` 与 `src/globe/index.mjs` 生成。球面由 Globe.GL 绘制，实际渲染归属为第三方，不是 MapLibre 或任意商业图商的原生图层。组件输入与复用方式见 [地球数据可视化说明](../references/globe-components.md)。弧线与柱高是示意视觉参数；人口为总量，不是密度。球体一次只能显示一个半球，旋转查看另一侧。
 
-航空飞线与地震呼吸点分别通过统一 `createViz` 入口调用 `FlyLineViz` 和 `RippleViz`。公开类与参数见[类参考手册](../references/class-reference.md)；底层渲染实现由组件内部管理。示例构建时把组件源码打包到 `examples/assets/visualizations.js`；不要直接修改该生成文件。
+航空飞线与地震呼吸点分别通过统一 `createViz` 入口调用 `FlightViz` 和 `PulseViz`。公开类与参数见[类参考手册](../references/class-reference.md)；底层渲染实现由组件内部管理。示例构建时把组件源码打包到 `examples/js/maplibre-effects.js`；不要直接修改该生成文件。

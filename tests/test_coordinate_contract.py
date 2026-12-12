@@ -4,9 +4,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 
-from build_errors import BuildError
-from coordinate_contract import require_wgs84, target_crs
-from effect_input import prepare
+from mapdataflow.coordinates import require_wgs84, target_crs
+from mapdataflow.errors import BuildError
+from mapdataflow.map.maplibre_inputs import prepare
 
 
 class CoordinateContractTests(unittest.TestCase):
@@ -27,9 +27,12 @@ class CoordinateContractTests(unittest.TestCase):
         require_wgs84({'metadata': {**valid, 'source': 'https://example.org/gallery'}})
 
     def test_effects_require_metadata_and_preserve_normalized_od_arrays(self):
-        data = {'type': 'FeatureCollection', 'features': [
-            {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [116.4, 39.9]}},
-        ]}
+        data = {
+            'type': 'FeatureCollection',
+            'features': [
+                {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [116.4, 39.9]}},
+            ],
+        }
         for effect in ('pulse', 'radar', 'hexagon'):
             with self.subTest(effect=effect), self.assertRaises(BuildError) as error:
                 prepare(data, effect)

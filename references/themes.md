@@ -28,11 +28,11 @@
 - Mapbox 使用 `mapbox://styles/mapbox/dark-v11` / `mapbox://styles/mapbox/light-v11`；保留授权 Token 和选定图商。参见 [官方样式](https://docs.mapbox.com/api/maps/styles/)。
 - 页面使用 CSS 变量描述背景、面板、文本、边框、强调色；不以整个地图的 CSS 反色滤镜代替图商样式，不隐藏版权信息。
 - 原生数据层默认配色随主题调整明度，类别域、数值域、阈值、气泡面积、聚合口径不变，图例同步更新。用户明确指定的 color/colors/missingColor 原样保留，通过描边改善辨识；若指定色本身难以辨认，应调整或解释配色选择。
-- `assets/shared/gl-theme.mjs` 调用 SDK setStyle，等待底图与数据层就绪后提交主题。加载中暂时禁用风格、效果和筛选控件，避免请求交错；失败尝试恢复原风格，恢复失败说明底图暂不可用，不伪报成功。
+- `src/map/theme.mjs` 调用 SDK setStyle，等待底图与数据层就绪后提交主题。加载中暂时禁用风格、效果和筛选控件，避免请求交错；失败尝试恢复原风格，恢复失败说明底图暂不可用，不伪报成功。
 - 显式配置影像或地形时，主题控制保留其[底图资源](basemaps.md)和署名；深浅调整作用于页面与数据颜色，不对影像使用反色滤镜，也不把影像自动替换为默认矢量背景。样式重载后由底图控制器恢复原生 raster/DEM 层。
 - 保留地图视野、当前效果、筛选和已显示的实体详情；聚合的旧异步句柄不能跨底图重载复用，保留已显示文字并提示再次点击聚合，重新获取成员。
 
-自定义页面可复用 `createThemeController(map, {styles, initial, applyTheme, isReady, onState})`。其中 applyTheme 调用当前原生配方的 `layer.setTheme(theme)`，isReady 检查 `layer.inspect().registered`，onState 更新页面主题/图例/状态；销毁页面时先 controller.destroy()。分发时保持 `assets/shared/gl-theme.mjs`、`assets/shared/color-scale.mjs` 与 `assets/recipes/gl-layers.mjs` 的相对目录关系，生成工具会将它们内嵌进 HTML。
+自定义页面可复用 `createThemeController(map, {styles, initial, applyTheme, isReady, onState})`。其中 applyTheme 调用当前原生配方的 `layer.setTheme(theme)`，isReady 检查 `layer.inspect().registered`，onState 更新页面主题/图例/状态；销毁页面时先 controller.destroy()。分发时保持 `src/map/theme.mjs`、`src/map/color-scale.mjs` 与 `src/map/layers/gl.mjs` 的相对目录关系，生成工具会将它们内嵌进 HTML。
 
 ## 其他图商与扩展
 

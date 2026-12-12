@@ -1,26 +1,30 @@
 """Offline provider-selection checks for the globe and narrative generators."""
+
 import json
-from pathlib import Path
 import re
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-import build_globe_html
-import build_itinerary_html
-import build_scene_html
-import build_scene_video
-import build_story_html
-import create_remotion_project
-import prepare_scene
-import build_visual_html
-import scene_plan
-from build_errors import BuildError
-from scene_plan import resolve_scene_target
+import mapdataflow.builder as builder
+import mapdataflow.globe.page as globe_page
+import mapdataflow.scene.itinerary as itinerary
+import mapdataflow.scene.narrative as narrative
+import mapdataflow.scene.plan as scene_plan
+import mapdataflow.scene.prepare_narrative as prepare_scene
+import mapdataflow.scene.story as story
+import mapdataflow.video.geojson as geojson_video
+import mapdataflow.video.scene as scene_video
+from mapdataflow.errors import BuildError
+from mapdataflow.globe.inputs import prepare as prepare_globe
+from mapdataflow.providers import CATALOG, resolve_provider
+from mapdataflow.scene.plan import resolve_scene_target
+from mapdataflow.video.project import VIDEO_TEMPLATES
 
 
 class ProviderTargetTests(unittest.TestCase):
@@ -61,12 +65,12 @@ class ProviderTargetTests(unittest.TestCase):
 
     def test_config_selects_the_same_provider_for_html_and_video(self):
         config = self.write('settings.json', {'provider': 'mapbox', 'token': 'pk.synthetic'})
-        page = build_scene_html.build(self.scene, self.root / 'scene.html', config_path=config)
+        page = narrative.build(self.scene, self.root / 'scene.html', config_path=config)
         document = page.read_text(encoding='utf-8')
         data = json.loads(re.search(r'<script id="scene-data"[^>]*>(.*?)</script>', document).group(1))
         self.assertEqual(data['provider'], 'mapbox')
         project = self.root / 'project'
-        manifest = build_scene_video.build(self.scene, project, config_path=config)
+        manifest = scene_video.build(self.scene, project, config_path=config)
         self.assertEqual(manifest['provider'], data['provider'])
         runtime = json.loads((project / 'src/runtime-config.json').read_text(encoding='utf-8'))
         self.assertEqual(runtime, {'token': 'pk.synthetic'})
@@ -93,10 +97,11 @@ class ProviderTargetTests(unittest.TestCase):
                 inputs.append(path)
             return read_text(path, *args, **kwargs)
 
-        with patch.object(Path, 'read_text', track), patch.object(
-            scene_plan, 'resolve_provider', wraps=scene_plan.resolve_provider
-        ) as resolver:
-            result = build_visual_html.build(self.scene, request, out, config_path=profile)
+        with (
+            patch.object(Path, 'read_text', track),
+            patch.object(scene_plan, 'resolve_provider', wraps=scene_plan.resolve_provider) as resolver,
+        ):
+            result = builder.build(self.scene, request, out, config_path=profile)
         self.assertCountEqual(inputs, [self.scene, profile])
         resolver.assert_called_once()
         self.assertEqual(result['provider'], 'mapbox')
@@ -108,14 +113,18 @@ class ProviderTargetTests(unittest.TestCase):
         out = self.root / 'conflict.html'
         for data, args in [(source, {}), (self.scene, {'provider': 'maplibre'})]:
             with self.assertRaises(BuildError) as error:
-                build_visual_html.build(data, request, out, **args)
+                builder.build(data, request, out, **args)
             self.assertEqual(error.exception.code, 'PROVIDER_CONFLICT')
             self.assertFalse(out.exists())
 
     def test_profile_resolution_only_embeds_the_selected_settings(self):
-        config = self.write('profiles.json', {
-            'mapbox': {'token': 'pk.synthetic'}, 'maptiler': {'apiKey': 'other-profile'},
-        })
+        config = self.write(
+            'profiles.json',
+            {
+                'mapbox': {'token': 'pk.synthetic'},
+                'maptiler': {'apiKey': 'other-profile'},
+            },
+        )
         scene, settings = resolve_scene_target(self.scene, provider='mapbox', config_path=config)
         self.assertEqual(scene['provider'], 'mapbox')
         self.assertEqual(settings, {'token': 'pk.synthetic'})
@@ -126,7 +135,7 @@ class ProviderTargetTests(unittest.TestCase):
     def test_missing_key_or_unsupported_config_never_results_in_a_default_map(self):
         for provider, code in [('mapbox', 'TOKEN_MISSING'), ('amap', 'PROVIDER_COMPONENT_REQUIRED')]:
             config = self.write('settings.json', {'provider': provider})
-            for build in (build_scene_html.build, build_scene_video.build):
+            for build in (narrative.build, scene_video.build):
                 target = self.root / 'result'
                 with self.subTest(provider=provider, builder=build.__module__):
                     with self.assertRaises(BuildError) as caught:
@@ -140,12 +149,31 @@ class ProviderTargetTests(unittest.TestCase):
             resolve_scene_target(scene, provider='maplibre')
         self.assertEqual(caught.exception.code, 'PROVIDER_CONFLICT')
 
+    def test_video_templates_are_separate_from_component_ids(self):
+        providers = CATALOG['scene']['providers']
+        self.assertEqual(CATALOG['schemaVersion'], 2)
+        self.assertEqual(set(providers['maplibre']['videoTemplates']), set(VIDEO_TEMPLATES))
+        for name, provider in providers.items():
+            for template in VIDEO_TEMPLATES:
+                with self.subTest(provider=name, template=template):
+                    options = dict(domain='scene', effect='narrative', provider=name, video_template=template)
+                    with self.assertRaises(BuildError):
+                        resolve_provider(**options, output='html')
+                    if name == 'maplibre' or template == 'scene':
+                        self.assertIn(template, provider['videoTemplates'])
+                        self.assertEqual(resolve_provider(**options, output='video'), name)
+                    else:
+                        self.assertNotIn(template, provider['videoTemplates'])
+                        with self.assertRaises(BuildError) as caught:
+                            resolve_provider(**options, output='video')
+                        self.assertEqual(caught.exception.code, 'PROVIDER_COMPONENT_REQUIRED')
+
     def test_single_target_generators_reject_incompatible_provider(self):
         for name, build, args in (
-            ('travel-itinerary.json', build_itinerary_html.build, {}),
-            ('story-timeline.json', build_story_html.build, {}),
-            ('flights.json', build_globe_html.build, {'effect': 'flight', 'title': 'Routes'}),
-            ('globe-quakes.geojson', create_remotion_project.build, {}),
+            ('travel-itinerary.json', itinerary.build, {}),
+            ('story-timeline.json', story.build, {}),
+            ('flights.json', globe_page.build, {'effect': 'flight', 'title': 'Routes'}),
+            ('globe-quakes.geojson', geojson_video.build, {}),
         ):
             data = json.loads((ROOT / 'examples/data' / name).read_text(encoding='utf-8'))
             for embedded in (False, True):
@@ -159,5 +187,5 @@ class ProviderTargetTests(unittest.TestCase):
     def test_globe_feature_collections_require_resolved_crs(self):
         for metadata in ({}, {'dataCrs': 'wgs84', 'status': 'needs_crs'}):
             with self.assertRaises(BuildError) as caught:
-                build_globe_html.prepare({'type': 'FeatureCollection', 'metadata': metadata, 'features': []}, 'spikes')
+                prepare_globe({'type': 'FeatureCollection', 'metadata': metadata, 'features': []}, 'spikes')
             self.assertEqual(caught.exception.code, 'CRS_UNRESOLVED')

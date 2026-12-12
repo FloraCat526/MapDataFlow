@@ -6,7 +6,7 @@
 
 Remotion 负责帧时间、React 编排、媒体和视频渲染；MapLibre 等引擎负责底图、投影、GeoJSON 与相机。直接使用 `Composition`、`useCurrentFrame`、`interpolate`、`spring`、`Sequence`，无需另造视频时间轴或把全部故事都转换为 scene schema。[官方地图教程](https://www.remotion.dev/docs/maps)
 
-本 Skill 自带 `assets/remotion/`，是可编辑起点，不是最终创作的限制：
+本 Skill 自带 `templates/video/geojson/`，是可编辑起点，不是最终创作的限制：
 
 | 起点 | 输入与实际行为 |
 | --- | --- |
@@ -21,7 +21,7 @@ Remotion 负责帧时间、React 编排、媒体和视频渲染；MapLibre 等�
 将数据转为已核实 WGS84 GeoJSON，保留原始 properties、时间、单位和稳定 ID；不以“统一 schema”为由丢弃风速、震级、分类、预测模型等信息。时间模式需要 Point；第三维可保留在原数据，平面轨迹取前两维。输入须有 `metadata.dataCrs:"wgs84"`，或来源核实后显式传 `--data-crs wgs84`。
 
 ```bash
-python3 "SKILL_DIR/scripts/create_remotion_project.py" "WORK/observations.geojson" \
+python3 "SKILL_DIR/scripts/build_geojson_video.py" "WORK/observations.geojson" \
   --out-dir "WORK/movie" --mode track --time-field observed_at --time-format iso8601 \
   --value-field wind_kt --value-label "最大持续风速 / kt" \
   --title "风暴的一生" --attribution "实际数据发布者与数据集"
@@ -34,7 +34,7 @@ python3 "SKILL_DIR/scripts/create_remotion_project.py" "WORK/observations.geojso
 默认底图为 OpenFreeMap。已有获授权的区域 GeoJSON 背景可离线渲染：
 
 ```bash
-python3 "SKILL_DIR/scripts/create_remotion_project.py" "WORK/events.geojson" \
+python3 "SKILL_DIR/scripts/build_geojson_video.py" "WORK/events.geojson" \
   --out-dir "WORK/movie" --mode events --time-field timestamp --time-format number \
   --time-label "UTC epoch 毫秒" --data-crs wgs84 \
   --background "WORK/countries.geojson" --background-attribution "实际底图来源" \
@@ -60,7 +60,7 @@ npm run render
 
 ## 原生编排与共享能力
 
-- `src/Composition.jsx`：故事的创作入口。数据时间在顶层用全局 frame 计算，再传给地图与指标。`Sequence` 内的 frame 是相对帧，适合字幕/章节入场，不能让业务时间随章节重置。[Sequence](https://www.remotion.dev/docs/sequence)
+- `src/GeoJSONComposition.jsx`：故事的创作入口。数据时间在顶层用全局 frame 计算，再传给地图与指标。`Sequence` 内的 frame 是相对帧，适合字幕/章节入场，不能让业务时间随章节重置。[Sequence](https://www.remotion.dev/docs/sequence)
 - `src/timing.mjs`：`dataTimeAtFrame` 映射影片帧到源数值时间；`sampleTimedTrack(records,time,{timeOf,coordinateOf})` 返回 `observed/index/point/coordinates/progress/segmentProgress`；`eventsThroughTime(records,time,{timeOf})` 返回截至当前时刻的原事件。访问器必须显式绑定。首记录之前没有 observed，不提前借用未来指标；同时间事件全部保留。这里只做时间采样，不代替领域统计。
 - `src/MapStage.jsx`：`style`、`layers`、source ID 集合是创建时配置，更换它们用 React key 重挂载；`camera`、`sources`（id → GeoJSON）和 `project`（id → 经纬度）可逐帧变化。render-prop 返回 `{frame,points,ready}`，地理 SVG 标注只在 ready 时显示。相机最好每帧给完整 pose，保证乱序 seek 不依赖前一帧。
 

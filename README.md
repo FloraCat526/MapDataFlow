@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/geo-data-viz.png" width="160" alt="MapDataFlow：地图上的数据定位标记">
+  <img src="assets/brand/mapdataflow.png" width="160" alt="MapDataFlow：地图上的数据定位标记">
 </p>
 
 <h1 align="center">MapDataFlow</h1>
@@ -57,7 +57,7 @@ npm run examples
 python3 -m http.server 8000 --bind 127.0.0.1 --directory examples
 ```
 
-发光散点、住宅、航空飞线与地震呼吸点使用统一组件接口；公路事故的指标线宽与出租车的快照切换属于页面定制。每个示例的实际调用方式见[示例清单](examples/README.md)。Skill 的完整能力列表见文末，默认示例中心只展示精选作品。地球数据可视化使用独立 Globe.GL WebGL 渲染器，无需地图 Key，但并非 MapLibre 原生图层；[组件说明](references/globe-effects.md)列出字段、语义与限制。
+发光散点、住宅、航空飞线与地震呼吸点使用统一组件接口；公路事故的指标线宽与出租车的快照切换属于页面定制。每个示例的实际调用方式见[示例清单](examples/README.md)。Skill 的完整能力列表见文末，默认示例中心只展示精选作品。地球数据可视化使用独立 Globe.GL WebGL 渲染器，无需地图 Key，但并非 MapLibre 原生图层；[组件说明](references/globe-components.md)列出字段、语义与限制。
 
 [示例运行与重建](examples/README.md) · [数据来源与统计口径](examples/SOURCES.md)
 
@@ -133,7 +133,7 @@ Claude Code 可通过 `/geo-data-viz` 调用；其他 Agent 按宿主的 Skill �
 
 图商选择适用于本次请求或显式传入的配置。指定的效果缺少实现时，生成器会保留选择并报告原因。按人口加权的热力图与按记录数计算的热力图有不同的统计含义。缺少 Key 时，支持的商业矢量地图可生成待授权页面。线上底图、授权、实际点位和交互还需用相应浏览器凭据验收。详见[图商、可用参数与坐标约定](references/providers.md)。
 
-地球与场景叙事有各自的渲染目标。运行 `python3 scripts/provider_config.py` 可查看全部类别的[能力清单](assets/providers/capabilities.json)。只有地址的数据需要先完成地理编码。
+地球与场景叙事有各自的渲染目标。运行 `python3 scripts/list_providers.py` 可查看全部类别的[能力清单](src/providers/capabilities.json)。只有地址的数据需要先完成地理编码。
 
 需要地形或视频时，可这样描述：
 
@@ -225,7 +225,7 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 | 你想做什么 | 从这里开始 |
 | --- | --- |
 | 理解 Skill 的完整工作流 | [SKILL.md](SKILL.md) |
-| 理解统一组件接口与源码职责 | [类参考手册](references/class-reference.md) · [地图组件清单](references/visualizations.md) · [实现架构](references/architecture.md) |
+| 理解统一组件接口与源码职责 | [类参考手册](references/class-reference.md) · [地图组件清单](references/map-components.md) · [实现架构](references/architecture.md) |
 | 检查字段、坐标系与指标语义 | [数据契约](references/data-contract.md) |
 | 选择适合数据的可视化 | [选型指南](references/selection.md) |
 | 生成 HTML、配置图商与凭证 | [生成指南](references/generation.md) |
@@ -239,15 +239,30 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 
 ### 组件入口
 
-[组件总目录](assets/components/index.mjs) 按类别导出 **19 个可复用组件**。示例中心从中选取部分能力组成 12 个作品，单个作品可以使用多个组件。
+[组件总目录](src/index.mjs) 按类别导出 **19 个可复用组件**。示例中心从中选取部分能力组成 12 个作品，单个作品可以使用多个组件。
 
 | 类别 | 组件数 | JavaScript 入口 | 生成脚本 |
 | --- | --- | --- | --- |
-| 地图数据可视化 | 13 | [map/index.mjs](assets/components/map/index.mjs) | `build_visual_html.py` |
-| 地球数据可视化 | 3 | [globe/index.mjs](assets/components/globe/index.mjs) | `build_globe_html.py` |
-| 场景叙事可视化 | 3 | [scene/index.mjs](assets/components/scene/index.mjs) | `build_itinerary_html.py`、`build_story_html.py`、`build_scene_html.py` |
+| 地图数据可视化 | 13 | [map/index.mjs](src/map/index.mjs) | `build_visual_html.py` |
+| 地球数据可视化 | 3 | [globe/index.mjs](src/globe/index.mjs) | `build_globe_html.py` |
+| 场景叙事可视化 | 3 | [scene/index.mjs](src/scene/index.mjs) | `build_itinerary_html.py`、`build_story_html.py`、`build_scene_html.py` |
 
-生成脚本位于 `scripts/`。场景视频工程由 `build_scene_video.py` 或 `create_remotion_project.py` 生成。底图、图商和视频模板的职责见[组件架构](references/architecture.md)。原有导入路径和命令继续可用。
+三个类别都导出 `COMPONENTS` 和 `createViz(target, {effect, data})`。`scripts/build_visual_html.py` 可以通过 `domain` 选择 `map`、`globe` 或 `scene`。视频工程按输入分别使用 `build_scene_video.py` 和 `build_geojson_video.py`。
+
+### 源码结构
+
+| 目录 | 职责 |
+| --- | --- |
+| [src/](src/) | JavaScript 组件、图商接入与跨类别公用模块 |
+| [scripts/](scripts/) | 顶层是 Python 命令，[mapdataflow/](scripts/mapdataflow/) 负责数据处理与生成 |
+| [templates/](templates/) | HTML 页面和两类 Remotion 工程模板 |
+| [assets/](assets/) | 品牌图片等静态资源 |
+| [examples/](examples/) | 可独立部署的示例站、数据与构建脚本 |
+| [references/](references/) | Skill 选型、接口和使用指引 |
+| [bin/](bin/) | npm 安装器 |
+| [tests/](tests/) | Python、JavaScript 和浏览器回归测试 |
+
+以上入口适用于当前源码。升级时请按[组件架构](references/architecture.md)更新导入路径和类名。已发布的 npm 版本可能与源码不同。
 
 ### 回归测试
 
@@ -259,7 +274,7 @@ npx playwright install chromium
 npm test
 ```
 
-测试覆盖 91 组地图生成请求、按类重建示例和从 npm 归档安装 Skill。浏览器测试使用本地 MapLibre SDK 和固定测试底图验证筛选、图层与主题切换、故事章节导航。高德、百度、Google 和腾讯的 SDK 测试使用模拟对象验证配置、加载与拾取。地球测试覆盖模块加载、脚本语法和图层清理。
+测试覆盖跨图商生成请求、按类重建示例、源码依赖边界和从 npm 归档安装 Skill。浏览器测试使用本地 MapLibre SDK 和固定测试底图验证筛选、图层与主题切换、故事章节导航。高德、百度、Google 和腾讯的 SDK 测试使用模拟对象验证配置、加载与拾取。地球测试覆盖模块加载、脚本语法和图层清理。山地飞越使用模拟地图检查初始视角、播放和进度切换。
 
 欢迎通过 [GitHub Issues](https://github.com/FloraCat526/MapDataFlow/issues) 提交问题或建议；反馈地图问题时，请提供脱敏数据样例、图商、预期效果和错误信息，不要附上私密凭证。
 

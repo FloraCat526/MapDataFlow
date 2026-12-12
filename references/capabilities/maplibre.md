@@ -21,14 +21,14 @@
 | 行政区/网格指标 | `fill` + `line` | `fill`；先有面几何和明确指标；网格统计需先计算 |
 | 区域指标三维高度 | `fill-extrusion` | `extrusion`；明确 `heightScale`，指标高度不能冒充建筑实测高度 |
 | 呼吸、闪烁强调 | 更新原生 circle paint 的组合动画 | `pulse` 组件，由统一平面可视化入口选择 |
-| 已知站点的雷达扫描示意 | `fill` / `line` / `circle` 加时间驱动的 GeoJSON source 更新 | 复用 `RadarScanViz`；扫描半径只作视觉参数，除非数据有真实覆盖依据 |
-| OD 三维弧线、轨迹尾迹等 | `FlyLineViz` 使用 deck.gl 三维路径与尾迹 | 见 [视觉组件](../maplibre-effects.md)，third-party，不能把 custom layer 标成原生效果 |
+| 已知站点的雷达扫描示意 | `fill` / `line` / `circle` 加时间驱动的 GeoJSON source 更新 | 复用 `RadarViz`；扫描半径只作视觉参数，除非数据有真实覆盖依据 |
+| OD 三维弧线、轨迹尾迹等 | `FlightViz` 使用 deck.gl 三维路径与尾迹 | 见 [视觉组件](../maplibre-effects.md)，third-party，不能把 custom layer 标成原生效果 |
 
-从 `assets/components/map/index.mjs` 使用 `createViz` 或 `createVizSwitcher`。GL 图层和 Mapbox 共用 `assets/recipes/gl-layers.mjs` 的样式逻辑。MapLibre 的 `getClusterLeaves` 和 `getClusterExpansionZoom` 返回 **Promise**，Mapbox 配方使用 callback，不能直接交换 SDK 全局变量。模块已分别适配，并避免过滤/销毁后的迟到结果更新页面或相机。
+从 `src/map/index.mjs` 使用 `createViz` 或 `createVizSwitcher`。GL 图层和 Mapbox 共用 `src/map/layers/gl.mjs` 的样式逻辑。MapLibre 的 `getClusterLeaves` 和 `getClusterExpansionZoom` 返回 **Promise**，Mapbox 配方使用 callback，不能直接交换 SDK 全局变量。模块已分别适配，并避免过滤/销毁后的迟到结果更新页面或相机。
 
 ## 生成单文件 HTML
 
-先按[数据匹配规则](../selection.md)选择效果并准备符合组件契约的数据和显式 spec；点线面等参数见[图层实现细节](../mapbox-recipes.md)。使用：
+先按[数据匹配规则](../selection.md)选择效果并准备符合组件契约的数据和显式 spec；点线面等参数见[图层实现细节](../gl-layers.md)。使用：
 
 ```bash
 python3 "SKILL_DIR/scripts/build_visual_html.py" "WORK/profile/normalized.geojson" \

@@ -1,6 +1,6 @@
-# 旅游规划组件：TravelItineraryLayer
+# 旅游规划组件：ItineraryViz
 
-用于回答“每天去哪里、按什么顺序、各站有什么值得说明”，提供**整体行程概览、日期切换、地图常驻地点名称、站点时间线与地点详情弹窗**。它不是导航、算路、行程优化或真实时间轨迹播放组件。默认 MapLibre + OpenFreeMap 时使用 `assets/components/scene/travel-itinerary.mjs`；用户指定其他图商时保留同一数据语义，以该图商原生线、点和信息窗口实现，不实例化 MapLibre 组件。
+用于回答“每天去哪里、按什么顺序、各站有什么值得说明”，提供**整体行程概览、日期切换、地图常驻地点名称、站点时间线与地点详情弹窗**。它不是导航、算路、行程优化或真实时间轨迹播放组件。默认 MapLibre + OpenFreeMap 时使用 `src/scene/itinerary.mjs`；用户指定其他图商时保留同一数据语义，以该图商原生线、点和信息窗口实现，不实例化 MapLibre 组件。
 
 ## Agent 从用户数据建立输入
 
@@ -70,12 +70,12 @@ python3 SKILL_DIR/scripts/build_itinerary_html.py WORK/itinerary.json \
 
 输出为独立 HTML，内嵌本次行程数据与组件代码；MapLibre SDK、OpenFreeMap 底图、字体和瓦片仍需联网。已经是规范化行程 JSON 时，可直接运行本节构建命令。示例从 `examples/data/travel-itinerary-stops.csv` 生成 `examples/data/travel-itinerary.json`，可运行页面是 `examples/maps/travel-itinerary.html`。示例地点与时间为演示行程，不是用户上传数据或实际导航建议。
 
-用户要求影像或地形时可加 `--basemap WORK/basemap.json`，配置见[底图](basemaps.md)。需要相机、图片、旁白或 MP4 时，将这些已提供的站点、日期和真实/示意路径编排为[场景镜头数据](scene-narrative.md)，再用场景 HTML/视频入口；`TravelItineraryLayer` 自身仍负责交互行程浏览，不自动导出视频。
+用户要求影像或地形时可加 `--basemap WORK/basemap.json`，配置见[底图](basemaps.md)。需要相机、图片、旁白或 MP4 时，将这些已提供的站点、日期和真实/示意路径编排为[场景镜头数据](scene-narrative.md)，再用场景 HTML/视频入口；`ItineraryViz` 自身仍负责交互行程浏览，不自动导出视频。
 
 ```js
-import {TravelItineraryLayer} from './assets/components/scene/index.mjs';
+import {ItineraryViz} from './src/scene/index.mjs';
 map.on('load', () => {
-  const itinerary = new TravelItineraryLayer(map, {data, onSelect: stop => showDetails(stop)});
+  const itinerary = new ItineraryViz(map, {data, onSelect: stop => showDetails(stop)});
   itinerary.fit();
   itinerary.setDay('day-1');
   itinerary.selectStop('garden');

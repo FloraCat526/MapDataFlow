@@ -49,11 +49,11 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 
 用户未指定地图服务且本次未显式绑定图商配置时，直接用 **MapLibre + OpenFreeMap** 在线矢量底图。指定图商后，核对用户请求、页面 spec、命令行和配置中声明的图商是否一致。配置中有多个服务时只选用户指定的服务。凭据只从本任务明确授权的值、配置或指定环境变量读取，不扫描历史项目。
 
-先查[生成能力清单](assets/providers/capabilities.json)，也可执行 `python3 SKILL_DIR/scripts/provider_config.py --domain map`。按类别、图商、效果、权重和交付形式判断当前是否有实现。高德、百度、Google、腾讯均支持五类常用点线面，高德和百度另支持计数热力。具体参数、凭据与坐标约定见[图商配置](references/providers.md)。缺少实现、授权或资源时保留用户选择与原始统计口径，说明差距。不要将加权热力替换成计数热力。
+先查[生成能力清单](src/providers/capabilities.json)，也可执行 `python3 SKILL_DIR/scripts/list_providers.py --domain map`。按类别、图商、效果、权重和交付形式判断当前是否有实现。高德、百度、Google、腾讯均支持五类常用点线面，高德和百度另支持计数热力。具体参数、凭据与坐标约定见[图商配置](references/providers.md)。缺少实现、授权或资源时保留用户选择与原始统计口径，说明差距。不要将加权热力替换成计数热力。
 
 1. 阅读 [分析目标 → 字段 → 聚合 → 组件](references/selection.md#2-分析目标--字段--聚合--组件)，按用户问题淘汰不适用方案。分析脚本的 recommendations 是未排序的结构候选，不自动选第一项。
-2. 已指定图商时阅读[能力索引](references/capabilities/index.md)和该图商文档，落实到具体 API、版本和依赖。优先原生图层或官方扩展；确认能力缺口后才用第三方补充，规则见[渲染归属](references/provider-rendering.md)。未指定图商且选择地球数据可视化时直接读[地球组件](references/globe-effects.md)，无需虚构 MapLibre 底图。
-3. 采用一个主方案，必要时提供最多两个有不同分析价值的备选。指标、聚合、颜色、面积和高度遵循 [视觉映射](references/visualization.md)，不能用视觉效果暗示数据未支持的业务结论。
+2. 已指定图商时阅读[能力索引](references/capabilities/index.md)和该图商文档，落实到具体 API、版本和依赖。优先原生图层或官方扩展；确认能力缺口后才用第三方补充，规则见[渲染归属](references/provider-rendering.md)。未指定图商且选择地球数据可视化时直接读[地球组件](references/globe-components.md)，无需虚构 MapLibre 底图。
+3. 采用一个主方案，必要时提供最多两个有不同分析价值的备选。指标、聚合、颜色、面积和高度遵循 [视觉映射](references/visual-encoding.md)，不能用视觉效果暗示数据未支持的业务结论。
 
 底图类型与数据组件分别选择。用户要求卫星、山地或地形上下文时，读取[底图配置](references/basemaps.md)；影像不改变统计口径，DEM 地形不等于指标柱高。不要为常规统计地图默认增加地形、影像付费资源或视频依赖。
 
@@ -61,19 +61,19 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 
 ## 3. 生成作品
 
-按分析目标在以下三类中选择入口，不默认读取所有参考资料。平面可视化从[统一组件清单](references/visualizations.md)平等选择；各组件的必要输入因其表达含义而异。直接编写组件调用或核对构造参数时读[类参考手册](references/class-reference.md)。[源码架构](references/architecture.md)仅用于开发，不决定业务选型。
+按分析目标在以下三类中选择入口，不默认读取所有参考资料。平面可视化从[统一组件清单](references/map-components.md)平等选择；各组件的必要输入因其表达含义而异。直接编写组件调用或核对构造参数时读[类参考手册](references/class-reference.md)。[源码架构](references/architecture.md)仅用于开发，不决定业务选型。
 
 ### 地图数据可视化
 
 | 任务 | 入口与按需参考 |
 |---|---|
-| 散点、分类点、数值着色点、气泡、聚合、热力、线、区域设色、3D 拉伸、飞线、呼吸点、雷达扫描、蜂窝 | `scripts/build_visual_html.py`；[组件清单、输入与统一 API](references/visualizations.md) |
+| 散点、分类点、数值着色点、气泡、聚合、热力、线、区域设色、3D 拉伸、飞线、呼吸点、雷达扫描、蜂窝 | `scripts/build_visual_html.py`；[组件清单、输入与统一 API](references/map-components.md) |
 
 ### 地球数据可视化
 
 | 任务 | 入口与按需参考 |
 |---|---|
-| 未指定图商、需要全球球面飞线、区域设色或指标柱 | `scripts/build_globe_html.py`；[地球组件与输入](references/globe-effects.md) |
+| 未指定图商、需要全球球面飞线、区域设色或指标柱 | `scripts/build_globe_html.py`；[地球组件与输入](references/globe-components.md) |
 
 ### 场景叙事可视化
 
@@ -82,11 +82,11 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 | 多日旅游行程、日期切换与站点讲解 | 原始站点表先用 `scripts/prepare_itinerary.py` 核实字段、顺序和路径关联，再用 `scripts/build_itinerary_html.py`；[旅游规划组件](references/travel-itinerary.md) |
 | 故事讲述、历史事件或出征地点的章节时间轴 | 原始点位表先用 `scripts/prepare_story.py` 明确事件顺序与坐标，再用 `scripts/build_story_html.py`；[故事时间轴组件](references/story-timeline.md) |
 | 交互式镜头故事、既有章节/路线复用 | `prepare_scene.py` → `build_scene_html.py`；同一 `scene.json` 需要视频时用 `build_scene_video.py`。[场景镜头组件](references/scene-narrative.md) |
-| 电影感短片、真实时间轨迹、事件回放、定制图表/字幕/转场 | 优先原生 Remotion Composition；`create_remotion_project.py` 提供保留 GeoJSON 属性的总览、轨迹、事件起步工程，再按任务完成视觉编排。[原生 Remotion 叙事](references/remotion-narratives.md)；[导出与验收](references/video-export.md) |
+| 电影感短片、真实时间轨迹、事件回放、定制图表/字幕/转场 | 优先原生 Remotion Composition；`build_geojson_video.py` 提供保留 GeoJSON 属性的总览、轨迹、事件起步工程，再按任务完成视觉编排。[原生 Remotion 叙事](references/remotion-narratives.md)；[导出与验收](references/video-export.md) |
 
 Remotion 负责帧时间、编排、媒体和视频渲染；地图引擎负责投影、地理图层和镜头。不要再造一套通用视频时间轴，也不要把带风速、震级、观测时刻的原始数据强塞进精简 `scene.json`。用户的“做地图短片/电影感示例”已表达影片意图，无需等其逐字指定 MP4；普通交互地图不增加视频依赖。
 
-指定其他图商时使用[接入配置](references/providers.md)、对应能力文档与[官方扩展实现](references/official-recipes.md)。各类作品的深浅主题、布局和交互见[主题](references/themes.md)与[成品布局](references/presentation.md)；数据内嵌、启动和交付见[生成与验收](references/generation.md)。
+指定其他图商时使用[接入配置](references/providers.md)、对应能力文档与[官方扩展实现](references/provider-extensions.md)。各类作品的深浅主题、布局和交互见[主题](references/themes.md)与[成品布局](references/presentation.md)；数据内嵌、启动和交付见[生成与验收](references/generation.md)。
 
 平面可视化生成命令：
 

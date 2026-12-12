@@ -1,67 +1,62 @@
 # MapDataFlow 组件架构
 
-先按用户要看的内容选择组件，再选择渲染引擎、底图和交付形式。三类组件共用[组件目录](../assets/components/index.mjs)，各自维护注册表、输入契约和生命周期。
-
-| 类别 | 解决的问题 | 公开入口 | 注册表 | 组件数 |
-| --- | --- | --- | --- | --- |
-| 地图数据可视化 | 地点、密度、连接、区域差异和局部空间分布 | [map/index.mjs](../assets/components/map/index.mjs) | `VIZ_COMPONENTS` | 13 |
-| 地球数据可视化 | 在球面上比较跨洲连接、全球分布和事件强度 | [globe/index.mjs](../assets/components/globe/index.mjs) | `GLOBE_COMPONENTS` | 3 |
-| 场景叙事可视化 | 按日期、章节或镜头顺序讲述空间变化 | [scene/index.mjs](../assets/components/scene/index.mjs) | `SCENE_COMPONENTS` | 3 |
+先选择用户需要的展示方式，再选择图商和输出形式。地图、地球和场景叙事各自拥有组件注册表、数据校验和页面生成器。它们使用同一份[图商能力清单](../src/providers/capabilities.json)。
 
 ## 组件选择
 
-同一份航线数据可以由 `COMPONENTS.map.flight` 展示平面连接，也可以由 `COMPONENTS.globe.flight` 展示球面弧线。沿航线逐章介绍地点，且数据中已有路线与镜头计划时，选 `COMPONENTS.scene.narrative`。调用方同时保留类别和组件标识，避免同名效果冲突。
+| 类别 | 适用问题 | 注册表 | JavaScript 入口 | Python 入口 |
+| --- | --- | --- | --- | --- |
+| 地图数据可视化 | 比较局部分布、密度、路线和区域差异 | `map.COMPONENTS` | [map](../src/map/index.mjs) | [map/page.py](../scripts/mapdataflow/map/page.py) |
+| 地球数据可视化 | 观察全球分布、跨洲连接和事件强度 | `globe.COMPONENTS` | [globe](../src/globe/index.mjs) | [globe/page.py](../scripts/mapdataflow/globe/page.py) |
+| 场景叙事可视化 | 按日期、章节或镜头顺序讲述空间变化 | `scene.COMPONENTS` | [scene](../src/scene/index.mjs) | [scene/page.py](../scripts/mapdataflow/scene/page.py) |
+
+三个入口都提供 `createViz(target, {effect, data, ...options})`。由类别确定渲染目标和数据契约。以同一批航线为例，平面飞线用 `map.createViz`，球面弧线用 `globe.createViz`。如果要沿航线逐章解说，还需准备路线、章节和镜头，再用 `scene.createViz`。完整输入和方法见[类参考](class-reference.md)。
+
+`src/index.mjs` 汇总三个类别。组件标识使用小写连字符，公开类名把标识转换为大驼峰并以 `Viz` 结尾。相同标识可以跨类别复用。
 
 ```js
-import {COMPONENTS, map, globe, scene} from './assets/components/index.mjs';
+import {COMPONENTS, map, globe, scene, getCapabilities} from './src/index.mjs';
 
-Object.keys(COMPONENTS.globe); // ['flight', 'choropleth', 'spikes']
-COMPONENTS.map.flight === map.FlyLineViz;
-COMPONENTS.globe.flight === globe.GlobeFlightLayer;
-COMPONENTS.scene.story === scene.StoryTimelineLayer;
+COMPONENTS.map.flight === map.FlightViz;
+COMPONENTS.globe.flight === globe.FlightViz;
+COMPONENTS.scene.story === scene.StoryViz;
+
+const catalog = await getCapabilities();
+const effects = catalog.map.providers.amap.effects;
 ```
-
-`assets/components/index.mjs` 提供三类组件的总目录。作品可直接从所属类别导入。独立地图 HTML 按普通 GL 图层、MapLibre 特效和图商原生图层分别打包。普通 GL 页面仅在主效果或备选项使用加法叠加时包含对应渲染代码。
 
 ### 在浏览器中创建地图
 
-下面的 `host` 是有宽高的 DOM 容器，`data` 是已经确认 WGS84 的规范化点数据。省略图商时使用 MapLibre 和在线底图，无需传入密钥。
+`host` 是有宽高的 DOM 容器，`data` 是已确认 WGS84 的规范化点数据。省略图商时使用 MapLibre 和 OpenFreeMap，无需密钥，底图瓦片需要联网。
 
 ```js
-import {map} from './assets/components/index.mjs';
+import {map} from './src/index.mjs';
 
 const view = await map.createProviderMap(host, {data});
 const layer = map.createViz(view.map, {effect: 'points', data});
 await layer.ready;
 
-// 页面卸载时先释放图层，再释放地图。
 function dispose() {
   layer.destroy();
   view.destroy();
 }
 ```
 
-同一张地图需要切换多种普通图层时，用 `map.createVizSwitcher(view.map, data)`，调用 `await switcher.show({effect: 'points'})` 展示选定效果。自定义图商、地域和相机的参数见[图商接入](providers.md)。
+同一张地图需要切换多种普通图层时，用 `map.createVizSwitcher(view.map, data)`，再调用 `await switcher.show({effect: 'points'})`。指定其他图商时，先核对 [SDK、地域与坐标要求](providers.md)。创建原生图层时传递其所需的 `provider`、`SDK` 和 `region`。
 
 ## 图商和效果的组合
 
-业务类别与底图服务分别选择。`map.flight` 与 `globe.flight` 使用不同的数据和渲染目标。各生成入口按[同一份清单](../assets/providers/capabilities.json)判断具体效果与输出能否由所选服务实现。跨图商的能力范围见[图商接入](providers.md)。
-
-```text
-业务数据 + domain / effect / provider / output
-  → provider_config.py  校验请求、显式配置与能力清单
-  → coordinate_contract.py  核对坐标声明和目标地域
-  → 地图         map_input.py 或 effect_input.py
-      ├─ MapLibre、Mapbox        gl_html.py / map_effects.py
-      └─ 高德、百度、Google、腾讯  build_native_html.py
-  → 地球         build_globe_html.py / Globe.GL
-  → 场景叙事     行程、时间轴或镜头生成器
-  → 输出文件与验收状态
-```
+- `src/providers/` 负责 SDK 加载、地图生命周期、相机视野和目标坐标转换。`src/shared/` 提供 WGS84 检查、GL 底图与地图帧就绪判断。二者均独立于具体可视化组件。
+- `scripts/mapdataflow/providers.py` 按能力清单检查图商、效果、权重和输出形式。执行 `python3 scripts/list_providers.py --domain map` 可查看当前实现。只有显式传入配置文件或授权环境变量名时才读取对应凭据。
+- 图商选择与组件类别独立。未指定图商时使用该类别的默认服务。指定图商无法满足请求时返回诊断，保留原始选择和数据语义。真实浏览器、授权和瓦片加载按[验证边界](verification.md)分别检查。
 
 ### 统一 HTML 请求
 
-使用 `scripts/build_visual_html.py DATA --spec REQUEST.json --out OUTPUT.html`。省略 `domain` 时使用地图数据可视化。`output` 缺省为 `html`。视频仍由独立工程入口交付。下表中的每行分别是一个完整请求，数据文件由命令第一个参数传入。
+在 Skill 根目录执行以下命令。`DATA` 是业务数据文件，`REQUEST.json` 是生成配置。默认类别为 `map`，默认输出为 `html`。
+
+```bash
+python3 scripts/build_visual_html.py DATA --spec REQUEST.json --out OUTPUT.html
+```
 
 | 数据 | REQUEST.json |
 | --- | --- |
@@ -70,42 +65,36 @@ function dispose() {
 | 起终点 | `{"domain":"globe","effect":"flight","title":"全球航线"}` |
 | 故事章节 | `{"domain":"scene","effect":"story"}` |
 
-### 代码职责
-
-- `assets/providers/` 保存能力清单、浏览器 SDK 加载和商业地图页面模板。可执行 `python3 scripts/provider_config.py --domain map` 或调用 `await getCapabilities()` 查询。Python 生成器不自动扫描本地凭据。
-- `assets/basemaps/coordinates.mjs` 从原始要素派生目标坐标副本。GL 底图资源仍由 `assets/shared/basemap.mjs` 处理。通过 `map.createProviderMap` 创建地图并控制视角，`map.providerCrs` 按图商和地域确定显示坐标系。
-- `assets/components/map/index.mjs` 对外提供工厂。`gl.mjs` 实现九种标准 GL 组件，`effects.mjs` 注册四种 MapLibre 特效，`assets/renderers/provider-layer.mjs` 负责其他图商的投影、筛选、回调和重建。`assets/renderers/native.mjs` 实现点线面，计数热力复用 `assets/recipes/official-layers.mjs`。
-- 地图模板分别打包 GL 与商业地图所需代码。商业地图在浏览器端只请求当前服务的 SDK 和所需扩展。缺少凭据或地域时先显示配置提示。生成结果和浏览器验收分开记录。
-- `scene_plan.py` 在校验相机前解析用户选择。默认生成的未绑定镜头计划保留后续选择图商的机会，显式选择冲突时报告错误。
+[统一生成器](../scripts/mapdataflow/builder.py)检查输入输出路径、请求类别和底图选项，然后调用所选类别的 `build_from_spec`。各类别决定要加载的运行模块和 HTML 模板。页面生成后还需检查数据和画面。
 
 ## 从数据到作品
 
 ### 1. 地图数据可视化
 
-- `profile_geo.py` 分析字段与几何，按[选型指南](selection.md)确认指标、坐标和聚合规则。`scripts/build_visual_html.py` 统一受理页面请求，地图生成内部使用 `gl_html.py`、`build_native_html.py` 和 `map_effects.py`。`visual_bundle.py` 只为地图页面组装模块。
-- 从 `map/index.mjs` 调用 `createViz(mapInstance, {effect, data, ...options})`，同一数据上的兼容效果可用 `createVizSwitcher` 切换。公共接口包括 `ready`、`setData`、`setFilter`、`setTheme`、`inspect` 和 `destroy`。具体输入与图商范围见[地图组件清单](visualizations.md)。
-- 点线面复用 `assets/recipes/gl-layers.mjs`。`map/maplibre-effects.mjs` 负责飞线、呼吸点、雷达和蜂窝，`map/point-glow.mjs` 负责可选的散点加法叠加。MapLibre 可使用全部 13 个组件，Mapbox 适用范围见[类参考](class-reference.md)。高德、百度、腾讯、Google 的直接生成范围按[能力清单](../assets/providers/capabilities.json)判断。
+`scripts/profile_geo.py` 从 CSV、Excel、JSON 或 GeoJSON 提取字段、坐标和统计信息。数据读取、字段识别、几何检查和摘要位于 `scripts/mapdataflow/data/`。按[选型规则](selection.md)明确指标和聚合方式，再选择[地图组件](map-components.md)。
+
+`src/map/` 将公开组件和底层绘制分开。`gl-components.mjs` 提供九种标准 GL 组件，`maplibre-components.mjs` 提供飞线、呼吸点、雷达扫描和蜂窝。`provider-component.mjs` 管理其他图商的图层、筛选、拾取和销毁。`layers/` 下分别实现 GL、附加效果、原生图层和官方扩展。只有主效果或备选项要求加法叠加时，普通 GL 页面才引入对应渲染模块。
 
 ### 2. 地球数据可视化
 
-- `scripts/build_globe_html.py` 校验起终点、面或点数据，生成使用 Globe.GL 的独立页面。先用 `createGlobe(host, options)` 创建球体，再用 `createGlobeViz(globeInstance, {effect, data, ...options})` 挂载效果。输入见[地球组件](globe-effects.md)。
-- `flight` 使用弧线和端点，`choropleth` 使用面，`spikes` 使用点绘制指标柱。Globe.GL 的每个通道只保留最后写入的数据。飞线端点与指标柱共享点通道。图层销毁只清理自己仍持有的通道，球体自动旋转由所有图层共享。
+`globe.createGlobe(host, options)` 创建 Globe.GL 球体，`globe.createViz(globeInstance, {effect, data})` 挂载效果。`data.mjs`、`view.mjs`、`components.mjs` 分别处理数据、球体和图层。`flight` 用弧线和端点，`choropleth` 用面，`spikes` 用点绘制指标柱。飞线端点与指标柱共享点通道。图层销毁只释放自己仍持有的通道。输入和约束见[地球组件](globe-components.md)。
 
 ### 3. 场景叙事可视化
 
-| 标识 | 公开类 | 准备与生成 |
+| 效果 | 渲染目标 | 准备与生成 |
 | --- | --- | --- |
-| `itinerary` | `TravelItineraryLayer` | [行程](travel-itinerary.md) · `prepare_itinerary.py` → `build_itinerary_html.py` |
-| `story` | `StoryTimelineLayer` | [故事](story-timeline.md) · `prepare_story.py` → `build_story_html.py` |
-| `narrative` | `SceneNarrativeViz` | [镜头](scene-narrative.md) · `prepare_scene.py` → `build_scene_html.py` 或 `build_scene_video.py` |
+| `itinerary` | 已加载的 MapLibre 地图 | [行程](travel-itinerary.md) · `prepare_itinerary.py` → `build_itinerary_html.py` |
+| `story` | 已加载的 MapLibre 地图 | [时间轴](story-timeline.md) · `prepare_story.py` → `build_story_html.py` |
+| `narrative` | `scene.createSceneTarget` 创建的地图、静态图或三维场景 | [镜头](scene-narrative.md) · `prepare_scene.py` → `build_scene_html.py` 或 `build_scene_video.py` |
 
-行程和故事接收已加载的 MapLibre 实例。镜头叙事通过 `createSceneTarget` 适配地图、静态图片和 Cesium 等目标，按秒采样章节、路线进度和相机。Cesium 三维飞越归入镜头叙事。视频工程有两种入口。
+`src/scene/plan.mjs` 校验并采样场景计划，`target.mjs` 创建地图或三维场景，`narrative.mjs` 控制播放与回收。HTML 和视频共用采样逻辑。未绑定图商的镜头计划可在生成阶段选择服务，明确选择冲突时停止生成。
 
-- `build_scene_video.py` 复用 `scene.json` 和 `assets/video/`，与场景 HTML 共享采样逻辑。
-- `create_remotion_project.py` 保留原始 GeoJSON 属性，在 `assets/remotion/` 中按源时间编排。`assets/video-common/` 提供编译配置和渲染记录脚本，`assets/shared/map-frame.mjs` 负责等待地图帧就绪。`scripts/scene_runtime.py` 按工程复制独立运行所需的模块。视频依赖仅在工程中安装。详见[原生 Remotion 叙事](remotion-narratives.md)与[视频验收](video-export.md)。
+`templates/video/scene/` 使用已有镜头计划，`templates/video/geojson/` 按原始数据和观测时间编排。后者由 `scripts/build_geojson_video.py` 生成。能力清单用 `effects` 表示可视化组件，用 `videoTemplates` 区分两类视频输入。生成的工程分别以 `SceneComposition` 和 `GeoJSONComposition` 为入口，文件名、组件名和渲染命令中的标识保持一致。两类工程共用 `templates/video/shared/` 中的依赖、编译配置和渲染记录脚本。视频依赖只装在生成的工程里。详见[原生 Remotion 叙事](remotion-narratives.md)与[视频验收](video-export.md)。
 
 ## 维护边界
 
-1. 新增组件时，在所属类别内实现并注册，补齐相应生成器的输入校验、生命周期测试和[类参考](class-reference.md)。总目录直接引用三个注册表，避免重复维护类名。
-2. 跨组件的底图、颜色、主题和统计放在 `assets/shared/`。图商图层复用放在 `assets/recipes/`，坐标转换放在 `assets/basemaps/`，SDK 加载和地图视角控制放在 `assets/providers/`。底图风格、SDK 和输出格式均是独立配置。坐标声明由 `scripts/coordinate_contract.py` 和 `assets/shared/crs.mjs` 分别在生成和加载时校验。
-3. 源码中的示例中心按相同三类构建。`examples/maps/` 保留既有访问路径。修改生成器或组件后运行 `npm run examples:build` 和 `npm test`，检查页面可重建、公开接口、安装包完整及关键交互。示例与开发测试仅随源码提供。
+1. `src/` 存放可独立导入的 JavaScript 模块。新增组件时在所属类别实现并注册，补齐数据契约、图商能力、生命周期测试和文档。类别间共享的代码放在 `shared/` 或 `providers/`。
+2. `scripts/` 顶层仅存放 Python 命令。`scripts/mapdataflow/` 的实现可以被命令、示例和测试导入，内部模块不依赖命令行解析。
+3. `templates/html/` 存放页面骨架。生成器按入口解析本地模块的具名导入，依次内嵌依赖，每个模块只加入一次。视频工程按相同依赖关系复制源码。模板插值只执行一轮，数据中的占位符按原文保留。
+4. 源码仓库的 `assets/` 仅存静态资源。`examples/` 独立维护示例、数据和页面控制，公开页面保留 `examples/maps/` 路径。重建时运行 `npm run examples:build`。
+5. `package.json` 的 `files` 列出发布内容，安装器按同一清单复制 Skill 文件。`bin/` 只在安装时使用。运行 `npm test` 检查组件、生成结果、离线打包、安装和浏览器交互。示例与开发测试仅随源码提供。

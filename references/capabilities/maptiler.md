@@ -8,7 +8,7 @@
 | 影像背景 | 官方 `MapStyle.SATELLITE` / `HYBRID`，或明确授权的样式 URL | 用作地理上下文，不当成实时影像或补充用户业务事实。[卫星地图](https://docs.maptiler.com/sdk-js/examples/satellite-map/) |
 | 地形背景 | 官方 `terrain:true`、`terrainExaggeration`，或 `enableTerrain()` | 需要实际高程资源；夸张比例是视觉设置，不改变用户指标。[3D 地形](https://docs.maptiler.com/sdk-js/examples/3d-map/)、[地形开关](https://docs.maptiler.com/sdk-js/examples/map-terrain/) |
 | 用户路线、点与标签 | SDK GeoJSON source 与 line/circle/symbol 样式层 | 几何全部来自用户；按帧更新 source 和相机，不请求 Directions。 |
-| 视频叙事 | 本项目 `SceneNarrativeViz` 与可选 Remotion 工程 | 等待地图资源后逐帧采样；真实 Key 画面和 MP4 输出另验收。 |
+| 视频叙事 | 本项目 `NarrativeViz` 与可选 Remotion 工程 | 等待地图资源后逐帧采样；真实 Key 画面和 MP4 输出另验收。 |
 
 凭据放 `--config FILE` 或明确授权的 `--token-env NAME`，不写入场景数据、Skill、提交或截图日志。分享 HTML/源工程前移除 Key；保留 MapTiler 及数据资源要求的地图署名。
 

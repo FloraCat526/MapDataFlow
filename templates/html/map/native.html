@@ -1,0 +1,151 @@
+<!doctype html>
+<!-- __LICENSE__ -->
+<html lang="__LANG__" data-theme="__THEME__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{font:15px/1.55 system-ui,"PingFang SC",sans-serif;--surface:#fff;--ink:#152d3c;--quiet:#556675;--edge:#d7e1e7;--bg:#eaf0f3;--accent:#056ca5;color:var(--ink);background:var(--bg)}
+:root[data-theme=dark]{color-scheme:dark;--surface:#111f2d;--ink:#eff7fe;--quiet:#a5bdce;--edge:#304354;--bg:#0c1722;--accent:#7bd4fc}
+*{box-sizing:border-box}body{margin:0}#map{position:fixed;inset:0}
+aside{position:absolute;left:24px;top:24px;background:var(--surface);width:min(345px,calc(100vw - 48px));padding:22px;border:1px solid var(--edge);border-radius:18px;box-shadow:0 8px 34px #001b3421;max-height:calc(100dvh - 90px);overflow:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:650;color:var(--accent)}
+h1{margin:14px 0 6px;font-size:24px;line-height:1.3;overflow-wrap:anywhere}p,footer{font-size:13px;color:var(--quiet);overflow-wrap:anywhere;margin:8px 0}
+#legend{display:flex;gap:8px 14px;flex-wrap:wrap;font-size:13px}#legend i{display:inline-block;width:.72em;height:.72em;margin-right:6px;border-radius:50%}
+#detail{white-space:pre-line;overflow-wrap:anywhere}#status{font-size:13px;color:var(--accent)}
+form,#detail:not(:empty){margin-top:16px;padding-top:14px;border-top:1px solid var(--edge)}
+label{display:block;margin-bottom:12px;font-size:13px}button,input,select{border-radius:8px;color:inherit;font:inherit;border:1px solid var(--edge);background:var(--surface);padding:9px 11px}
+input,select{width:100%;margin-top:5px}button{cursor:pointer}button[type=submit]{color:var(--surface);background:var(--accent);width:100%;font-weight:650}header button{line-height:1;padding:6px 9px}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden],footer:empty{display:none!important}
+@media(max-width:640px){aside{top:12px;left:12px;width:calc(100vw - 24px);padding:16px;max-height:42dvh}aside:has(form:not([hidden])){max-height:85dvh}h1{font-size:20px}}
+</style>
+</head>
+<body>
+<div id="map" role="region" aria-label="__TITLE__"></div>
+<aside>
+  <header><span id="provider"></span><button id="toggle" aria-expanded="true" aria-controls="panel">−</button></header>
+  <section id="panel">
+    <h1>__TITLE__</h1>
+    <p id="description"></p>
+    <p id="count"></p>
+    <div id="legend"></div>
+    <div id="detail" aria-live="polite"></div>
+    <footer id="source"></footer>
+    <div id="status" role="status"></div>
+    <form hidden autocomplete="off">
+      <label id="key-row" hidden><span></span><input type="password" autocomplete="off" id="key" maxlength="512" pattern="[a-zA-Z0-9_.\-]+"></label>
+      <label id="region-row" hidden><span></span><select id="region"><option value=""></option><option value="mainland"></option><option value="overseas"></option></select></label>
+      <button type="submit"></button>
+      <p id="notice"></p>
+    </form>
+  </section>
+</aside>
+<script id="payload" type="application/json">__PAYLOAD__</script>
+<script type="module">
+__MODULE__
+
+const page = JSON.parse(document.getElementById('payload').textContent);
+const element = id => document.getElementById(id);
+const english = document.documentElement.lang === 'en';
+const textFor = (zh, en) => english ? en : zh;
+const form = document.querySelector('form');
+const statusLine = element('status');
+const setStatus = (state, message) => {
+  statusLine.dataset.state = state;
+  statusLine.textContent = message;
+};
+element('provider').textContent = 'MapDataFlow  /  ' + page.label;
+element('count').textContent = page.data.features.length.toLocaleString() + textFor(' 条记录', ' records');
+element('description').textContent = page.spec.description;
+element('source').textContent = page.spec.sourceLabel || '';
+element('toggle').onclick = () => {
+  const hidden = element('panel').hidden = !element('panel').hidden;
+  element('toggle').setAttribute('aria-expanded', String(!hidden));
+  element('toggle').textContent = hidden ? '+' : '−';
+};
+element('toggle').setAttribute('aria-label', textFor('展开或收起信息', 'Toggle details'));
+
+function legendFor(legend) {
+  const target = element('legend');
+  if (page.spec.effect === 'heatmap') {
+    target.textContent = textFor('密度按记录数计算', 'Density by record count');
+    return;
+  }
+  for (const entry of legend?.entries || []) {
+    const item = document.createElement('span');
+    const dot = document.createElement('i');
+    dot.style.background = entry.color;
+    const label = english && legend.type === 'constant' ? 'Features' : entry.label;
+    item.append(dot, label + (legend.by === 'value' && page.spec.unit ? ' ' + page.spec.unit : ''));
+    target.append(item);
+  }
+}
+function showFeature({items}) {
+  if (!items.length) return;
+  const {__viz: viz, details} = items[0].properties;
+  const lines = [viz.label || items[0].id, viz.category, viz.time];
+  if (viz.value != null) lines.push([viz.value,page.spec.unit].filter(v => v != null).join(' '));
+  for (const field of details) lines.push(field.label + ' · ' + (field.value ?? '—'));
+  element('detail').textContent = lines.filter(Boolean).join('\n');
+}
+
+let hostMap, layer, closed = false;
+function cleanUp() {
+  layer?.destroy();
+  hostMap?.destroy();
+  layer = hostMap = null;
+}
+window.addEventListener('pagehide', () => {closed = true; cleanUp();}, {once:true});
+async function start(config, region) {
+  form.hidden = true;
+  const {provider, data, spec, theme} = page;
+  setStatus('loading', textFor('正在加载地图…', 'Loading map…'));
+  try {
+    hostMap = await createNativeMap(element('map'), {provider, config, region, data, theme, effect: spec.effect});
+    if (closed) {cleanUp(); return;}
+    layer = createProviderViz(hostMap.map, {
+      provider, SDK:hostMap.SDK, region, data, spec, effect:spec.effect, theme, onPick:showFeature,
+    }, hostMap.projected);
+    const ready = await layer.ready;
+    if (closed) return;
+    if (ready === false) throw new Error('Layer unavailable');
+    legendFor(layer.legend);
+    setStatus('mounted', '');
+  } catch {
+    cleanUp();
+    setStatus('error', textFor('未能加载所选地图。请检查网络、浏览器 Key、来源域名和服务配置后刷新。','Could not load the selected map. Check the network, browser key, allowed origins and service settings, then reload.'));
+  }
+}
+if (page.missing.length) {
+  const needsKey = page.missing.includes('key');
+  form.hidden = false;
+  element('toggle').hidden = true;
+  setStatus(needsKey ? 'pending-key' : 'pending-configuration', textFor('补全配置后加载所选地图', 'Configure the selected map to continue'));
+  for (const field of page.missing) {
+    element(field + '-row').hidden = false;
+    element(field).required = true;
+  }
+  element('key-row').firstElementChild.textContent = page.label + textFor(' 浏览器端 Key', ' browser key');
+  element('region-row').firstElementChild.textContent = textFor('数据所在区域', 'Dataset region');
+  [textFor('请选择一个区域', 'Choose a region'),textFor('中国大陆', 'Mainland China'),textFor('境外', 'Outside mainland China')].forEach((label,i) => element('region').options[i].textContent = label);
+  form.querySelector('button').textContent = textFor('加载地图', 'Load map');
+  element('notice').textContent = textFor('仅使用已授权的浏览器 Key。输入值用于加载所选图商，不在本地保存。跨区域数据请先按坐标要求拆分。','Use an authorized browser key only. It is sent to the selected provider and is not stored here. Split mixed-region data before use.');
+  form.onsubmit = event => {
+    event.preventDefault();
+    const config = {...page.config};
+    if (needsKey) config.key = element('key').value.trim();
+    if (!config.key || config.key.startsWith('sk.')) {
+      setStatus('pending-key', textFor('请使用浏览器端 Key', 'Please use a browser key'));
+      return;
+    }
+    element('key').value = '';
+    element('toggle').hidden = false;
+    start(config, page.region || element('region').value || undefined);
+  };
+} else {
+  start(page.config, page.region);
+}
+</script>
+</body>
+</html>

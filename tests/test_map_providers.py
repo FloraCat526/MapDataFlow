@@ -1,18 +1,21 @@
 """Offline acceptance checks for provider selection and HTML generation."""
+
 import json
 import os
-from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from build_errors import BuildError
-from build_visual_html import build, VIZ_EFFECTS
-from provider_config import CATALOG, MAP_PROVIDERS, resolve_provider
+from mapdataflow.builder import build
+from mapdataflow.errors import BuildError
+from mapdataflow.map.page import MAP_EFFECTS
+from mapdataflow.providers import CATALOG, MAP_PROVIDERS, resolve_provider
 
 
 def fixture(effect):
@@ -25,10 +28,21 @@ def fixture(effect):
         kind, coords = 'LineString', [a, b]
     else:
         kind, coords = 'Point', a
-    return {'type': 'FeatureCollection', 'metadata': {'dataCrs': 'wgs84'}, 'features': [{
-        'type': 'Feature', 'id': 'record', 'geometry': {'type': kind, 'coordinates': coords},
-        'properties': {'private': 'DO_NOT_COPY', '__viz': {'label': '</script>', 'category': 'A', 'value': 2}},
-    }]}
+    return {
+        'type': 'FeatureCollection',
+        'metadata': {'dataCrs': 'wgs84'},
+        'features': [
+            {
+                'type': 'Feature',
+                'id': 'record',
+                'geometry': {'type': kind, 'coordinates': coords},
+                'properties': {
+                    'private': 'DO_NOT_COPY',
+                    '__viz': {'label': '</script>', 'category': 'A', 'value': 2},
+                },
+            }
+        ],
+    }
 
 
 class MapProviderTests(unittest.TestCase):
@@ -52,13 +66,18 @@ class MapProviderTests(unittest.TestCase):
             spec['weight'] = 'count'
         if effect == 'extrusion':
             spec['heightScale'] = 2
-        return build(self.write('data.json', fixture(effect)), self.write('spec.json', {**spec, **options}),
-                     self.folder / f'page-{self.serial}.html', provider=provider,
-                     config_path=self.write('runtime.json', config) if config is not None else None)
+        return build(
+            self.write('data.json', fixture(effect)),
+            self.write('spec.json', {**spec, **options}),
+            self.folder / f'page-{self.serial}.html',
+            provider=provider,
+            config_path=self.write('runtime.json', config) if config is not None else None,
+        )
 
     def test_dependency_selection_includes_alternative_renderers(self):
         def page(effect, **options):
             return Path(self.render(effect, **options)['html']).read_text(encoding='utf-8')
+
         for provider in ('mapbox', 'maplibre'):
             regular = page('points', provider=provider, locale='en')
             self.assertNotIn('class FlightLayer', regular)
@@ -66,12 +85,14 @@ class MapProviderTests(unittest.TestCase):
             self.assertNotIn('Expand地图', regular)
             self.assertIn('Zoom in on cluster', regular)
             self.assertIn('Basemap or data layer validation failed', regular)
-            layered = page('points', provider=provider, alternatives=[{'effect': 'points', 'blendMode': 'additive'}])
+            layered = page(
+                'points', provider=provider, alternatives=[{'effect': 'points', 'blendMode': 'additive'}]
+            )
             self.assertIn('function mountAdditivePoints', layered)
             self.assertNotIn('class FlightLayer', layered)
         pulse = page('pulse')
         self.assertIn('class PulsePointLayer', pulse)
-        self.assertNotIn('function mountRecipe', pulse)
+        self.assertNotIn('function mountGlLayer', pulse)
 
     def test_map_effects_share_output_and_basemap_handling(self):
         data = self.write('data.json', fixture('pulse'))
@@ -94,12 +115,12 @@ class MapProviderTests(unittest.TestCase):
     def test_omitted_and_explicit_provider_matrix(self):
         expected = {'maplibre': 13, 'mapbox': 9, 'amap': 6, 'baidu': 6, 'google': 5, 'tencent': 5}
         self.assertEqual(set(expected), set(MAP_PROVIDERS))
-        self.assertEqual(len(VIZ_EFFECTS), 13)
+        self.assertEqual(len(MAP_EFFECTS), 13)
         for requested in [None, *MAP_PROVIDERS]:
             selected = requested or 'maplibre'
             supported = CATALOG['map']['providers'][selected]['effects']
             self.assertEqual(len(supported), expected[selected])
-            for effect in VIZ_EFFECTS:
+            for effect in MAP_EFFECTS:
                 with self.subTest(provider=requested, effect=effect):
                     if effect not in supported:
                         with self.assertRaises(BuildError) as error:
@@ -120,7 +141,11 @@ class MapProviderTests(unittest.TestCase):
                         self.assertIn('api.mapbox.com/mapbox-gl-js/', document)
                     else:
                         self.assertNotIn('openfreemap.org', document)
-                        self.assertIn(f'"provider": "{selected}"', document)
+                        payload = re.search(r'<script id="payload"[^>]*>(.*?)</script>', document, re.S)
+                        self.assertIsNotNone(payload)
+                        request = json.loads(payload[1])
+                        self.assertEqual(request['provider'], selected)
+                        self.assertEqual(request['spec']['effect'], effect)
 
     def test_renderer_ownership_matches_additive_points(self):
         native = self.render('points')
@@ -133,12 +158,16 @@ class MapProviderTests(unittest.TestCase):
     def test_profiles_and_region_states(self):
         for effect in ('points', 'pulse'):
             self.assertEqual(self.render(effect, config={'provider': 'maplibre'})['provider'], 'maplibre')
-        chosen = self.render('points', 'amap', {'amap': {'key': 'synthetic'}, 'google': {'key': 'NOT_SELECTED'}})
+        chosen = self.render(
+            'points', 'amap', {'amap': {'key': 'synthetic'}, 'google': {'key': 'NOT_SELECTED'}}
+        )
         self.assertEqual(chosen['verification'], 'pending-configuration')
         self.assertEqual(chosen['missing'], ['region'])
         self.assertNotIn('NOT_SELECTED', Path(chosen['html']).read_text(encoding='utf-8'))
         for provider, crs in [('amap', 'gcj02'), ('baidu', 'bd09'), ('tencent', 'gcj02')]:
-            result = self.render('line', config={provider: {'key': 'synthetic', 'region': 'mainland'}}, opacity=.5)
+            result = self.render(
+                'line', config={provider: {'key': 'synthetic', 'region': 'mainland'}}, opacity=0.5
+            )
             self.assertEqual(result['targetCrs'], crs)
             self.assertEqual(result['verification'], 'pending-browser')
         for cfg in [{'provider': 'mapbox', 'token': 'pk.synthetic'}, {'mapbox': {'token': 'pk.synthetic'}}]:
