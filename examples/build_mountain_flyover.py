@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from shutil import copyfile
 import sys
+from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -71,14 +72,15 @@ def build_demo(out_dir=None):
                            'camera': {'from': poses[i], 'to': poses[i + 1], 'followRoute': False}}
                           for i, (identifier, title, text, location) in enumerate(chapters)]}
     scene_path = out / 'specs/mountain-flyover.scene.json'
-    config_path = out / 'specs/mountain-flyover.runtime.json'
     write_json(scene_path, scene)
-    write_json(config_path, {'timeout': 90000})
-    html_path = build(scene_path, out / 'maps/mountain-flyover.html', config_path=config_path, overwrite=True)
+    with TemporaryDirectory() as tmp:
+        config_path = Path(tmp) / 'runtime.json'
+        write_json(config_path, {'timeout': 90000})
+        html_path = build(scene_path, out / 'maps/mountain-flyover.html', config_path=config_path, overwrite=True)
+
     # The paused landing view is an overview. Only a user action activates the
     # original scene, through the public setData() API rather than internal state.
     overview = {**poses[0], 'zoom': 11.3}
-    write_json(out / 'specs/mountain-flyover.preview.json', overview)
     intro = '''const mountainPreviewCamera=__OVERVIEW__;
 const mountainPreviewData={...data,chapters:[{...data.chapters[0],start:0,end:data.duration,
  camera:{from:mountainPreviewCamera,to:mountainPreviewCamera,followRoute:false}}]};

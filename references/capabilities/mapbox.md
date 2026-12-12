@@ -1,8 +1,8 @@
 # Mapbox：数据可视化选型
 
-核查：2026-09-13，Mapbox GL JS 3.x 官方文档。锁定任务实际使用的 JS/CSS 版本；文档中的最新示例版本不等于任务实际版本。文末记录的是历史独立作品的验证范围，不是当前发布包的逐项验收。常用原生层的代码入口见 [配方说明](../mapbox-recipes.md)。
+本页适用于 Mapbox GL JS 3.x。固定项目实际使用的 JS 和 CSS 版本，并按该版本核对接口。常用原生层的代码入口见[配方说明](../mapbox-recipes.md)。
 
-2026-10-08 补充：统一页面可通过 `basemap` 选择授权卫星影像与官方 Terrain-DEM 地形，参数与生命周期见[底图配置](../basemaps.md)。镜头、章节、路线揭示和可选视频输出使用[场景叙事目标](../scene-narrative.md)，其真实 Token 与视频验收单独记录。
+通过 `basemap` 选择授权卫星影像与官方 Terrain-DEM 地形，参数与生命周期见[底图配置](../basemaps.md)。镜头、章节、路线揭示和可选视频输出见[场景叙事目标](../scene-narrative.md)。分别验证 Token 权限和视频输出。
 
 ## 能力与数据匹配
 
@@ -24,7 +24,7 @@
 ## 关键实现约束
 
 - 顺序是 source → layer → styles/events。数据更新优先更新 source；卸载先停动画与监听，移除依赖 source 的 layer，再删除 source。
-- **点击结果的业务 ID 要实测**：本 Skill 规范化输出使用字符串 Feature ID。本次 GL JS 3.28.1 实测，直接传顶层字符串 ID 时，拾取结果的 `feature.id` 未保留。可将稳定 ID 复制到无冲突的属性（例如 `viz_id`），为 GeoJSON source 设置 `promoteId:'viz_id'`；或从事件的该属性回查业务对象。不要用会随过滤/顺序变化的 `generateId` 数组序号代替业务 ID。非聚合点用业务 ID，聚合展开仍用 `properties.cluster_id`。[GeoJSON source 规范](https://docs.mapbox.com/style-spec/reference/sources/#geojson-promoteId)
+- **核对拾取结果的业务 ID**。本 Skill 使用字符串 Feature ID，拾取时需确认 `feature.id` 是否保留原值。可将稳定 ID 复制到无冲突的属性（如 `viz_id`），为 GeoJSON source 设置 `promoteId: 'viz_id'`，或通过事件中的该属性回查业务对象。`generateId` 生成的数组序号可能随过滤或排序变化。非聚合点使用业务 ID，聚合展开使用 `properties.cluster_id`。参见 [GeoJSON source 规范](https://docs.mapbox.com/style-spec/reference/sources/#geojson-promoteId)。
 - 统一统计与阈值保存于业务层；表达式不让 `null` 自动变 0。点半径、线路宽度、柱高度的单位分别处理。
 - 地图 style、projection、terrain、pitch 会影响自定义图层和绘制顺序；标准底图的 slot 与旧样式的 beforeId 不是同一约定。查目标样式文档后实现，不固定插到猜测的图层 ID。
 - 原生 `heatmap` 是二维密度着色，不因地图俯仰就变成 3D 热力曲面。高度场应单独选型，保留二维热力备选。
@@ -35,11 +35,11 @@
 
 接入与切换生命周期见 [公共接入约定](../providers.md)，方案记录见 [匹配规则](../selection.md)。
 
-实测补充（2026-09-13）：使用 NEA 新加坡小贩中心的完整 129 个位置，按熟食摊位数生成独立作品，已运行原生 circle 气泡、GeoJSON cluster/symbol 与 weighted heatmap；4 个真实零值保留。该案例证明上述路线在本次 GL JS 3.28.1 / Token / 浏览器组合下可运行，不代表所有能力或大规模数据性能已验证。
+## 数据与视野检查
 
-实测补充（2026-09-13，多几何案例）：190 条 INGV 地震事件通过恒定权重 1 的原生 heatmap / circle；89 段 NParks 连道通过原生分类 line 与模糊光晕；7,896 个 ISTAT 市镇面通过 fill / line 地区归属和派生面积固定五分位设色。逐一核对源几何，保留 336 个 MultiPolygon 和 56 个内环，并实测 Monreale 内环留空及其周围面可拾取。三例共 41 项端到端与 4 项专项检查通过。范围仍为 GL JS 3.28.1 / 本地 Chrome / 固定数据快照；不代表各家地图互切、任意文件或百万级性能已验证。
-
-跨地图视野实测补充（2026-09-13）：Mapbox→百度→Mapbox 的 89 段新加坡连道验收发现，fitBounds 的 padding 残留及恢复视野时过低的 maxZoom 会改变范围。临时适配可用 `retainPadding:false`，恢复范围不要复用查看单条记录的缩放上限；真实互切需核对中心与跨度，并对不同投影保留合理精度边界。[CameraOptions](https://docs.mapbox.com/mapbox-gl-js/api/properties/#cameraoptions)。本次修正后的原生路线案例完成 12 项检查，不代表其他作品的互切路径已复验。
+- 区分真实零值和缺失值。按事件计数的热力图使用恒定权重 1，按指标加权时保留零值。跨时间或区域比较时固定色域和分级阈值。
+- 对照源几何检查 `MultiPolygon` 的各个部分和内环，确认孔洞留空、周围面可拾取。
+- 临时调用 `fitBounds` 时可设置 `retainPadding: false`，避免边距影响后续镜头。恢复全局视野时移除单条记录的 `maxZoom` 限制。跨图商切换后核对中心与地理跨度，并考虑投影差异。参见 [CameraOptions](https://docs.mapbox.com/mapbox-gl-js/api/properties/#cameraoptions)。
 
 ## 散点柔光与加法叠加
 

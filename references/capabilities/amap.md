@@ -1,6 +1,6 @@
 # 高德：JSAPI 与 Loca 可视化选型
 
-核查：2026-09-13。基础采用 AMap JSAPI 2.0；高级路线采用 **Loca 2.x 官方扩展**，不是全部内置在 AMap 中。Loca 1.x 与 2.x 不混用；锁定实际 SDK 与 Loca 小版本，真实 Key 的本地国内底图与海外权限检查见文末；Loca 各层尚未逐项验收。[版本关系与接入](https://developer.amap.com/api/loca-v2/intro)
+基础地图使用 AMap JSAPI 2.0，高级可视化可按需加载 **Loca 2.x 官方扩展**。固定 SDK 和 Loca 小版本，避免混用 Loca 1.x 接口。每种组合需在目标环境单独验证。[版本关系与接入](https://developer.amap.com/api/loca-v2/intro)
 
 ## 能力与数据匹配
 
@@ -39,13 +39,10 @@
 
 如果用户只需少量标注或纯二维比较，基础覆盖物即可。若 Loca 不可用，按 [能力索引](index.md) 的降级约定改用公开基础层或共同二维实现，明确失去的动画/3D 能力。安全密钥与其他加载信息见 [公共接入约定](../providers.md)。
 
-## 海外数据的接入门槛与实测
+## 海外底图与权限检查
 
-- 使用包内适配器时，将布尔值 `showOversea: true` 放入传给 `map.createProviderMap(host, {provider: 'amap', config, region: 'overseas', data})` 的运行配置；适配器会转交给 `AMap.Map`，默认保持关闭。
-- 新加坡、意大利等海外案例，除 JSAPI Key 和安全配置外，还需世界地图能力。创建 `AMap.Map` 时显式设置 `showOversea:true`；这只是启用开关，不会给 Key 自动开通权限。官方将世界地图列为高级能力，通过工单申请：[世界地图指南](https://lbs.amap.com/api/javascript-api-v2/guide/map/world-map)。官方页面的完整示例可核对 `showOversea` 参数。
-- **`complete` 不代表底图可用**：2026-09-13 使用用户提供的 Key / securityJsCode，本地 JSAPI 2.0 的北京底图实际显示道路与标注；新加坡未开 `showOversea` 时仅显示网格，但仍触发 `complete`，且 89 条原生 Polyline 可画。开启后 SDK 返回 `FlyDataAuthTask error: INSUFFICIENT_PRIVILEGES`，因此这组 Key 未通过海外底图验收。不能把“覆盖物可见 + complete”记成地图成功。
-- 此情况下保持已有供应商的可用结果，报告海外能力未获准；不要把新加坡数据移动到中国、伪造背景、或把空网格当成海外地图。Key 获得权限后，再验收海外真实底图和 A→B→A 状态保留。
-- 本次只确认国内底图可用与海外权限不足；没有据此验证 Loca 热力/面层、国内业务坐标转换，或多供应商切换。安全配置只保存在项目外的本地开发配置中。
-
+- 使用 `map.createProviderMap(host, {provider: 'amap', config, region: 'overseas', data})` 时，显式设置 `config.showOversea = true`。适配器将该选项传给 `AMap.Map`，默认关闭。还需为 Key 单独申请世界地图权限，详见[世界地图指南](https://lbs.amap.com/api/javascript-api-v2/guide/map/world-map)。
+- 收到 `complete` 事件且覆盖物可见时，仍需检查目标区域的道路与标注，排除底图只有空网格的情况。
+- 遇到 `INSUFFICIENT_PRIVILEGES` 时，提示海外底图权限不足，保留当前可用的地图和原始坐标。开通权限后，分别验证海外底图、所用 Loca 图层及切换图商后返回原图时的状态恢复。
 
 基础点线面与计数热力可使用 [官方扩展配方](../official-recipes.md)，包含坐标契约、固定色域、筛选和销毁；具体 SDK 组合仍按本页验收。

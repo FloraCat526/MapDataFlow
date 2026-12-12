@@ -83,7 +83,7 @@ The [deck.gl highway example](https://deck.gl/examples/geojson-layer-paths) attr
 
 - **球面飞线** `maps/globe-flights.html` 复用 `data/flights.json` 的 125 条从新加坡出发的历史机场连接；来源、2014 年数据时效及 ODbL / DbCL 条件同上。颜色表示目的地洲，弧高与流光不表示实际航迹、航班频次或速度。
 - **球面区域设色** `data/globe-countries.geojson`：177 个国家或地区的边界来自 [Natural Earth 1:110m Admin 0](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/)，公共领域；按 ISO3 关联 [World Bank WDI 2024 年总人口 SP.POP.TOTL](https://data.worldbank.org/indicator/SP.POP.TOTL)。169 个区域有值，8 个保持 `null`，未以零填充或编造。World Bank 指标遵循其[开放数据使用条款](https://www.worldbank.org/ext/en/legal/terms-conditions/datasets)，通常为 CC BY 4.0。边界是小比例尺示意，不用于法定边界或面积测量。颜色采用对数映射，代表人口总量，不是密度；不同国家统计口径差异不由本示例修正。
-- **球面棱柱** `data/globe-quakes.geojson`：从桌面上保存的 [USGS 全球月度 GeoJSON 快照](https://earthquake.usgs.gov/earthquakes/feed/)筛选震级 **M ≥ 4.5** 的 591 条事件，输入文件实际有 10,807 个 Feature，源元数据生成时间为 **2026-09-15 02:05:01 UTC**。只保留事件 ID、坐标、地名、震级和时间；USGS 数据为[美国政府公共领域资料](https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs)。不同震级类型未统一；柱高按视觉比例缩放，不是震源深度、海拔或影响范围。示例不是实时监测。
+- **球面棱柱** `data/globe-quakes.geojson`：数据来自 [USGS 全球月度 GeoJSON 快照](https://earthquake.usgs.gov/earthquakes/feed/)，生成时间为 **2026-09-15 02:05:01 UTC**。从 10,807 条记录中筛选出震级 **M ≥ 4.5** 的 591 条事件。只保留事件 ID、坐标、地名、震级和时间；USGS 数据为[美国政府公共领域资料](https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs)。不同震级类型未统一；柱高按视觉比例缩放，不是震源深度、海拔或影响范围。示例不是实时监测。
 
 ## 新加坡两日漫游
 

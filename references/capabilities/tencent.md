@@ -1,6 +1,6 @@
 # 腾讯地图：TMap GL 与 visualization 选型
 
-核查：2026-09-13。依据腾讯位置服务官网可视化 API 概述、类参考及 JSAPI GL 文档；官方网页由动态/服务端状态提供正文，本次读取了公开 HTML 中的文档内容。未用真实 Key 验收。
+本页依据腾讯位置服务 JSAPI GL 文档和 visualization 类参考提供选型建议。实际可用范围取决于 SDK 版本、扩展加载和 Key 授权，需在目标环境逐层验证。
 
 **加载 TMap GL 不等于已经加载 visualization。** 按官方方式请求 `libraries=visualization`，记录实际版本与需要的附加库；不要把旧 `qq.maps` API 与 TMap GL 混用。[概述](https://lbs.qq.com/webApi/visualizationApi/visualizationGuide/visualizationOverview)、[入门](https://lbs.qq.com/webApi/visualizationApi/visualizationGuide/visualizationBasic)
 
