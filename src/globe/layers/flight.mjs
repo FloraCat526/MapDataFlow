@@ -231,7 +231,21 @@ function routeMesh(layer, style, arcs, three) {
     batch.row = arcs[index].row;
     hits.push({ object: mesh, distance: closest, point: point.clone(), index });
   };
-  return batch;
+  // Fit the actual route centerlines in the initial camera frame. Coordinates are in
+  // globe radii. A point fits horizontally when distance - z >= abs(x) * scaleX.
+  function fitDistance(eye, scaleX, scaleY) {
+    const view = new three.Matrix4().lookAt(eye, new three.Vector3(), new three.Vector3(0, 1, 0)).transpose();
+    const vertex = new three.Vector3();
+    let distance = 0;
+    // The two sides of the shader ribbon share each centerline position.
+    for (let i = 0; i < path.count; i += 2) {
+      vertex.fromBufferAttribute(path, i).applyMatrix4(view);
+      const extent = Math.max(Math.abs(vertex.x) * scaleX, Math.abs(vertex.y) * scaleY);
+      distance = Math.max(distance, vertex.z + extent);
+    }
+    return distance / radius;
+  }
+  return { batch, fitDistance };
 }
 
 export function drawFlights(layer, { style, rows, encode, three }) {
@@ -266,7 +280,8 @@ export function drawFlights(layer, { style, rows, encode, three }) {
       });
     }
   }
-  const custom = [routeMesh(layer, style, arcs, three)];
+  const { batch, fitDistance } = routeMesh(layer, style, arcs, three);
+  const custom = [batch];
   if (endpoints.size) custom.push(pointCloud(layer, style, [...endpoints.values()], three));
-  return { custom, categoryColors };
+  return { custom, categoryColors, fitDistance };
 }

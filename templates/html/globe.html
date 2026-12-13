@@ -167,21 +167,32 @@ try {
   const mobile = () => innerWidth <= 700;
   const panel = document.querySelector('.panel');
   let outerRadius = 1;
+  const flightFits = [];
   const layout = () => {
     const small = mobile();
-    const left = small ? 0 : panel.getBoundingClientRect().right + 30;
+    const bounds = panel.getBoundingClientRect();
+    const left = small ? 0 : bounds.right + 30;
+    const stageHeight = small ? Math.min(innerHeight * 0.6, bounds.top) : innerHeight;
     const size = small
-      ? Math.min(innerWidth * 0.89, innerHeight * 0.48)
+      ? Math.min(innerWidth * 0.89, innerHeight * 0.48, stageHeight - 30)
       : Math.min(innerWidth - left - 40, innerHeight * 0.86);
-    const shift = small ? [0, -innerHeight * 0.2] : [Math.min(left / 2, innerWidth * 0.22), -8];
+    const shift = small
+      ? [0, (stageHeight - innerHeight) / 2]
+      : [Math.min(left / 2, innerWidth * 0.22), -8];
     // Fit both the sphere and its tallest rotating marks. Keep the camera still during the rise.
     const halfFov = ((instance?.camera().fov ?? 50) * Math.PI) / 360;
-    const distance = (diameter) => Math.hypot(1, innerHeight / (Math.max(1, diameter) * Math.tan(halfFov)));
-    const room = small
-      ? Math.min(innerWidth * 0.92, innerHeight * 0.51)
-      : Math.min(innerWidth - left - 16, innerHeight * 0.94);
-    const fit = Math.max(distance(size), outerRadius * distance(room)) - 1;
-    return { shift, altitude: Math.max(center[2], fit) };
+    const scale = (span) => innerHeight / (Math.max(1, span) * Math.tan(halfFov));
+    const width = small ? innerWidth * 0.92 : innerWidth - left - 16;
+    const height = small ? Math.min(innerHeight * 0.51, stageHeight - 24) : innerHeight * 0.94;
+    let distance = Math.max(
+      Math.hypot(1, scale(size)),
+      outerRadius * Math.hypot(1, scale(Math.min(width, height)))
+    );
+    if (flightFits.length) {
+      const eye = instance.getCoords(center[0], center[1], 0);
+      for (const fit of flightFits) distance = Math.max(distance, fit(eye, scale(width), scale(height)));
+    }
+    return { shift, altitude: Math.max(center[2], distance - 1) };
   };
   const initial = () => ({ lat: center[0], lng: center[1], altitude: layout().altitude });
   const host = document.getElementById('globe');
@@ -212,6 +223,7 @@ try {
         detail.textContent = layer.describe(row);
       },
     });
+    if (layer.packet.fitDistance) flightFits.push(layer.packet.fitDistance);
     const { height, altitude = 0 } = layer.style;
     if (height != null) {
       const top = Array.isArray(height) ? Math.max(...height) : height;

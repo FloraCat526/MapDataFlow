@@ -133,6 +133,42 @@ test('flight layers keep every origin, aggregate by ID and isolate updates and c
   assert.deepEqual(globe.customLayerData(), []);
 });
 
+test('the initial flight view fits the sampled arcs in both narrow and wide viewports', () => {
+  const globe = fakeGlobe();
+  const layer = createViz(globe, {
+    effect: 'flight',
+    data: [
+      { source: [-120, 18], target: [-35, 36] },
+      { source: [100, 7], target: [-171, -45] },
+    ],
+    style: { arcScale: 0.42 },
+  });
+  const radius = globe.getGlobeRadius();
+  const position = layer.packet.custom[0].object.geometry.getAttribute('position');
+  for (const [width, height, lat, lng] of [
+    [320, 620, 16, 103],
+    [1280, 820, 38, -55],
+  ]) {
+    const camera = new three.PerspectiveCamera(50, width / height, 1, 10000);
+    const eye = globe.getCoords(lat, lng);
+    const scaleY = camera.projectionMatrix.elements[5];
+    const scaleX = camera.projectionMatrix.elements[0];
+    const distance = layer.packet.fitDistance(eye, scaleX, scaleY);
+    camera.position.copy(eye).setLength(distance * radius);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const v = new three.Vector3();
+    let max = 0;
+    for (let i = 0; i < position.count; i += 2) {
+      v.fromBufferAttribute(position, i).project(camera);
+      max = Math.max(max, Math.abs(v.x), Math.abs(v.y));
+    }
+    // The outermost point fits exactly, with no wasted space from a bounding sphere.
+    assert.ok(Math.abs(1 - max) < 1e-6);
+  }
+  layer.destroy();
+});
+
 test('rejected updates are atomic and accessors receive the original filtered feature', () => {
   const globe = fakeGlobe();
   const events = routes.map(({ id, source, people }) => ({
