@@ -35,11 +35,11 @@ MapDataFlow 是用于 **Codex、Claude Code 等 Agent 的地理数据可视化 S
 
 ## 先体验一张地图
 
-仓库附带 12 个可运行 HTML 示例，默认示例中心按**地图数据可视化、地球数据可视化、场景叙事可视化**三类浏览：
+仓库附带 11 个可运行 HTML 示例，默认示例中心按**地图数据可视化、地球数据可视化、场景叙事可视化**三类浏览：
 
 | 类别 | 代表数据 | 可视化与交互 |
 | --- | --- | --- |
-| 地图数据可视化 | 新加坡发光散点、私人住宅、历史航空飞线、出租车快照；美国公路历史事故、意大利及周边地震事件 | 柔光与颜色叠加、区域设色与 3D、飞线、指标线、呼吸点、分时热力、深色地图 / 卫星图切换 |
+| 地图数据可视化 | 新加坡私人住宅、历史航空飞线、出租车快照；美国公路历史事故、意大利及周边地震事件 | 区域设色与 3D、飞线、指标线、呼吸点、分时热力、深色地图 / 卫星图切换 |
 | 地球数据可视化 | 全球航空连接、人口、地震 | 点阵地球飞线、区域设色、热力图与热力柱叠加 |
 | 场景叙事可视化 | 新加坡两日漫游、六章节故事、阿尔卑斯山地飞越 | 日期切换与地点详情；时间轴播放与轨迹展开；真实地形与 24 秒四章节镜头 |
 
@@ -257,7 +257,7 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 
 | | |
 | --- | --- |
-| **[新加坡发光散点](examples/maps/point-glow.html)**<br>![新加坡发光散点](examples/assets/thumbnails/point-glow.jpg) | **[新加坡住宅 · 3D](examples/maps/housing.html)**<br>![新加坡住宅三维地图](examples/assets/thumbnails/housing.jpg) |
+| **[新加坡出租车快照](examples/maps/taxis.html)**<br>![新加坡出租车快照](examples/assets/thumbnails/taxis.jpg) | **[新加坡住宅 · 3D](examples/maps/housing.html)**<br>![新加坡住宅三维地图](examples/assets/thumbnails/housing.jpg) |
 | **[新加坡历史航线 · 飞线](examples/maps/flights.html)**<br>![新加坡历史航线地图](examples/assets/thumbnails/flights.jpg) | **[意大利地震 · 波纹](examples/maps/quakes.html)**<br>![意大利地震地图](examples/assets/thumbnails/quakes.jpg) |
 
 <details>
@@ -293,7 +293,7 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 
 ### 组件入口
 
-[组件总目录](src/index.mjs) 按类别导出 **28 个可复用组件**。示例中心从中选取部分能力组成 12 个作品，单个作品可以使用多个组件。
+[组件总目录](src/index.mjs) 按类别导出 **28 个可复用组件**。示例中心从中选取部分能力组成 11 个作品，单个作品可以使用多个组件。
 
 | 类别 | 组件数 | JavaScript 入口 | `domain` | `effect` 示例 |
 | --- | ---: | --- | --- | --- |

@@ -49,6 +49,10 @@ class GalleryTests(unittest.TestCase):
         gallery = ROOT / 'examples'
         links.feed((gallery / 'index.html').read_text(encoding='utf-8'))
         self.assertEqual(set(links.groups), {'map', 'globe', 'scene'})
+        self.assertCountEqual(
+            (path.relative_to(gallery).as_posix() for path in (gallery / 'maps').glob('*.html')),
+            (page for pages in links.groups.values() for page in pages),
+        )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             output = root / 'examples'

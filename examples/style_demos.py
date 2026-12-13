@@ -4,7 +4,6 @@ import re
 from pathlib import Path
 
 LINK = '<link rel="stylesheet" href="../css/demo-panels.css">'
-STANDARD = {'housing', 'point-glow'}
 
 
 def apply_demo_styles(root: Path, *, page_names=None):
@@ -17,7 +16,7 @@ def apply_demo_styles(root: Path, *, page_names=None):
             continue
         kind = (
             'standard'
-            if name in STANDARD
+            if name == 'housing'
             else 'globe'
             if name.startswith('globe-')
             else 'itinerary'

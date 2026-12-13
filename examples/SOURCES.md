@@ -12,7 +12,7 @@
 - 颜色分级 50 / 150 / 300 / 600 / 1000 套用于视觉比较，无政策等级含义。3D 高度为 0.6 米/套，不是实测楼高。未出现的网格不等于已核实为零；方格不是建筑轮廓或行政边界。
 - 上游网格 JSON SHA-256：`a5185c644f043ca7b1b0f3a574756d5d0ea6a807ccd8486a624c19fbeea70a0d`。
 
-## 新加坡出租车快照与发光散点
+## 新加坡出租车快照
 
 Source: [LTA Taxi Availability](https://data.gov.sg/datasets/d_e25662f1a062dd046453926aa284ba64/view), accessed 2026-09-11, under the [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence). Contains information from LTA; this example is not endorsed by LTA.
 
@@ -26,7 +26,7 @@ API returns a MultiPoint geometry and taxi_count; the script verifies agreement,
 
 This shows available taxis at the recorded time, not all taxis, passenger demand, orders, or live availability. Heat colors express relative screen-space density, not a calibrated number of taxis per square kilometre.
 
-原始查询：`https://api.data.gov.sg/v1/transport/taxi-availability?date_time=2026-09-10T08:00:00`（将 08 替换为 14 和 20 获取另两份快照）。`data/taxis.json` 保存这三个规范化快照；发光散点示例复用晚间的 2,605 个位置，未新增或移动点。柔光与颜色加法叠加的亮度受像素半径、缩放和点重叠影响，不是实测亮度或人口密度。
+原始查询：`https://api.data.gov.sg/v1/transport/taxi-availability?date_time=2026-09-10T08:00:00`（将 08 替换为 14 和 20 获取另两份快照）。`data/taxis.json` 保存这三个规范化快照。
 
 The GeoJSON metadata preserves request URLs, exact observation timestamps, counts and input SHA-256 hashes.
 

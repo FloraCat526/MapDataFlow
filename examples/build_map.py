@@ -1,8 +1,6 @@
 """Map gallery pages. Some demos add presentation-only controls to a generated map."""
 
 import html
-import json
-import tempfile
 from pathlib import Path
 
 from mapdataflow.builder import build as build_visual
@@ -109,57 +107,8 @@ def build_housing():
     )
 
 
-def build_point_glow():
-    taxis = json.loads((ROOT / 'data/taxis.json').read_text(encoding='utf-8'))
-    snapshot = [f for f in taxis['features'] if f['properties']['snapshot'] == '20']
-    point_data = {
-        'type': 'FeatureCollection',
-        'metadata': {**taxis['metadata'], 'source': {'url': taxis['metadata']['source']}, 'dataCrs': 'wgs84'},
-        'features': [
-            {
-                **feature,
-                'id': f'taxi-20-{feature["properties"]["recordIndex"]}',
-                'properties': {
-                    '__viz': {
-                        'label': '出租车位置',
-                        'category': None,
-                        'value': None,
-                        'time': '2026-09-10T19:59:49+08:00',
-                    }
-                },
-            }
-            for feature in snapshot
-        ],
-    }
-    base = {
-        'effect': 'points',
-        'title': '新加坡 · 发光散点',
-        'description': '单个晚间快照的可用出租车位置；叠加亮度表示屏幕上点的重叠，不代表订单或需求。',
-        'sourceLabel': 'LTA / data.gov.sg · Singapore Open Data Licence 1.0',
-        'color': '#38bdf8',
-        'pointRadius': 2,
-        'opacity': 0.5,
-    }
-    glow = {**base, 'glow': True, 'glowRadius': 5, 'glowIntensity': 0.18}
-    spec = {
-        **glow,
-        'blendMode': 'additive',
-        'alternatives': [
-            {**glow, 'title': '新加坡 · 柔光散点'},
-            {**base, 'title': '新加坡 · 普通散点'},
-        ],
-    }
-    with tempfile.TemporaryDirectory() as temp:
-        data_path = Path(temp) / 'points.geojson'
-        spec_path = Path(temp) / 'spec.json'
-        data_path.write_text(json.dumps(point_data), encoding='utf-8')
-        spec_path.write_text(json.dumps(spec, ensure_ascii=False), encoding='utf-8')
-        build_visual(data_path, spec_path, ROOT / 'maps/point-glow.html', overwrite=True)
-
-
 def build():
     build_housing()
-    build_point_glow()
     modules = bundle_modules(
         ROOT.parent, ['shared/basemap.mjs', 'map/effects.mjs', 'map/gl-components.mjs', 'map/view-model.mjs']
     )
@@ -171,4 +120,4 @@ export const createViz = (map, options) => instantiateViz(galleryComponents, map
 """,
         encoding='utf-8',
     )
-    return ['housing', 'point-glow', *(build_case(key).stem for key, *_ in CASES)]
+    return ['housing', *(build_case(key).stem for key, *_ in CASES)]
