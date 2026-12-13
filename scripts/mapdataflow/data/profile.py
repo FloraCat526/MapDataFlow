@@ -4,8 +4,19 @@ import hashlib
 import json
 from collections import Counter
 
-from mapdataflow.data.fields import inspect_fields, missing, number, parse_time, safe_json
-from mapdataflow.data.geometry import area_km2, geometry_parts, spatial_summary, validate_geometry
+from mapdataflow.data.fields import (
+    inspect_fields,
+    missing,
+    number,
+    parse_time,
+    safe_json,
+)
+from mapdataflow.data.geometry import (
+    area_km2,
+    geometry_parts,
+    spatial_summary,
+    validate_geometry,
+)
 from mapdataflow.data.source import declared_crs, load_input, normalize_crs
 
 
@@ -35,24 +46,32 @@ def visualization_candidates(features, roles, part_counts, duplicate_locations):
         return 'eligible', [], nums
 
     if part_counts['Point']:
-        if roles['category']:
-            add(
-                'category-points',
-                'eligible',
-                'Use points with colorBy category; colors identify categories, not magnitude.',
-            )
         add(
             'points',
             'eligible',
-            'Equal-size locations; no numeric metric required. This list is not a ranking.',
+            'Show locations. Use colorBy category for groups or value for a measured indicator.',
         )
         status, requires, values = metric_state('Point')
         add(
-            'point-color',
-            status,
-            'Map a confirmed intensity, rate or signed change to color; units determine the scale.',
-            requires,
+            'column',
+            'needs-transform' if values and min(values) < 0 else status,
+            'One column per point requires a comparable, nonnegative value and a height scale.',
+            ['nonnegative-measure'] if values and min(values) < 0 else requires,
         )
+        for effect in ('grid', 'hexagon', 'heat-surface'):
+            add(
+                effect,
+                'needs-transform',
+                'Confirm regional extent, aggregation and distance scale.',
+                ['regional-extent', 'metric-or-count', 'spatial-scale'],
+            )
+        if roles['time']:
+            add(
+                'track',
+                'needs-transform',
+                'Group observations by entity with distinct timestamps.',
+                ['entity-id', 'verified-timestamps'],
+            )
         if values and min(values) < 0:
             status, requires = 'needs-transform', ['explicit-absolute-value-with-sign-encoding']
         add(
@@ -76,29 +95,35 @@ def visualization_candidates(features, roles, part_counts, duplicate_locations):
             ['confirm-count-grain-or-nonnegative-contribution'],
         )
         add(
-            'breathing-points',
+            'pulse',
             'needs-transform',
             "Optional emphasis for selected events or the user's visual preference; not a default analytical recommendation.",
             ['confirm-emphasis-meaning'],
         )
     if part_counts['LineString']:
         add(
-            'route-lines',
+            'line',
             'eligible',
             'Render existing vertices; distinguish actual paths from OD relations and do not invent direction or timestamps.',
         )
+        add(
+            'flow',
+            'needs-transform',
+            'Animate the direction of an existing line. Verify vertex order.',
+            ['confirm-direction'],
+        )
     if part_counts['Polygon']:
         add(
-            'area-fill',
+            'fill',
             'eligible',
             'Show known areas with constant or category fill; color must not imply a numeric metric.',
         )
-        status, requires, _ = metric_state('Polygon')
+        status, requires, values = metric_state('Polygon')
         add(
-            'choropleth',
-            status,
-            'Use a meaningful area measure; rates require denominator-aware aggregation, and null remains missing.',
-            requires,
+            'extrusion',
+            'needs-transform' if values and min(values) < 0 else status,
+            'Raise polygons by a nonnegative metric. Use fill and colorBy value for signed changes.',
+            ['nonnegative-measure'] if values and min(values) < 0 else requires,
         )
     for role in ('category', 'time'):
         if roles[role]:
@@ -150,13 +175,15 @@ def profile(
     source['sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
     warnings = []
     props = [
-        r.get('properties') or {} if source['format'] == 'geojson' and isinstance(r, dict) else r for r in rows
+        r.get('properties') or {} if source['format'] == 'geojson' and isinstance(r, dict) else r
+        for r in rows
     ]
     stats, candidates = inspect_fields(
         props, decimal_separator, thousands_separator, time_unit, fields.get('time'), number_format_fields
     )
     if number_format_fields is not None and (
-        not isinstance(number_format_fields, (list, tuple)) or any(f not in stats for f in number_format_fields)
+        not isinstance(number_format_fields, (list, tuple))
+        or any(f not in stats for f in number_format_fields)
     ):
         raise ValueError('Each --number-format-field must name an existing column.')
 

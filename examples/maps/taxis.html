@@ -25,5 +25,5 @@ SOFTWARE.
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script><link rel="stylesheet" href="../css/demo-panels.css"></head>
 <body><div id="map"></div>
 <section class="panel"><button id="collapse">收起</button><h1>新加坡出租车快照</h1><div class="body"><p>早 / 中 / 晚 · 分别展示可用出租车</p><div id="count"></div><div class="controls" id="modes"></div><button id="pause">暂停动画</button><div id="legend">相对地点密度，不是出行需求。无车辆 ID，不连接轨迹、不跨时段合计车辆数。</div><p id="status" role="status">正在加载地图…</p><div id="detail"></div><div class="foot">LTA / data.gov.sg · Singapore Open Data Licence 1.0<br><a href="../SOURCES.md">来源与口径</a> · <a href="../data/taxis.json" download>下载数据</a></div></div></section>
-<script id="config" type="application/json">{"id":"taxis","modes":["热力","位置点"],"center":[103.82,1.35],"zoom":10}</script>
+<script id="config" type="application/json">{"id":"taxis","modes":["热力","位置点"],"center":[103.82,1.35],"zoom":10,"basemap":{"style":"tech-blue"}}</script>
 <script type="module" src="../js/map-demo.js"></script></body></html>

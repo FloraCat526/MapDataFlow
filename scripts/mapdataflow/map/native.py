@@ -8,7 +8,13 @@ from urllib.parse import urlsplit
 from mapdataflow.bundle import bundle_modules
 from mapdataflow.coordinates import target_crs
 from mapdataflow.errors import BuildError, read_object
-from mapdataflow.html import check_output, inline_json, read_template, substitute, write_html
+from mapdataflow.html import (
+    check_output,
+    inline_json,
+    read_template,
+    substitute,
+    write_html,
+)
 from mapdataflow.map.inputs import prepare_map
 from mapdataflow.map.spec import validate_spec_keys
 from mapdataflow.paths import ROOT
@@ -34,10 +40,12 @@ def _check_spec(spec):
     validate_spec_keys(spec)
     effect = spec['effect']
     allowed = PAGE_FIELDS | ({'weight'} if effect == 'heatmap' else COLOR_FIELDS)
-    if effect in ('points', 'category-points', 'point-color'):
-        allowed.add('pointRadius')
+    if effect == 'points':
+        allowed.update(('pointRadius', 'sizeBy', 'minRadius'))
+    if effect == 'bubble':
+        allowed.update(('maxRadius', 'sizeMode'))
     if effect == 'line':
-        allowed.add('lineWidth')
+        allowed.update(('lineWidth', 'widthBy', 'minLineWidth', 'widthMaxValue', 'missingLineWidth'))
     if set(spec) - allowed:
         raise BuildError(
             'UNSUPPORTED_VISUAL_OPTIONS',
@@ -50,7 +58,10 @@ def _check_spec(spec):
             'This renderer uses its own default basemap.',
             'Custom GL styles, imagery and terrain need a dedicated provider implementation.',
         )
-    if spec.get('theme', 'dark') not in ('dark', 'light') or spec.get('locale', 'zh-CN') not in ('zh-CN', 'en'):
+    if spec.get('theme', 'dark') not in ('dark', 'light') or spec.get('locale', 'zh-CN') not in (
+        'zh-CN',
+        'en',
+    ):
         raise BuildError('PRESENTATION_CONFIG', 'Invalid theme or locale.', 'Use dark/light and zh-CN/en.')
     for field, low, high in [('pointRadius', 1, 64), ('lineWidth', 0.1, 100), ('opacity', 0, 1)]:
         value = spec.get(field, low)
@@ -71,7 +82,11 @@ def _browser_config(settings, token_env):
         config['key'] = key
     if 'key' in config:
         key = config['key']
-        if not isinstance(key, str) or not re.fullmatch(r'[a-zA-Z0-9_.-]{1,512}', key) or key.startswith('sk.'):
+        if (
+            not isinstance(key, str)
+            or not re.fullmatch(r'[a-zA-Z0-9_.-]{1,512}', key)
+            or key.startswith('sk.')
+        ):
             raise BuildError('TOKEN_TYPE', 'Invalid browser key.', 'Only use authorized client-side keys.')
     if 'serviceHost' in config:
         host = config['serviceHost']

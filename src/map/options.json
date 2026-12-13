@@ -1,0 +1,215 @@
+{
+  "effects": {
+    "points": ["pointShape", "sizeBy", "minRadius", "strokeColor", "strokeWidth"],
+    "cluster": ["clusterRadius", "clusterMaxZoom"],
+    "line": [
+      "widthBy",
+      "minLineWidth",
+      "gradient",
+      "lineOpacity",
+      "lineGlow",
+      "widthMaxValue",
+      "missingLineWidth"
+    ],
+    "fill": ["outlineColor", "outlineWidth", "outlineGlow", "labelBy", "fillOpacity"],
+    "extrusion": ["introDuration"],
+    "bubble": ["introDuration"],
+    "heatmap": ["colors", "heatRadiusStops", "heatOpacity"],
+    "pulse": ["color", "radius", "period"],
+    "flight": ["duration", "trailLength", "heightRatio", "lineWidth", "widthField", "minLineWidth", "color"],
+    "radar": ["radiusMeters", "period", "sweepAngle", "opacity", "color"],
+    "hexagon": [
+      "scale",
+      "cellSize",
+      "aggregation",
+      "valueField",
+      "mode",
+      "heightScale",
+      "colors",
+      "introDuration"
+    ],
+    "grid": [
+      "scale",
+      "cellSize",
+      "aggregation",
+      "valueField",
+      "mode",
+      "heightScale",
+      "colors",
+      "introDuration"
+    ],
+    "column": [
+      "scale",
+      "valueField",
+      "radiusMeters",
+      "heightScale",
+      "sides",
+      "colors",
+      "introDuration",
+      "opacity"
+    ],
+    "heat-surface": [
+      "scale",
+      "weight",
+      "valueField",
+      "radiusMeters",
+      "maxHeight",
+      "resolution",
+      "colors",
+      "introDuration",
+      "opacity"
+    ],
+    "flow": ["duration", "trailLength", "lineWidth", "color", "baseColor", "opacity"],
+    "track": [
+      "duration",
+      "loop",
+      "lineWidth",
+      "color",
+      "baseColor",
+      "timeField",
+      "trackField",
+      "maxGap",
+      "radius"
+    ]
+  },
+  "options": {
+    "scale": ["linear", "sqrt", "log"],
+    "pointShape": ["circle", "square", "diamond"],
+    "sizeBy": ["constant", "value"],
+    "widthBy": ["constant", "value"],
+    "mode": ["flat", "3d"],
+    "weight": ["count", "value"],
+    "aggregation": ["count", "sum", "mean"],
+    "labelBy": ["label", "value"],
+    "radius": {
+      "min": 0,
+      "exclusive": true,
+      "max": 100
+    },
+    "minRadius": {
+      "min": 0,
+      "max": 100
+    },
+    "strokeWidth": {
+      "min": 0,
+      "max": 20
+    },
+    "strokeColor": "color",
+    "clusterRadius": {
+      "min": 1,
+      "max": 512,
+      "integer": true
+    },
+    "clusterMaxZoom": {
+      "min": 0,
+      "max": 23,
+      "integer": true
+    },
+    "minLineWidth": {
+      "min": 0,
+      "max": 100
+    },
+    "lineWidth": {
+      "min": 0,
+      "exclusive": true,
+      "max": 100
+    },
+    "gradient": "colors",
+    "fillOpacity": {
+      "min": 0,
+      "max": 1
+    },
+    "outlineColor": "color",
+    "outlineWidth": {
+      "min": 0,
+      "max": 30
+    },
+    "outlineGlow": "boolean",
+    "color": "color",
+    "baseColor": "color",
+    "colors": "colors",
+    "radiusMeters": {
+      "min": 1,
+      "max": 100000
+    },
+    "period": {
+      "min": 1000,
+      "max": 120000
+    },
+    "sweepAngle": {
+      "min": 10,
+      "max": 180
+    },
+    "opacity": {
+      "min": 0,
+      "max": 1
+    },
+    "cellSize": {
+      "min": 10,
+      "max": 50000
+    },
+    "heightScale": {
+      "min": 0,
+      "exclusive": true
+    },
+    "heightRatio": {
+      "min": 0,
+      "max": 1
+    },
+    "maxHeight": {
+      "min": 0,
+      "exclusive": true,
+      "max": 1000000
+    },
+    "resolution": {
+      "min": 16,
+      "max": 256,
+      "integer": true
+    },
+    "sides": {
+      "min": 3,
+      "max": 64,
+      "integer": true
+    },
+    "introDuration": {
+      "min": 0,
+      "max": 30000
+    },
+    "duration": {
+      "min": 1000,
+      "max": 86400000
+    },
+    "trailLength": {
+      "min": 0,
+      "exclusive": true,
+      "max": 1
+    },
+    "loop": "boolean",
+    "maxGap": {
+      "min": 0,
+      "exclusive": true
+    },
+    "timeField": "field",
+    "trackField": "field",
+    "widthField": "field",
+    "valueField": "field",
+    "lineOpacity": {
+      "min": 0,
+      "max": 1
+    },
+    "lineGlow": "boolean",
+    "widthMaxValue": {
+      "min": 0,
+      "exclusive": true
+    },
+    "missingLineWidth": {
+      "min": 0,
+      "max": 100
+    },
+    "heatRadiusStops": "zoomRadius",
+    "heatOpacity": {
+      "min": 0,
+      "max": 1
+    }
+  }
+}

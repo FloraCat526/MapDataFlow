@@ -9,10 +9,17 @@ export function formatMetric(value, locale = globalThis.document?.documentElemen
       : { maximumFractionDigits: 3 }
   ).format(value);
 }
-export function matchesFeature(feature, { category = '', query = '', from = '', to = '' } = {}) {
+export function snapshotLabels(features) {
+  return [...new Set(features.map((feature) => feature.properties.__viz.snapshot).filter((v) => v != null))];
+}
+export function matchesFeature(
+  feature,
+  { category = '', query = '', from = '', to = '', snapshot = '' } = {}
+) {
   const v = feature.properties.__viz,
     day = v.time?.slice(0, 10);
   return (
+    (!snapshot || v.snapshot === snapshot) &&
     (!category || v.category === category) &&
     (!query || (v.label || feature.id).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) &&
     (!(from || to) || (!!day && (!from || day >= from) && (!to || day <= to)))

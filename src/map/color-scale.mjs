@@ -32,11 +32,8 @@ const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 export function colorMapping(features, spec) {
   const light = spec.theme === 'light';
   const palette = light ? LIGHT_PALETTE : PALETTE;
-  const by =
-    spec.colorBy ||
-    (['point-color', 'bubble', 'fill', 'extrusion'].includes(spec.effect) ? 'value' : 'constant');
+  const by = spec.colorBy || (['bubble', 'fill', 'extrusion'].includes(spec.effect) ? 'value' : 'constant');
   if (!['constant', 'value', 'category'].includes(by)) throw Error('Unknown colorBy');
-  if (spec.effect === 'point-color' && by !== 'value') throw Error('point-color requires value encoding');
   if (spec.effect === 'heatmap' && by !== 'constant') throw Error('Heatmap uses density colors, not colorBy');
   const scale = spec.colorScale || {},
     missing = spec.missingColor || (light ? '#64748b' : '#94a3b8');

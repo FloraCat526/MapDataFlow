@@ -29,14 +29,11 @@ const createVizSwitcher = (map, data, options) =>
     )
 
 
-def bundle_effects(root: Path, *, standalone=True) -> str:
-    """The gallery provides its own basemap. Standalone effects own their basemap."""
-    modules = ['map/maplibre-components.mjs']
-    if standalone:
-        modules.insert(0, 'shared/basemap.mjs')
+def bundle_effects(root: Path) -> str:
+    """Bundle the standalone effects with their basemap."""
     return (
-        bundle_modules(root, modules)
+        bundle_modules(root, ['shared/basemap.mjs', 'map/effects.mjs'])
         + """
-export const createViz = (map, options) => instantiateViz(MAPLIBRE_COMPONENTS, map, options);
+export const createViz = (map, options) => instantiateViz(GL_EFFECTS, map, options);
 """
     )

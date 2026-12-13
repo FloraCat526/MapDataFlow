@@ -22,7 +22,7 @@
 | 区域指标三维高度 | `fill-extrusion` | `extrusion`；明确 `heightScale`，指标高度不能冒充建筑实测高度 |
 | 呼吸、闪烁强调 | 更新原生 circle paint 的组合动画 | `pulse` 组件，由统一平面可视化入口选择 |
 | 已知站点的雷达扫描示意 | `fill` / `line` / `circle` 加时间驱动的 GeoJSON source 更新 | 复用 `RadarViz`；扫描半径只作视觉参数，除非数据有真实覆盖依据 |
-| OD 三维弧线、轨迹尾迹等 | `FlightViz` 使用 deck.gl 三维路径与尾迹 | 见 [视觉组件](../maplibre-effects.md)，third-party，不能把 custom layer 标成原生效果 |
+| OD 三维弧线、轨迹尾迹等 | `FlightViz` 使用 deck.gl 三维路径与尾迹 | 见 [视觉组件](../map-effects.md)，third-party，不能把 custom layer 标成原生效果 |
 
 从 `src/map/index.mjs` 使用 `createViz` 或 `createVizSwitcher`。GL 图层和 Mapbox 共用 `src/map/layers/gl.mjs` 的样式逻辑。MapLibre 的 `getClusterLeaves` 和 `getClusterExpansionZoom` 返回 **Promise**，Mapbox 配方使用 callback，不能直接交换 SDK 全局变量。模块已分别适配，并避免过滤/销毁后的迟到结果更新页面或相机。
 
@@ -43,7 +43,7 @@ SDK、样式、字体、sprite 和瓦片需要网络连接。网络或资源加�
 
 ## 影像与地形背景
 
-地图数据组件可通过页面顶层 `basemap` 配置叠加已授权 raster 影像，或使用 raster-dem 与 `setTerrain` 绘制真实高程。默认 OpenFreeMap 仍为矢量地图；卫星影像和 DEM 必须单独提供 URL、编码和署名。底图不补充业务地点或路线，地形夸张和指标高度独立。配置、原生层生命周期及贴地边界见[底图参考](../basemaps.md)。镜头/媒体叙事及视频输出见[场景镜头](../scene-narrative.md)。
+地图数据组件可通过页面顶层 `basemap` 配置叠加已授权 raster 影像，或使用 raster-dem 与 `setTerrain` 绘制真实高程。默认 OpenFreeMap 仍为矢量地图；选 `basemap.style: "satellite"` 可直接加载 EOxCloudless 2016 公共卫星底图。点阵图 `dots` 使用 OpenFreeMap 的水域轮廓。通过 `basemap.dots` 配置点形、大小、排列及配色。自定义影像和 DEM 另外配置来源与署名。底图不补充业务地点或路线，地形夸张和指标高度独立。配置、原生层生命周期及贴地边界见[底图参考](../basemaps.md)。镜头/媒体叙事及视频输出见[场景镜头](../scene-narrative.md)。
 
 实际检查底图地名及已知位置、图层注册、气泡数值映射、聚合成员/展开、热力切换、过滤、缩放拖动和清理。具体测试结果见 [验证范围](../verification.md)；一个地域的成功不代表任意网络与数据都通过。
 

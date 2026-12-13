@@ -1,6 +1,6 @@
 # 高德 Loca / 百度 MapVGL 图层实现
 
-[地图生成器](generation.md#统一-html-入口)在高德和百度上优先使用原生覆盖物绘制散点、分类点、数值着色点、线和面。只有 `heatmap` 且 `weight: "count"` 时，生成器才加载高德 Loca 或百度 MapVGL，由 `src/map/layers/native.mjs` 调用 `mountExtensionLayer`。返回的 `rendererOwner` 为 `provider-official-extension`。加权热力需要另行实现，不能改成按记录数计数。
+[地图生成器](generation.md#统一-html-入口)在高德和百度上优先使用原生覆盖物绘制散点、气泡、线和面。只有 `heatmap` 且 `weight: "count"` 时，生成器才加载高德 Loca 或百度 MapVGL，由 `src/map/layers/native.mjs` 调用 `mountExtensionLayer`。返回的 `rendererOwner` 为 `provider-official-extension`。加权热力需要另行实现，不能改成按记录数计数。
 
 ## 自定义页面使用扩展图层
 
@@ -8,7 +8,7 @@
 
 | effect | 高德 Loca 2.x | 百度 MapVGL | 配方边界 |
 | --- | --- | --- | --- |
-| points / point-color | PointLayer | PointLayer | 支持固定、类别、连续/阈值颜色；等大点 |
+| points | PointLayer | PointLayer | 支持固定、类别、连续/阈值颜色；等大点 |
 | line | LineLayer | SimpleLineLayer | 原始线；不推断方向和轨迹时间；百度此配方不承诺线拾取 |
 | fill | PolygonLayer | PolygonLayer | 原始环与洞保留；高度为 0；无指标用 colorBy: constant/category |
 | heatmap | HeatMapLayer | HeatmapLayer | weight: count，每个输入点记录等权；二维，不表示数值等价的跨图商密度 |

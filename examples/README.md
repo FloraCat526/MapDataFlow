@@ -37,7 +37,8 @@ SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL
 | [意大利及周边地震事件](maps/quakes.html) | 190 次 2025 年地震 | 呼吸点、位置点、深色地图 / 卫星图切换与点击详情 |
 | [新加坡出租车快照](maps/taxis.html) | 早 / 中 / 晚三个快照 | 热力与位置点 |
 
-接口核查：发光散点与住宅通过统一 `build_visual_html.py` 重建，在页面使用 `createVizSwitcher`。历史航空飞线与地震的主要动效调用 `createViz`，其中出发点、普通位置点、地震底图切换等辅助图层与交互仍为页面定制。公路事故与出租车快照使用专门的页面代码，展示数据驱动的 MapLibre 图层；其特殊指标线宽与快照交互**尚无对应的通用组件接口**。不能把这些页面定制效果计入已封装组件清单。
+四个专题示例共用地图组件。出租车用 `HeatmapViz` 和 `PointsViz` 切换密度与位置，`snapshotLabels`、`matchesFeature` 保留单一时段。公路用 `LineViz` 固定跨年度色阶和宽度上限。地震在 `PulseViz` 与 `PointsViz` 之间切换，航空使用 `FlightViz`。业务数据关联、图例和筛选控件由各示例组织。住宅和发光散点则通过统一 HTML 入口重建。
+
 
 ## 地球数据可视化
 
@@ -91,7 +92,7 @@ python3 examples/build_mountain_flyover.py
 
 示例站从 `js/` 加载交互模块，从 `css/` 加载样式，从 `assets/` 加载图片。部分页面需要 `data/` 中的数据。保留整个 `examples/` 目录，通过本地 HTTP 服务运行。分发时保留 `SOURCES.md` 和 `licenses/`。
 
-`js/maplibre-effects.js` 由地图构建器从 `src/map/` 生成。修改组件后运行 `npm run examples:build`。山地飞越通过 `js/mountain-playback.mjs` 接入预览和播放控制。
+`js/map-components.js` 由地图构建器从 `src/map/` 生成。修改组件后运行 `npm run examples:build`。山地飞越通过 `js/mountain-playback.mjs` 接入预览和播放控制。
 
 新增示例时，在所属类别的构建模块中接入[对应生成器](../references/architecture.md)，将输出文件名（不含扩展名）加入构建返回值，并在 `index.html` 同类导航中添加链接。执行 `npm test`，核对页面可以独立重建。替换数据时重新核对几何、指标、单位和坐标系。
 
@@ -103,4 +104,4 @@ python3 examples/build_mountain_flyover.py
 
 地球示例由 `build_globe.py` 调用 `scripts/mapdataflow/globe/page.py` 生成。通过命令行重建同类作品时，使用 `scripts/build_visual_html.py` 并在配置中指定 `"domain":"globe"`。球面由 Globe.GL 绘制，实际渲染归属为第三方，不是 MapLibre 或任意商业图商的原生图层。组件输入与复用方式见 [地球数据可视化说明](../references/globe-components.md)。弧线与柱高是示意视觉参数；人口为总量，不是密度。球体一次只能显示一个半球，旋转查看另一侧。
 
-航空飞线与地震呼吸点分别通过统一 `createViz` 入口调用 `FlightViz` 和 `PulseViz`。公开类与参数见[类参考手册](../references/class-reference.md)；底层渲染实现由组件内部管理。示例构建时把组件源码打包到 `examples/js/maplibre-effects.js`；不要直接修改该生成文件。
+航空飞线与地震呼吸点分别通过统一 `createViz` 入口调用 `FlightViz` 和 `PulseViz`。公开类与参数见[类参考手册](../references/class-reference.md)；底层渲染实现由组件内部管理。示例构建时把组件源码打包到 `examples/js/map-components.js`；不要直接修改该生成文件。

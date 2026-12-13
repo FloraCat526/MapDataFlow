@@ -49,7 +49,7 @@ export function createThemeController(
       onState('loading', current);
       const previous = current;
       try {
-        await load(next);
+        if (styles[next] !== styles[previous]) await load(next);
         if (disposed) return false;
         await waitReady(() => applyTheme(next));
         current = next;
@@ -58,7 +58,7 @@ export function createThemeController(
       } catch {
         if (disposed) return false;
         try {
-          await load(previous);
+          if (styles[next] !== styles[previous]) await load(previous);
           await waitReady(() => applyTheme(previous));
           onState('restored', previous);
         } catch {

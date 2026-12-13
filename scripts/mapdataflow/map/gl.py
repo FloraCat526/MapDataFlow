@@ -6,7 +6,13 @@ import os
 from mapdataflow.basemap import normalize_basemap
 from mapdataflow.data.geometry import spatial_summary
 from mapdataflow.errors import BuildError, read_object
-from mapdataflow.html import check_output, inline_json, read_template, substitute, write_html
+from mapdataflow.html import (
+    check_output,
+    inline_json,
+    read_template,
+    substitute,
+    write_html,
+)
 from mapdataflow.map.bundle import bundle_gl_page
 from mapdataflow.map.gl_locale import localize_template
 from mapdataflow.map.inputs import prepare_map
@@ -39,54 +45,8 @@ RUNTIMES = {
 }
 
 
-def build(data_path, spec, output, *, provider, token_env=None, browser_token=None, overwrite=False):
-    check_output(output, data_path, overwrite=overwrite)
-    if provider not in RUNTIMES:
-        raise ValueError(
-            'This HTML packager supports Mapbox and MapLibre only; retain the requested provider and use its capability reference to generate native code.'
-        )
-    runtime = dict(RUNTIMES[provider])
-    data = read_object(data_path, 'Data')
-    if spec.get('provider', provider) != provider:
-        raise BuildError(
-            'PROVIDER_CONFLICT',
-            'Map packager and request select different providers.',
-            'Use build_visual_html.py for provider selection.',
-        )
-    validate_spec_keys(spec)
-    locale = spec.get('locale', 'zh-CN')
-    if locale not in ('zh-CN', 'en'):
-        raise BuildError('LOCALE_CONFIG', 'Unsupported locale.', 'Use zh-CN or en.')
-    theme = spec.get('theme', 'dark')
-    if theme not in ('dark', 'light') or not isinstance(spec.get('themeSwitcher', True), bool):
-        raise BuildError(
-            'THEME_CONFIG',
-            'theme must be dark or light; themeSwitcher must be boolean.',
-            'Set theme to dark/light and optionally themeSwitcher to false for a fixed appearance.',
-        )
-    basemaps = {
-        name: normalize_basemap(spec.get('basemap'), provider=provider, theme=name)
-        for name in ('dark', 'light')
-    }
-    basemap = basemaps[theme]
-    runtime['style'] = basemap['styleUrl']
-    runtime['styles'] = {name: config['styleUrl'] for name, config in basemaps.items()}
-    if basemap['type'] != 'vector':
-        runtime['basemap'] = 'Terrain' if basemap['type'] == 'terrain' else 'Satellite imagery'
-    elif (spec.get('basemap') or {}).get('styleUrl'):
-        runtime['basemap'] = 'Custom vector style'
-    compact_width = spec.get('compactWidth', 900)
-    collapse_in_frame = spec.get('collapseInFrame', False)
-    if type(compact_width) is not int or compact_width <= 0 or not isinstance(collapse_in_frame, bool):
-        raise BuildError(
-            'PRESENTATION_CONFIG',
-            'Invalid panel settings.',
-            'Use a positive integer compactWidth and a boolean collapseInFrame.',
-        )
-    layout = spec.get('layout', 'explore')
-    aggregation = spec.get('aggregation', 'none')
-    clean, points, configs = prepare_map(data, spec, basemap['type'])
-    base = configs[0]
+def gl_token(provider, basemap, token_env, browser_token):
+    runtime = RUNTIMES[provider]
     token = (
         (browser_token if browser_token is not None else os.environ.get(token_env, '') if token_env else '')
         if runtime['requiresKey']
@@ -110,6 +70,65 @@ def build(data_path, spec, output, *, provider, token_env=None, browser_token=No
             'Mapbox imagery and terrain require an explicitly authorized public browser Token.',
             'Provide an authorized Mapbox credential source before generating this basemap.',
         )
+    return token
+
+
+def build(data_path, spec, output, *, provider, token_env=None, browser_token=None, overwrite=False):
+    check_output(output, data_path, overwrite=overwrite)
+    if provider not in RUNTIMES:
+        raise ValueError(
+            'This HTML packager supports Mapbox and MapLibre only; retain the requested provider and use its capability reference to generate native code.'
+        )
+    runtime = dict(RUNTIMES[provider])
+    data = read_object(data_path, 'Data')
+    if spec.get('provider', provider) != provider:
+        raise BuildError(
+            'PROVIDER_CONFLICT',
+            'Map packager and request select different providers.',
+            'Use build_visual_html.py for provider selection.',
+        )
+    validate_spec_keys(spec)
+    locale = spec.get('locale', 'zh-CN')
+    if locale not in ('zh-CN', 'en'):
+        raise BuildError('LOCALE_CONFIG', 'Unsupported locale.', 'Use zh-CN or en.')
+    named = spec.get('basemap') or {}
+    preset = named.get('style') if isinstance(named, dict) else None
+    theme = spec.get('theme', 'light' if preset in ('light', 'minimal') else 'dark')
+    if theme not in ('dark', 'light') or not isinstance(spec.get('themeSwitcher', True), bool):
+        raise BuildError(
+            'THEME_CONFIG',
+            'theme must be dark or light; themeSwitcher must be boolean.',
+            'Set theme to dark/light and optionally themeSwitcher to false for a fixed appearance.',
+        )
+    basemaps = {
+        name: normalize_basemap(spec.get('basemap'), provider=provider, theme=name)
+        for name in ('dark', 'light')
+    }
+    basemap = basemaps[theme]
+    if provider == 'maplibre' and preset == 'satellite':
+        runtime['label'] = 'MapLibre + EOxCloudless 2016'
+    if preset:
+        runtime['basemap'] = preset
+    else:
+        runtime['style'] = basemap['styleUrl']
+        runtime['styles'] = {name: config['styleUrl'] for name, config in basemaps.items()}
+    if not preset and basemap['type'] != 'vector':
+        runtime['basemap'] = 'Terrain' if basemap['type'] == 'terrain' else 'Satellite imagery'
+    elif (spec.get('basemap') or {}).get('styleUrl'):
+        runtime['basemap'] = 'Custom vector style'
+    compact_width = spec.get('compactWidth', 900)
+    collapse_in_frame = spec.get('collapseInFrame', False)
+    if type(compact_width) is not int or compact_width <= 0 or not isinstance(collapse_in_frame, bool):
+        raise BuildError(
+            'PRESENTATION_CONFIG',
+            'Invalid panel settings.',
+            'Use a positive integer compactWidth and a boolean collapseInFrame.',
+        )
+    layout = spec.get('layout', 'explore')
+    aggregation = spec.get('aggregation', 'none')
+    clean, points, configs = prepare_map(data, spec, basemap['type'])
+    base = configs[0]
+    token = gl_token(provider, basemap, token_env, browser_token)
     if any(c.get('blendMode') == 'additive' for c in configs):
         runtime['supplements'] = ['https://unpkg.com/deck.gl@9.1.14/dist.min.js']
     payload = {

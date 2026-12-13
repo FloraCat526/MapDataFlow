@@ -13,6 +13,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { NarrativeViz } from './runtime/scene/narrative.mjs';
 import { createSceneTarget } from './runtime/scene/target.mjs';
+import { SATELLITE_CREDIT } from './runtime/shared/map-styles.mjs';
 import { sampleScene } from './runtime/scene/plan.mjs';
 
 const asset = (src) => (/^https?:\/\//i.test(src) ? src : staticFile(src.replace(/^\/+/, '')));
@@ -88,6 +89,7 @@ export function SceneComposition({ scene, config }) {
         scene.attribution,
         scene.metadata?.source,
         config.attribution,
+        scene.provider === 'maplibre' && basemap?.style === 'satellite' ? SATELLITE_CREDIT : null,
         basemap?.imagery?.attribution,
         basemap?.terrain?.attribution,
       ].filter((value) => typeof value === 'string' && value)

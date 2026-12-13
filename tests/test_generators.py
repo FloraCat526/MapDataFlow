@@ -65,6 +65,9 @@ class SceneVideoGeneratorTests(unittest.TestCase):
                 'src/scene/plan.mjs',
                 'src/scene/target.mjs',
                 'src/shared/basemap.mjs',
+                'src/shared/map-styles.mjs',
+                'src/shared/map-dots.mjs',
+                'src/shared/map-dots.json',
                 'src/shared/map-frame.mjs',
                 'src/shared/crs.mjs',
                 'templates/video/shared/tsconfig.json',
@@ -111,7 +114,9 @@ class SceneVideoGeneratorTests(unittest.TestCase):
                 self.assertFalse((output / relative).exists(), relative)
             for relative in ('package.json', 'src/index.jsx', '.gitignore', 'video-manifest.json'):
                 self.assertTrue((output / relative).is_file(), relative)
-            self.assertEqual((output / 'public/media/000-poster.png').read_bytes(), b'Referenced media fixture')
+            self.assertEqual(
+                (output / 'public/media/000-poster.png').read_bytes(), b'Referenced media fixture'
+            )
             runtime = output / 'src/runtime'
             narrative = (runtime / 'scene/narrative.mjs').read_text(encoding='utf-8')
             target = (runtime / 'scene/target.mjs').read_text(encoding='utf-8')
@@ -119,9 +124,16 @@ class SceneVideoGeneratorTests(unittest.TestCase):
             self.assertIn("from './plan.mjs';", narrative)
             self.assertTrue((runtime / 'scene/plan.mjs').is_file())
             self.assertIn("from '../shared/map-frame.mjs';", narrative)
-            for relative in ['tsconfig.json', 'scripts/record-render.mjs', 'src/runtime/shared/map-frame.mjs']:
+            for relative in [
+                'tsconfig.json',
+                'scripts/record-render.mjs',
+                'src/runtime/shared/map-frame.mjs',
+            ]:
                 self.assertTrue((output / relative).is_file(), relative)
             self.assertTrue((runtime / 'shared/basemap.mjs').is_file())
+            dots = (runtime / 'shared/map-dots.mjs').read_text(encoding='utf-8')
+            self.assertIn('const dotRules = ', dots)
+            self.assertNotIn("from './map-dots.json'", dots)
 
 
 if __name__ == '__main__':

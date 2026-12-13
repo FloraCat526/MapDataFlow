@@ -40,7 +40,7 @@ test('Google data features keep zero, colors and pick identity across filters', 
     SDK: { Data, SymbolPath: { CIRCLE: 0 } },
     map: {},
     data: points,
-    spec: { effect: 'point-color', pointRadius: 7, unit: 'visits' },
+    spec: { effect: 'points', colorBy: 'value', pointRadius: 7, unit: 'visits' },
     onPick: (event) => picks.push(event),
   });
   assert.equal(await layer.ready, true);
@@ -61,6 +61,24 @@ test('Google data features keep zero, colors and pick identity across filters', 
   layer.destroy();
   assert.equal(overlay.map, null);
   assert.equal(overlay.click, undefined);
+  const scaled = mountNativeLayer({
+    provider: 'google',
+    SDK: { Data, SymbolPath: { CIRCLE: 0 } },
+    map: {},
+    data: {
+      ...points,
+      features: points.features.map((f, i) => ({ ...f, properties: { __viz: { value: i ? 100 : 25 } } })),
+    },
+    spec: { effect: 'bubble', maxRadius: 24 },
+  });
+  assert.deepEqual(
+    overlay.rows.map((row) => overlay.style(row).icon.scale),
+    [12, 24]
+  );
+  scaled.setFilter((f) => f.id === 'one');
+  assert.equal(overlay.style(overlay.rows[0]).icon.scale, 12);
+  assert.equal(scaled.legend.maximum, 100);
+  scaled.destroy();
 });
 
 test('Tencent polygons use lat/lng, keep inner rings and map multipart picks to one record', () => {
@@ -377,7 +395,8 @@ test('the public facade keeps original features when AMap data is projected and 
     SDK,
     data,
     onError: (error) => errors.push(error),
-    effect: 'category-points',
+    effect: 'points',
+    spec: { colorBy: 'category' },
     onPick: (event) => {
       picked = event.items[0];
     },
@@ -475,6 +494,63 @@ test('the public map host owns GL and native cameras, projections, listeners and
   const pixel = (point) => ({ x: point.lng, y: point.lat });
   class BrowserMap {
     events = new Map();
+    sources = new Map();
+    isStyleLoaded() {
+      return true;
+    }
+    getStyle() {
+      return this.options.style;
+    }
+    getLayer(id) {
+      return this.options.style.layers.find((layer) => layer.id === id);
+    }
+    setPaintProperty(id, key, value) {
+      this.getLayer(id).paint[key] = value;
+    }
+    getBounds() {
+      return { getWest: () => -5, getNorth: () => 5, getEast: () => 5, getSouth: () => -5 };
+    }
+    querySourceFeatures(id, options) {
+      assert.equal(id, 'streets');
+      assert.equal(options.sourceLayer, 'water');
+      return [];
+    }
+    addLayer(layer) {
+      assert.equal(layer.type, 'raster');
+      this.options.style.layers.push(layer);
+    }
+    removeLayer(id) {
+      this.options.style.layers = this.options.style.layers.filter((layer) => layer.id !== id);
+    }
+    addSource(id, source) {
+      assert.equal(source.type, 'canvas');
+      assert.equal(source.animate, false);
+      this.sources.set(id, {
+        ...source,
+        play() {
+          this.playing = true;
+        },
+        pause() {
+          this.playing = false;
+        },
+        setCoordinates(value) {
+          this.coordinates = value;
+        },
+      });
+    }
+    getSource(id) {
+      return this.sources.get(id);
+    }
+    removeSource(id) {
+      this.sources.delete(id);
+    }
+    triggerRepaint() {}
+    isMoving() {
+      return false;
+    }
+    isSourceLoaded() {
+      return true;
+    }
     constructor(container, options = container) {
       this.options = options;
     }
@@ -557,12 +633,39 @@ test('the public map host owns GL and native cameras, projections, listeners and
     }
   };
   globalThis.document = {
-    createElement: () => ({
-      style: {},
-      remove() {
-        host.nodes.delete(this);
-      },
-    }),
+    createElement: (tag) =>
+      tag === 'canvas'
+        ? {
+            marks: [],
+            getContext() {
+              const canvas = this;
+              return {
+                scale() {},
+                beginPath() {},
+                fill() {},
+                moveTo() {},
+                rect(x, y, w, h) {
+                  canvas.marks.push([x, y, w, h]);
+                },
+                arc(x, y, r) {
+                  canvas.marks.push([x, y, r]);
+                },
+                // A synthetic vertical coastline. The left half of the mask is water.
+                getImageData() {
+                  const data = new Uint8Array(canvas.width * canvas.height * 4);
+                  for (let y = 0; y < canvas.height; y++)
+                    data.fill(255, y * canvas.width * 4, (y * canvas.width + canvas.width / 2) * 4);
+                  return { data };
+                },
+              };
+            },
+          }
+        : {
+            style: {},
+            remove() {
+              host.nodes.delete(this);
+            },
+          },
     head: {
       appendChild(node) {
         const url = new URL(node.src || node.href);
@@ -647,7 +750,9 @@ test('the public map host owns GL and native cameras, projections, listeners and
       { token: 'pk.synthetic', sdkUrl: 'https://sdk.test/map.js', cssUrl: 'https://sdk.test/map.css' },
     ],
   ]) {
-    const view = await create(host, { provider, config, data });
+    const view = await create(host, { provider, config, data, basemap: { style: 'tech-blue' } });
+    assert.equal(view.map.options.style.sources.streets.url.startsWith('mapbox://'), provider === 'mapbox');
+    assert.equal(view.map.options.style.layers[0].paint['background-color'], '#102642');
     const { center, zoom } = view.getView();
     assert.deepEqual(center, [0, 0]);
     const projectedWidth = (100 / 360) * 512 * 2 ** zoom;
@@ -658,5 +763,51 @@ test('the public map host owns GL and native cameras, projections, listeners and
     view.setView(camera);
     assert.equal(view.map.options.pitch, 45);
     view.destroy();
+    const dots = await create(host, { provider, config, data, basemap: { style: 'dots' } });
+    const baseLayers = structuredClone(dots.map.options.style.layers.filter((l) => l.id.startsWith('base-')));
+    const src = dots.map.getSource('geo-basemap-dots');
+    const before = dots.getView();
+    assert.ok(src.canvas.marks.length);
+    assert.ok(src.canvas.marks.every(([x, , r]) => x >= src.canvas.width / 4 - 1 && r === 1.05));
+    src.canvas.marks.length = 0;
+    dots.setDots({ preset: 'pixel', size: 4, spacing: 8 });
+    assert.ok(src.canvas.marks.length);
+    assert.ok(
+      src.canvas.marks.every(([x, , w, h]) => x + 2 >= src.canvas.width / 4 - 1 && w === 4 && h === 4)
+    );
+    src.canvas.marks.length = 0;
+    dots.setDots({ size: 3.25 });
+    assert.ok(src.canvas.marks.length);
+    assert.ok(src.canvas.marks.every(([, , w, h]) => w === 3.25 && h === 3.25));
+    assert.equal(dots.map.getLayer('base-water').paint['fill-color'], '#3959a4');
+    dots.setDots({ size: 4 });
+    assert.equal(src.playing, false);
+    assert.equal(dots.map.getSource('geo-basemap-dots'), src);
+    assert.deepEqual(dots.getView(), before);
+    assert.throws(() => dots.setDots({ size: 6, spacing: 3 }), /dots/);
+    assert.equal(dots.map.getLayer('base-water').paint['fill-color'], '#3959a4');
+    dots.map.removeLayer('geo-basemap-dots');
+    dots.map.removeSource('geo-basemap-dots');
+    dots.map.options.style.layers = view.map.options.style.layers;
+    dots.map.events.get('style.load')();
+    assert.ok(!dots.map.getSource('geo-basemap-dots'), 'An unrelated map style must not inherit dots');
+    dots.map.options.style.layers = baseLayers;
+    dots.map.events.get('style.load')();
+    assert.equal(dots.map.getLayer('base-water').paint['fill-color'], '#3959a4');
+    assert.equal(dots.map.getLayer('base-paper').paint['background-color'], '#3959a4');
+    const restored = dots.map.getSource('geo-basemap-dots');
+    assert.notEqual(restored, src);
+    assert.equal(restored.canvas.marks[0][2], 4);
+    dots.map.events.get('moveend')();
+    dots.map.events.get('render')();
+    assert.equal(restored.playing, false);
+    dots.destroy();
+    assert.equal(dots.map.events.size, 0);
+    assert.equal(dots.map.sources.size, 0);
+    assert.throws(() => dots.setDots({ preset: 'pixel' }), /destroyed/);
+    const sat = await create(host, { provider, config, data, basemap: { style: 'satellite' } });
+    if (provider === 'mapbox') assert.equal(sat.map.options.style, 'mapbox://styles/mapbox/satellite-v9');
+    else assert.equal(sat.map.options.style.sources.satellite.type, 'raster');
+    sat.destroy();
   }
 });

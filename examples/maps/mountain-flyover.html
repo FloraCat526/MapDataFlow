@@ -205,7 +205,496 @@ export function requireWgs84(input, { optional = false } = {}) {
   }
 }
 
-// Native SDK basemaps. Imagery and elevation resources are explicit and attributed.
+// Named presets retain each provider’s own data sources, fonts and credentials.
+export const MAP_STYLES = Object.freeze([
+  'dark',
+  'light',
+  'minimal',
+  'tech-blue',
+  'black-gold',
+  'solid',
+  'satellite',
+  'dots',
+]);
+
+// The public 2016 layer uses Web Mercator WMTS (row before column). Later years have different terms.
+export const SATELLITE_CREDIT =
+  '<a href="https://cloudless.eox.at/">EOxCloudless</a> by <a href="https://maps.eox.at/">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016) · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
+
+const satelliteBase = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/';
+const satelliteProtocol = 'mapdataflow-eox-2016';
+const satelliteClients = new WeakMap();
+
+// Return only decoded tiles to GL. Refreshing a never-loaded tile can make the renderer
+// try to bind its missing texture. A corrupt image gets one cache-bypassing retry.
+async function satelliteImage({ url }, { signal }) {
+  const path = url.slice(satelliteProtocol.length + 3);
+  if (!/^\d{1,2}\/\d+\/\d+\.jpg$/.test(path)) throw Error('Invalid satellite tile path');
+  for (const cache of ['default', 'reload']) {
+    const response = await fetch(satelliteBase + path, { signal, credentials: 'omit', cache });
+    if (!response.ok)
+      throw Object.assign(new Error('Satellite tile request failed'), { status: response.status });
+    const blob = await response.blob();
+    try {
+      const data = await createImageBitmap(blob);
+      if (signal.aborted) {
+        data.close();
+        signal.throwIfAborted();
+      }
+      return {
+        data,
+        cacheControl: response.headers.get('cache-control'),
+        expires: response.headers.get('expires'),
+      };
+    } catch (error) {
+      if (cache === 'reload' || signal.aborted || error.name !== 'InvalidStateError') throw error;
+    }
+  }
+}
+
+// Scope the protocol to our own MapLibre maps and only transform the preset's tile URLs.
+function bindSatelliteRequests(map, sdk) {
+  if (
+    !sdk?.addProtocol ||
+    !sdk.removeProtocol ||
+    !map.setTransformRequest ||
+    typeof createImageBitmap !== 'function'
+  )
+    return;
+  const clients = satelliteClients.get(sdk) ?? 0;
+  if (!clients) sdk.addProtocol(satelliteProtocol, satelliteImage);
+  satelliteClients.set(sdk, clients + 1);
+  map.setTransformRequest((url, type) => ({
+    url:
+      type === 'Tile' && url.startsWith(satelliteBase)
+        ? satelliteProtocol + '://' + url.slice(satelliteBase.length)
+        : url,
+  }));
+  map.once('remove', () => {
+    const remaining = satelliteClients.get(sdk) - 1;
+    if (remaining) satelliteClients.set(sdk, remaining);
+    else {
+      sdk.removeProtocol(satelliteProtocol);
+      satelliteClients.delete(sdk);
+    }
+  });
+}
+
+const mapPalettes = {
+  minimal: {
+    paper: '#f6f5f1',
+    water: '#d8e3e9',
+    park: '#e5ebe2',
+    block: '#ebeae6',
+    street: '#deded9',
+    arterial: '#ffffff',
+    bank: '#c3d4dc',
+    text: '#657580',
+    halo: '#fcfbf8',
+  },
+  'tech-blue': {
+    paper: '#102642',
+    water: '#061426',
+    park: '#123146',
+    block: '#17334f',
+    street: '#214160',
+    arterial: '#36658b',
+    bank: '#217293',
+    text: '#93bdd7',
+    halo: '#0b1b30',
+  },
+  'black-gold': {
+    paper: '#1d1c1c',
+    water: '#0e1014',
+    park: '#282823',
+    block: '#2d2926',
+    street: '#39332e',
+    arterial: '#756042',
+    bank: '#8c704b',
+    text: '#d3b789',
+    halo: '#151516',
+  },
+};
+
+// A fresh GL style on every call. No CSS filters, tile proxies or mutable shared layers.
+export function createPresetStyle(style, provider, backgroundColor, dots) {
+  const commercial = provider === 'mapbox';
+  const glyphs = commercial
+    ? 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf'
+    : 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
+  const base = (color) => ({ id: 'base-paper', type: 'background', paint: { 'background-color': color } });
+  if (style === 'solid') return { version: 8, glyphs, sources: {}, layers: [base(backgroundColor)] };
+  if (style === 'satellite') {
+    if (commercial) return 'mapbox://styles/mapbox/satellite-v9';
+    return {
+      version: 8,
+      glyphs,
+      sources: {
+        satellite: {
+          type: 'raster',
+          tiles: [satelliteBase + '{z}/{y}/{x}.jpg'],
+          attribution: SATELLITE_CREDIT,
+          tileSize: 256,
+          minzoom: 0,
+          maxzoom: 14,
+        },
+      },
+      layers: [
+        base('#0a1726'),
+        {
+          id: 'base-satellite',
+          type: 'raster',
+          source: 'satellite',
+          paint: { 'raster-fade-duration': 0, 'raster-brightness-max': 0.92, 'raster-saturation': -0.12 },
+        },
+      ],
+    };
+  }
+  const sources = {
+    streets: {
+      type: 'vector',
+      url: commercial ? 'mapbox://mapbox.mapbox-streets-v8' : 'https://tiles.openfreemap.org/planet',
+    },
+  };
+  const p = mapPalettes[style];
+  const classFilter = (...values) => ['in', ['get', 'class'], ['literal', values]];
+  const fill = (id, source, color, minzoom, filter) => ({
+    id,
+    type: 'fill',
+    source: 'streets',
+    'source-layer': source,
+    minzoom,
+    ...(filter ? { filter } : {}),
+    paint: { 'fill-color': color },
+  });
+  const line = (id, source, color, minzoom, widths, filter) => ({
+    id,
+    type: 'line',
+    source: 'streets',
+    'source-layer': source,
+    minzoom,
+    ...(filter ? { filter } : {}),
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], ...widths] },
+  });
+  if (style === 'dots') {
+    const ocean = dots.backgroundColor;
+    return {
+      version: 8,
+      transition: { duration: 0, delay: 0 },
+      glyphs,
+      sources,
+      layers: [
+        base(dots.landColor),
+        { ...fill('base-water', 'water', ocean, 0), metadata: { 'mapdataflow:dots': true } },
+        line('base-river', 'waterway', ocean, 8, [8, 0.55, 14, 1.6, 18, 4]),
+      ],
+    };
+  }
+  const roads = commercial ? 'road' : 'transportation';
+  const labels = (id, minzoom, maxzoom, size, filter) => ({
+    id,
+    type: 'symbol',
+    source: 'streets',
+    'source-layer': commercial ? 'place_label' : 'place',
+    minzoom,
+    maxzoom,
+    filter,
+    layout: {
+      'text-field': ['coalesce', ['get', 'name'], ['get', 'name_en'], ''],
+      'text-font': [commercial ? 'DIN Pro Regular' : 'Noto Sans Regular'],
+      'text-size': size,
+      'text-padding': 9,
+      'text-letter-spacing': 0.04,
+      'symbol-sort-key': ['to-number', ['get', commercial ? 'symbolrank' : 'rank'], 100],
+    },
+    paint: { 'text-color': p.text, 'text-halo-color': p.halo, 'text-halo-width': 1.25 },
+  });
+  const major = ['motorway', 'trunk', 'primary'];
+  const local = [
+    'secondary',
+    'tertiary',
+    'minor',
+    'street',
+    'street_limited',
+    'residential',
+    'service',
+    'unclassified',
+  ];
+  const city = commercial ? ['==', ['get', 'type'], 'city'] : classFilter('city');
+  return {
+    version: 8,
+    glyphs,
+    sources,
+    layers: [
+      base(p.paper),
+      fill(
+        'base-green',
+        commercial ? 'landuse' : 'landcover',
+        p.park,
+        6,
+        classFilter('wood', 'grass', 'park', 'forest', 'national_park', 'scrub')
+      ),
+      fill('base-block', 'building', p.block, 13),
+      line('base-coast', 'water', p.bank, 0, [0, 0.45, 9, 1, 15, 2]),
+      fill('base-water', 'water', p.water, 0),
+      line('base-river', 'waterway', p.water, 7, [7, 0.6, 13, 2.5, 18, 7]),
+      line('base-local', roads, p.street, 9, [9, 0.22, 11, 0.65, 14, 1.2, 18, 4], classFilter(...local)),
+      line('base-road', roads, p.arterial, 5, [5, 0.32, 10, 0.64, 14, 1.8, 18, 5], classFilter(...major)),
+      labels('base-country', 1, 5, 13, classFilter('country')),
+      labels('base-city', 4, 13, 12, city),
+      labels(
+        'base-town',
+        10,
+        19,
+        11,
+        commercial
+          ? classFilter('neighbourhood', 'settlement_subdivision')
+          : classFilter('town', 'suburb', 'neighbourhood')
+      ),
+    ],
+  };
+}
+
+// Call immediately after creating a MapDataFlow-owned GL map, before its first style loads.
+export function bindBasemapResources(map, provider = 'maplibre', config, sdk) {
+  if (config?.style === 'dots') return;
+  if (provider === 'maplibre' && config?.style === 'satellite') {
+    bindSatelliteRequests(map, sdk);
+    return;
+  }
+  if (provider !== 'maplibre' || typeof map?.getImage !== 'function' || typeof map.addImage !== 'function')
+    return;
+  // The hosted dark style asks for a dashed city marker but its sprite uses an underscore.
+  function missing({ id }) {
+    if (id !== 'circle-11' || map.hasImage(id)) return;
+    const sprite = map.getStyle()?.sprite;
+    const urls = Array.isArray(sprite) ? sprite.map((item) => item.url) : [sprite];
+    if (!urls.some((url) => url?.startsWith('https://tiles.openfreemap.org/sprites/'))) return;
+    const symbol = map.getImage('circle_11');
+    if (symbol?.data)
+      map.addImage(id, symbol.data, { pixelRatio: symbol.pixelRatio ?? 1, sdf: !!symbol.sdf });
+  }
+  map.on('styleimagemissing', missing);
+  map.once('remove', () => map.off('styleimagemissing', missing));
+}
+
+const dotRules = {"shapes":["circle","square","diamond","hexagon"],"layouts":["grid","staggered"],"ranges":{"size":[1,32],"spacing":[2,64],"opacity":[0,1],"glow":[0,1]},"presets":{"classic":{"shape":"circle","layout":"staggered","size":2.1,"spacing":8,"backgroundColor":"#0a1524","landColor":"#14263a","color":"#84aad0","opacity":0.78,"glow":0},"pixel":{"shape":"square","layout":"grid","size":3,"spacing":5,"backgroundColor":"#3959a4","color":"#86c6dd","opacity":0.68,"glow":0},"white":{"shape":"circle","layout":"grid","size":5.4,"spacing":7,"backgroundColor":"#218ac1","color":"#ffffff","opacity":1,"glow":0},"glow":{"shape":"circle","layout":"staggered","size":2.6,"spacing":6,"backgroundColor":"#20202c","color":["#c49bff","#62b4ff","#a0e5ff","#c49bff"],"opacity":0.98,"glow":0.55}}};
+
+export const DOT_PRESETS = Object.freeze(Object.keys(dotRules.presets));
+const dotHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+
+function dotError(field) {
+  throw new TypeError(`Basemap: invalid dots.${field}`);
+}
+
+export function normalizeMapDots(input = {}, current) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) dotError('options');
+  // A new preset resets all fields. A partial edit keeps the current palette and geometry.
+  const reset = Object.hasOwn(input, 'preset');
+  const preset = reset ? input.preset : (current?.preset ?? 'classic');
+  if (!DOT_PRESETS.includes(preset)) dotError('preset');
+  const defaults = current && !reset ? current : dotRules.presets[preset];
+  for (const name of Object.keys(input)) {
+    if (name !== 'preset' && !Object.hasOwn(dotRules.presets.classic, name)) dotError(name);
+  }
+  const options = { preset, ...defaults, ...input };
+  if (!dotRules.shapes.includes(options.shape)) dotError('shape');
+  if (!dotRules.layouts.includes(options.layout)) dotError('layout');
+  for (const [key, [min, max]] of Object.entries(dotRules.ranges)) {
+    const n = options[key];
+    if (!Number.isFinite(n) || n < min || n > max) dotError(key);
+  }
+  if (!Number.isInteger(options.spacing)) dotError('spacing');
+  if (!Object.hasOwn(input, 'spacing') && options.size > options.spacing)
+    options.spacing = Math.ceil(options.size * 1.5);
+  if (options.size > options.spacing) dotError('size (must not exceed spacing)');
+  if (
+    Object.hasOwn(input, 'backgroundColor') &&
+    !Object.hasOwn(input, 'landColor') &&
+    (reset || !current || current.landColor === current.backgroundColor)
+  )
+    options.landColor = options.backgroundColor;
+  if (!Object.hasOwn(options, 'landColor')) options.landColor = options.backgroundColor;
+  for (const key of ['backgroundColor', 'landColor']) if (!dotHex(options[key])) dotError(key);
+  if (Array.isArray(options.color)) {
+    const stops = [...options.color];
+    if (stops.length < 2 || stops.length > 8 || !stops.every(dotHex)) dotError('color');
+    options.color = stops;
+  } else if (!dotHex(options.color)) dotError('color');
+  return options;
+}
+
+const dotX = (lon) => (lon + 180) / 360;
+const dotY = (lat) =>
+  0.5 -
+  Math.asinh(Math.tan((Math.max(-85.051129, Math.min(85.051129, lat)) * Math.PI) / 180)) / (2 * Math.PI);
+const dotLon = (x) => 360 * x - 180;
+const dotLat = (y) => (Math.atan(Math.sinh((0.5 - y) * 2 * Math.PI)) * 180) / Math.PI;
+
+// Use Mercator coordinates for the data and the canvas alike. Pad the viewport so a drag
+// moves an already drawn texture with the map, instead of rebuilding it for every frame.
+function dotBounds(map) {
+  const bounds = map.getBounds();
+  const world = 512 * 2 ** map.getZoom();
+  const pad = 120 / world;
+  let west = dotX(bounds.getWest()) - pad;
+  let east = dotX(bounds.getEast()) + pad;
+  if (east < west) east += 1;
+  if (east - west >= 1) {
+    west = 0;
+    east = 1;
+  } else if (map.getRenderWorldCopies?.()) {
+    const wrap = Math.floor((west + east) / 2);
+    west -= wrap;
+    east -= wrap;
+  } else {
+    west = Math.max(0, west);
+    east = Math.min(1, east);
+  }
+  const north = Math.max(0, dotY(bounds.getNorth()) - pad);
+  const south = Math.min(1, dotY(bounds.getSouth()) + pad);
+  const coordinates = [
+    [west, north],
+    [east, north],
+    [east, south],
+    [west, south],
+  ].map(([x, y]) => [dotLon(x), dotLat(y)]);
+  return { west, north, world, width: (east - west) * world, height: (south - north) * world, coordinates };
+}
+
+// The provider supplies the coastline at every scale. Polygons are tile-clipped, so
+// fill each polygon separately to preserve islands and combine overlapping tile buffers.
+function waterMask(map, view) {
+  const { west, north, world, width, height } = view;
+  const mask = document.createElement('canvas');
+  const scale = Math.min(1, 2048 / Math.max(width, height));
+  mask.width = Math.ceil(width * scale);
+  mask.height = Math.ceil(height * scale);
+  const g = mask.getContext('2d', { willReadFrequently: true });
+  const wraps = [0];
+  if (west < 0) wraps.push(-1);
+  if (west + width / world > 1) wraps.push(1);
+  const trace = (path, wrap) => {
+    for (let i = 0; i < path.length; i++) {
+      const x = (dotX(path[i][0]) + wrap - west) * world * scale;
+      const y = (dotY(path[i][1]) - north) * world * scale;
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+  };
+  for (const feature of map.querySourceFeatures('streets', { sourceLayer: 'water' })) {
+    const { type, coordinates } = feature.geometry;
+    const polygons = type === 'MultiPolygon' ? coordinates : type === 'Polygon' ? [coordinates] : [];
+    for (const polygon of polygons) {
+      g.beginPath();
+      for (const wrap of wraps) for (const ring of polygon) trace(ring, wrap);
+      g.fill('evenodd');
+    }
+  }
+  if (map.getZoom() >= 8) {
+    g.lineWidth = scale * Math.min(2, 0.55 + (map.getZoom() - 8) * 0.18);
+    g.beginPath();
+    for (const feature of map.querySourceFeatures('streets', { sourceLayer: 'waterway' })) {
+      const { type, coordinates } = feature.geometry;
+      for (const wrap of wraps) {
+        if (type === 'LineString') trace(coordinates, wrap);
+        if (type === 'MultiLineString') coordinates.forEach((line) => trace(line, wrap));
+      }
+    }
+    g.stroke();
+  }
+  const stride = mask.width;
+  const { data } = g.getImageData(0, 0, stride, mask.height);
+  return (x, y) => data[4 * (Math.floor(y * scale) * stride + Math.floor(x * scale)) + 3] >= 128;
+}
+
+function addDotMark(g, shape, x, y, r) {
+  if (shape === 'square') g.rect(x - r, y - r, 2 * r, 2 * r);
+  else if (shape === 'circle') {
+    g.moveTo(x + r, y);
+    g.arc(x, y, r, 0, 2 * Math.PI);
+  } else {
+    const n = shape === 'diamond' ? 4 : 6;
+    g.moveTo(x + r, y);
+    for (let k = 1; k < n; k++) {
+      const angle = (2 * Math.PI * k) / n;
+      g.lineTo(x + r * Math.cos(angle), y + r * Math.sin(angle));
+    }
+    g.closePath();
+  }
+}
+
+// Center sampling keeps every mark whole at a coastline. The texture is independent of
+// the data collection and never introduces point features, pick targets or labels.
+function paintDotMap(canvas, options, view, isWater) {
+  const { shape, layout, color, glow, opacity } = options;
+  const { width, height, west, north, world } = view;
+  // Match device pixels on large maps. Oversample smaller canvases for crisp tiny marks.
+  const longest = Math.max(width, height);
+  const density = longest <= 1024 ? 2 : Math.max(1, globalThis.devicePixelRatio || 1);
+  const scale = Math.min(density, 2, 4096 / longest);
+  // At an extreme tilt the far edge can cover millions of projected pixels.
+  // Bound the number of marks by the texture's resolution, including on very large displays.
+  const size = options.size / Math.min(1, scale),
+    spacing = options.spacing / Math.min(1, scale);
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const g = canvas.getContext('2d');
+  g.scale(canvas.width / width, canvas.height / height);
+  g.globalAlpha = opacity;
+  if (Array.isArray(color)) {
+    const ramp = g.createLinearGradient(0, 0, width, 0);
+    color.forEach((stop, i) => ramp.addColorStop(i / (color.length - 1), stop));
+    g.fillStyle = ramp;
+  } else g.fillStyle = color;
+  const top = north * world,
+    left = west * world;
+  const firstRow = Math.ceil(top / spacing - 0.5);
+  for (let j = firstRow; (j + 0.5) * spacing < top + height; j++) {
+    const y = (j + 0.5) * spacing - top;
+    const offset = layout === 'staggered' ? (j % 2 ? 0.25 : 0.75) : 0.5;
+    const start = Math.ceil(left / spacing - offset);
+    g.beginPath();
+    for (let i = start; (i + offset) * spacing < left + width; i++) {
+      const x = (i + offset) * spacing - left;
+      if (!isWater(x, y)) addDotMark(g, shape, x, y, size / 2);
+    }
+    g.fill();
+  }
+  if (glow && 'filter' in g) {
+    g.resetTransform();
+    g.globalCompositeOperation = 'destination-over';
+    g.globalAlpha = glow;
+    g.filter = `blur(${scale * size * 0.75}px)`;
+    g.drawImage(canvas, 0, 0);
+  }
+}
+
+export function dotCanvasSource(map, options) {
+  const canvas = document.createElement('canvas');
+  let view = dotBounds(map);
+  let water = waterMask(map, view);
+  paintDotMap(canvas, options, view, water);
+  return {
+    spec: { type: 'canvas', canvas, coordinates: view.coordinates, animate: false },
+    redraw(source, next) {
+      if (next) options = next;
+      else {
+        view = dotBounds(map);
+        water = waterMask(map, view);
+      }
+      paintDotMap(canvas, options, view, water);
+      if (!next) source.setCoordinates(view.coordinates);
+      // Refresh once. Keeping the source animated would prevent map idle / video capture.
+      source.play();
+      source.pause();
+    },
+  };
+}
+
+
+// Native GL basemaps. Custom imagery and elevation resources require explicit attribution.
 const basemapOwners = new WeakMap();
 function basemapFail(message) {
   throw new TypeError(`Basemap: ${message}`);
@@ -319,11 +808,22 @@ export function normalizeBasemap(config, { provider = 'maplibre', theme = 'dark'
     typeof config !== 'object' ||
     Array.isArray(config) ||
     Object.keys(config).some(
-      (key) => !['type', 'styleUrl', 'imagery', 'terrain', 'showHillshade'].includes(key)
+      (key) =>
+        ![
+          'type',
+          'style',
+          'dots',
+          'backgroundColor',
+          'styleUrl',
+          'imagery',
+          'terrain',
+          'showHillshade',
+        ].includes(key)
     )
   )
     basemapFail('configuration has unknown fields');
-  const type = config.type ?? 'vector';
+  const presetType = config.style === 'satellite' ? 'imagery' : 'vector';
+  const type = Object.hasOwn(config, 'type') ? config.type : presetType;
   if (!['vector', 'imagery', 'terrain'].includes(type))
     basemapFail('type must be vector, imagery, or terrain');
   if (type === 'vector' && ['imagery', 'terrain', 'showHillshade'].some((key) => Object.hasOwn(config, key)))
@@ -332,6 +832,32 @@ export function normalizeBasemap(config, { provider = 'maplibre', theme = 'dark'
     basemapFail('use type terrain to combine imagery and elevation');
   if (Object.hasOwn(config, 'showHillshade') && typeof config.showHillshade !== 'boolean')
     basemapFail('showHillshade must be boolean');
+  if (Object.hasOwn(config, 'dots') && config.style !== 'dots') basemapFail('dots requires style dots');
+  if (Object.hasOwn(config, 'backgroundColor') && config.style !== 'solid')
+    basemapFail('backgroundColor is reserved for solid');
+  if (Object.hasOwn(config, 'style')) {
+    if (
+      !MAP_STYLES.includes(config.style) ||
+      type !== presetType ||
+      provider === 'maptiler' ||
+      Object.hasOwn(config, 'styleUrl') ||
+      Object.hasOwn(config, 'imagery')
+    )
+      basemapFail('use a named basemap style on its own, without a conflicting type or custom source');
+    const preset = { type, style: config.style };
+    if (config.style === 'dots') preset.dots = normalizeMapDots(config.dots);
+    if (config.style === 'solid') {
+      const color = Object.hasOwn(config, 'backgroundColor')
+        ? config.backgroundColor
+        : theme === 'dark'
+          ? '#0b1220'
+          : '#f7f8fa';
+      if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))
+        basemapFail('backgroundColor must be #RRGGBB');
+      preset.backgroundColor = color;
+    }
+    return preset;
+  }
   let styleUrl = config.styleUrl;
   if (styleUrl === undefined) {
     if (provider === 'maptiler') basemapFail('MapTiler requires an explicit authorized styleUrl');
@@ -369,8 +895,17 @@ export function normalizeBasemap(config, { provider = 'maplibre', theme = 'dark'
   return result;
 }
 
-/** Register native imagery/DEM layers without replacing the map style or business data.
- * Initialize new Map({style: normalizeBasemap(...).styleUrl}) before applying.
+// Resolve a complete style for the GL constructor, without sharing mutable SDK objects.
+export function createMapStyle(config = {}, { provider = 'maplibre', theme = 'dark' } = {}) {
+  const normalized = normalizeBasemap(config, { provider, theme });
+  if (normalized.styleUrl) return normalized.styleUrl;
+  if (['dark', 'light'].includes(normalized.style))
+    return normalizeBasemap({}, { provider, theme: normalized.style }).styleUrl;
+  return createPresetStyle(normalized.style, provider, normalized.backgroundColor, normalized.dots);
+}
+
+/** Install the dot pattern or native imagery/DEM layers without replacing business data.
+ * Initialize new Map({style: createMapStyle(...)}) before applying.
  * ready resolves after registration, not tile loading; video capture must await map idle.
  */
 export function applyBasemap(
@@ -397,6 +932,7 @@ export function applyBasemap(
   }
   if (owners.has(id)) basemapFail('id already belongs to another basemap controller');
   const ids = {
+    dots: `${id}-dots`,
     imagery: `${id}-imagery`,
     raster: `${id}-raster`,
     dem: `${id}-dem`,
@@ -405,6 +941,8 @@ export function applyBasemap(
   };
   const sources = new Map(),
     layers = new Map();
+  let dots,
+    dotsDirty = false;
   let disposed = false,
     registered = false,
     installing = false,
@@ -474,11 +1012,35 @@ export function applyBasemap(
     (map.getTerrain?.()?.source === ids.dem &&
       map.getTerrain?.()?.exaggeration === normalized.terrain.exaggeration);
   const events = ['style.load', 'load', 'styledata', 'sourcedata', 'idle'];
-  function register() {
+  function syncDotColors(next) {
+    // Reloading the constructor's original style must not undo runtime color edits.
+    for (const [layer, key, color] of [
+      ['base-paper', 'background-color', next.landColor],
+      ['base-water', 'fill-color', next.backgroundColor],
+      ['base-river', 'line-color', next.backgroundColor],
+    ]) {
+      if (map.getPaintProperty?.(layer, key) !== color) map.setPaintProperty(layer, key, color);
+    }
+  }
+  function register(event) {
+    if (normalized.dots && event?.type === 'sourcedata' && event.sourceId === 'streets') dotsDirty = true;
     if (disposed || installing || !map.isStyleLoaded()) return;
-    if (registered && ownsResources() && terrainReady()) return;
     installing = true;
     try {
+      if (normalized.dots && !map.getLayer('base-water')?.metadata?.['mapdataflow:dots']) {
+        registered = false;
+        return;
+      }
+      if (registered && ownsResources() && terrainReady()) return;
+      if (normalized.dots) {
+        if (!map.getSource(ids.dots)) {
+          syncDotColors(normalized.dots);
+          dots = dotCanvasSource(map, normalized.dots);
+          dotsDirty = false;
+        } else if (!dots) basemapFail(`source id collision: ${ids.dots}`);
+        source(ids.dots, dots.spec);
+        layer(ids.dots, { type: 'raster', source: ids.dots, paint: { 'raster-fade-duration': 0 } });
+      }
       if (normalized.terrain) {
         const projection = map.getProjection?.()?.type ?? 'mercator';
         if (
@@ -520,12 +1082,35 @@ export function applyBasemap(
       installing = false;
     }
   }
+  function invalidateDots() {
+    dotsDirty = true;
+    map.triggerRepaint();
+  }
+  function refreshDots() {
+    if (!dotsDirty || disposed || installing || !registered || !ownsResources()) return;
+    // Zoom and pan can end before the new water tiles arrive. Never sample the previous region.
+    if (map.isMoving() || !map.isSourceLoaded('streets')) return;
+    dotsDirty = false;
+    dots.redraw(sources.get(ids.dots));
+  }
+  function setDots(options) {
+    if (disposed || !registered || !ownsResources()) basemapFail('dot basemap is not ready');
+    const current = normalized.dots;
+    const next = normalizeMapDots(options, current);
+    if (next.landColor !== current.landColor || next.backgroundColor !== current.backgroundColor)
+      syncDotColors(next);
+    normalized.dots = next;
+    dots.redraw(sources.get(ids.dots), next);
+  }
   const controller = {
     config: normalized,
     ready,
+    ...(normalized.dots && { setDots }),
     inspect() {
       return {
         type: normalized.type,
+        style: normalized.style,
+        ...(normalized.dots && { dots: structuredClone(normalized.dots) }),
         styleUrl: normalized.styleUrl,
         registered: !disposed && registered && ownsResources() && terrainReady(),
         imagery: normalized.type === 'imagery' || !!normalized.imagery,
@@ -539,6 +1124,11 @@ export function applyBasemap(
       disposed = true;
       clearTimeout(timer);
       for (const event of events) map.off(event, register);
+      if (normalized.dots) {
+        map.off('moveend', invalidateDots);
+        map.off('resize', invalidateDots);
+        map.off('render', refreshDots);
+      }
       if (!settled) finish(Error('Basemap disposed before its style became ready'));
       try {
         if (map.getTerrain?.()?.source === ids.dem && sources.get(ids.dem) === map.getSource(ids.dem))
@@ -554,6 +1144,11 @@ export function applyBasemap(
   };
   owners.set(id, controller);
   for (const event of events) map.on(event, register);
+  if (normalized.dots) {
+    map.on('moveend', invalidateDots);
+    map.on('resize', invalidateDots);
+    map.on('render', refreshDots);
+  }
   timer = setTimeout(() => {
     error = Error('Basemap style did not become ready');
     finish(error);
@@ -1664,15 +2259,16 @@ export async function createSceneTarget(
   if (provider === 'maptiler') sdk.config.apiKey = config.apiKey;
   const map = createMap(sdk, {
     container: element,
-    style: normalizedBasemap.styleUrl,
+    style: createMapStyle(normalizedBasemap, { provider, theme }),
     ...firstCamera,
     interactive: interactive ?? config.interactive ?? true,
     fadeDuration: 0,
-    attributionControl: { compact: true },
+    attributionControl: normalizedBasemap.style === 'satellite' ? true : { compact: true },
     ...(provider === 'mapbox'
       ? { accessToken: config.token, preserveDrawingBuffer: true }
       : { canvasContextAttributes: { preserveDrawingBuffer: true } }),
   });
+  bindBasemapResources(map, provider, normalizedBasemap, sdk);
   const controller = applyBasemap(map, basemapInput, {
     provider,
     theme,

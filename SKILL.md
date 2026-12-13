@@ -21,7 +21,7 @@ description: Analyze geographic CSV, Excel, JSON, or GeoJSON and generate runnab
 
 - 数据分析和 HTML 生成需要 **Python 3.10+**。CSV、TSV、JSON、GeoJSON 使用标准库；Excel 仅支持 XLSX/XLSM，需要 `requirements-excel.txt` 中的 openpyxl。旧 XLS 先转换。
 - 生成的 HTML 需要支持 WebGL 的浏览器及网络，以加载 SDK、字体和底图。默认 MapLibre 可视化无需安装 Node.js 或申请 Key；飞线和显式启用的散点加法叠加另从固定 CDN 加载 deck.gl（加法散点需 WebGL2）。地球使用 Globe.GL 与 Three.js，蜂窝热力柱按需加载 H3。独立 HTML 需支持 WebGL2 和 import map，并联网加载模块与所选纹理。
-- 影像和地形是底图选项：只有任务需要时加载用户提供或已授权的影像瓦片、DEM 与对应 Key；默认 OpenFreeMap 矢量样式不自带卫星影像或高程。视频导出另需可选 Node.js/Remotion 工程与 Chromium，按[视频输出](references/video-export.md)准备，普通 HTML 不依赖它们。
+- 底图可以选择矢量、卫星影像或地形。默认 OpenFreeMap 提供矢量地图。MapLibre 的卫星预设使用 EOxCloudless 2016 合成影像。需要特定年份、最新影像或真实地形时，核实符合要求的影像或高程来源，保留署名。视频导出另需可选 Node.js/Remotion 工程与 Chromium，按[视频输出](references/video-export.md)准备，普通 HTML 不依赖它们。
 - `SKILL_DIR` 指当前已安装 Skill 的实际路径，`WORK` 指本次任务工作目录。路径含空格时加引号。不要将用户数据或作品写回 Skill 安装目录。
 
 ## 1. 识别输入与分析目标
@@ -47,7 +47,7 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 
 ## 2. 选择图商和可视化
 
-用户未指定地图服务且本次未显式绑定图商配置时，直接用 **MapLibre + OpenFreeMap** 在线矢量底图。指定图商后，核对用户请求、页面 spec、命令行和配置中声明的图商是否一致。配置中有多个服务时只选用户指定的服务。凭据只从本任务明确授权的值、配置或指定环境变量读取，不扫描历史项目。
+用户未指定地图服务且本次未显式绑定图商配置时，使用 **MapLibre**。省略底图风格时使用 OpenFreeMap 在线矢量底图。指定图商后，核对用户请求、页面 spec、命令行和配置中声明的图商是否一致。配置中有多个服务时只选用户指定的服务。凭据只从本任务明确授权的值、配置或指定环境变量读取，不扫描历史项目。
 
 先查[生成能力清单](src/providers/capabilities.json)，也可执行 `python3 SKILL_DIR/scripts/list_providers.py --domain map`。按类别、图商、效果、权重和交付形式判断当前是否有实现。高德、百度、Google、腾讯均支持五类常用点线面，高德和百度另支持计数热力。具体参数、凭据与坐标约定见[图商配置](references/providers.md)。缺少实现、授权或资源时保留用户选择与原始统计口径，说明差距。不要将加权热力替换成计数热力。
 
@@ -67,11 +67,13 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 
 | 任务 | `domain` | `effect` | 输入与准备 |
 | --- | --- | --- | --- |
-| 地图上的点、线、面、热力及动效 | `map` | 从 [13 种地图组件](references/map-components.md)中选择 | 规范化 GeoJSON 或已核实的起终点数据 |
+| 地图上的点、线、面、热力及动效 | `map` | 从 [16 种地图组件](references/map-components.md)中选择 | 规范化 GeoJSON 或已核实的起终点数据 |
 | 全球点位、连接、密度、区域与立体指标 | `globe` | `points`、`bubble`、`pulse`、`flight`、`column`、`heatmap`、`heat-surface`、`hexagon`、`choropleth` | [地球组件与输入](references/globe-components.md) |
 | 多日旅游与站点讲解 | `scene` | `itinerary` | 用 `scripts/prepare_itinerary.py` 将站点表整理成[行程数据](references/travel-itinerary.md) |
 | 历史事件与故事时间轴 | `scene` | `story` | 用 `scripts/prepare_story.py` 将有序事件整理成[故事数据](references/story-timeline.md) |
 | 镜头、路线和媒体同步 | `scene` | `narrative` | 使用已有镜头计划，或用 `scripts/prepare_scene.py` 转换行程或故事。用 `scripts/validate_scene.py` 核对[镜头计划](references/scene-narrative.md) |
+
+MapLibre 和 Mapbox 在 `basemap.style` 选择 `dark`、`light`、`minimal`、`tech-blue`、`black-gold`、`solid`、卫星图 `satellite` 或点阵图 `dots`。省略样式时跟随页面的 `theme`。点阵底图在 `basemap.dots` 中用 `preset` 选择经典深蓝 `classic`、蓝底方点 `pixel`、蓝底白点 `white` 或渐变微光 `glow`。点形用 `shape`，点宽用 `size`，中心间距用 `spacing`，两项尺寸均按像素设置。底图点只勾勒陆地，用户数据另选图层。影像、地形及自定义样式见[底图配置](references/basemaps.md)。其他图商保留自身底图。散点用 `points` 配合 `colorBy`。有起终点关系时用 `flight`，沿已知路径展示方向时用 `flow`，有逐点时间时用 `track`。比较单点、格内汇总或连续密度时分别考虑 `column`、`grid` / `hexagon` 或 `heat-surface`。参数见[地图动效与三维图层](references/map-effects.md)。
 
 球面配置用 `style` 选择 `dots`、`atlas-dark`、`atlas-light`、`atlas-stars`、`satellite-dark` 或 `satellite-day`。单层用 `effect` 和 `layerStyle`，多层用 `layers` 数组及各自的 `style`。夜光点使用 `points` 加 `glow: true`，并标明亮度的实际数据来源。已知起终点才生成飞线，只有流量字段可用于映射线宽。
 

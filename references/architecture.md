@@ -73,7 +73,7 @@ python3 scripts/build_visual_html.py DATA --spec REQUEST.json --out OUTPUT.html
 
 `scripts/profile_geo.py` 从 CSV、Excel、JSON 或 GeoJSON 提取字段、坐标和统计信息。数据读取、字段识别、几何检查和摘要位于 `scripts/mapdataflow/data/`。按[选型规则](selection.md)明确指标和聚合方式，再选择[地图组件](map-components.md)。
 
-`src/map/` 将公开组件和底层绘制分开。`gl-components.mjs` 提供九种标准 GL 组件，`maplibre-components.mjs` 提供飞线、呼吸点、雷达扫描和蜂窝。`provider-component.mjs` 管理其他图商的图层、筛选、拾取和销毁。`layers/` 下分别实现 GL、附加效果、原生图层和官方扩展。只有主效果或备选项要求加法叠加时，普通 GL 页面才引入对应渲染模块。
+`src/map/` 将公开组件和底层绘制分开。`gl-components.mjs` 提供七种常用图层，`effects.mjs` 提供九种动效与三维图层。MapLibre 和 Mapbox 共用这 16 个组件。`shared/map-styles.mjs` 根据底图提供方构造样式，`map/options.json` 为 JavaScript 与 Python 提供共享的选项约束。`provider-component.mjs` 管理其他图商的图层、筛选、拾取和销毁。`layers/` 下分别实现 GL、附加效果、原生图层和官方扩展。只有主效果或备选项要求加法叠加时，普通 GL 页面才引入对应渲染模块。
 
 ### 2. 地球数据可视化
 

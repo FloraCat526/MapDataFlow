@@ -1,22 +1,25 @@
 import { optionsFor, MapComponent } from './component.mjs';
-import { FlightLayer, PulsePointLayer, RadarScanLayer, HexagonLayer } from './layers/maplibre.mjs';
-
-const MAPLIBRE_SPEC_OPTIONS = Object.freeze({
-  flight: ['deck', 'duration', 'trailLength', 'heightRatio'],
-  pulse: ['color', 'radius'],
-  radar: ['radiusMeters', 'period', 'sweepAngle', 'opacity', 'color'],
-  hexagon: ['cellSize', 'aggregation', 'valueField', 'mode', 'heightScale'],
-});
+import { validateMapOptions } from './options.mjs';
+import { FlightLayer, PulsePointLayer, RadarScanLayer } from './layers/signals.mjs';
+import { CellLayer } from './layers/cells.mjs';
+import { PathMotionLayer } from './layers/paths.mjs';
+import { HeatSurfaceLayer } from './layers/heat-surface.mjs';
 
 const specialVizNamespaces = new WeakMap();
+const cellIds = { sources: [''], layers: ['-fill', '-edge', '-3d'] };
 const specialVizResources = {
+  flow: { sources: [''], layers: ['-head', '-base'] },
+  track: { sources: ['', '-head'], layers: ['-head', '-base', '-aura'] },
+  column: cellIds,
+  grid: cellIds,
+  'heat-surface': { sources: [], layers: [''] },
   flight: { sources: [], layers: [] },
   pulse: { sources: [''], layers: ['-halo', '-core'] },
   radar: {
     sources: ['-scan', '-static'],
     layers: ['-sector', '-rings', '-beam-glow', '-beam', '-halo', '-core'],
   },
-  hexagon: { sources: [''], layers: ['-fill', '-edge', '-3d'] },
+  hexagon: cellIds,
 };
 
 function reserveSpecialVizId(map, effect, requested) {
@@ -40,25 +43,23 @@ function reserveSpecialVizId(map, effect, requested) {
   return { id, release: () => ids.delete(id) };
 }
 
-class MapLibreViz extends MapComponent {
+class GlEffect extends MapComponent {
   constructor(map, options = {}) {
     super();
     const effect = new.target.effect,
       { data, provider, id, theme, onPick, spec, effectOptions } = optionsFor(effect, options);
-    if (provider !== 'maplibre') throw Error(`${effect} needs a verified implementation for ${provider}`);
+    if (!['maplibre', 'mapbox'].includes(provider))
+      throw Error(`${effect} needs a verified implementation for ${provider}`);
     if (Object.keys(effectOptions).length) throw Error(`${effect} options must be placed in spec`);
     const settings = { ...spec };
     delete settings.effect;
-    for (const key of Object.keys(settings)) {
-      if (['data', 'provider', 'id', 'theme', 'onPick', 'onError'].includes(key))
-        throw Error(`${key} must be a component option, not a spec field`);
-      if (!MAPLIBRE_SPEC_OPTIONS[effect].includes(key)) throw Error(`Unknown ${effect} spec option: ${key}`);
-    }
+    validateMapOptions(effect, settings, true);
     const Type = new.target.layerType;
     const namespace = reserveSpecialVizId(map, effect, id);
     try {
       this.layer = new Type(map, {
         ...settings,
+        effect,
         provider,
         id: namespace.id,
         data,
@@ -66,7 +67,12 @@ class MapLibreViz extends MapComponent {
         onPick: (item) =>
           onPick({
             effect,
-            kind: effect === 'flight' ? 'record' : effect === 'hexagon' ? 'aggregate' : 'feature',
+            kind:
+              effect === 'flight'
+                ? 'record'
+                : ['hexagon', 'grid', 'heat-surface'].includes(effect)
+                  ? 'aggregate'
+                  : 'feature',
             items: [item],
             count: 1,
           }),
@@ -88,50 +94,69 @@ class MapLibreViz extends MapComponent {
   }
 }
 
-export class FlightViz extends MapLibreViz {
+class MovingViz extends GlEffect {
+  pause() {
+    this.layer.pause();
+  }
+  play() {
+    this.layer.play();
+  }
+}
+export class FlightViz extends MovingViz {
   static effect = 'flight';
   static layerType = FlightLayer;
-  pause() {
-    this.layer.pause();
-  }
-  play() {
-    this.layer.play();
-  }
 }
-export class PulseViz extends MapLibreViz {
+export class PulseViz extends MovingViz {
   static effect = 'pulse';
   static layerType = PulsePointLayer;
-  pause() {
-    this.layer.pause();
-  }
-  play() {
-    this.layer.play();
-  }
 }
-export class RadarViz extends MapLibreViz {
+export class RadarViz extends MovingViz {
   static effect = 'radar';
   static layerType = RadarScanLayer;
-  pause() {
-    this.layer.pause();
-  }
-  play() {
-    this.layer.play();
+}
+export class FlowViz extends MovingViz {
+  static effect = 'flow';
+  static layerType = PathMotionLayer;
+}
+export class TrackViz extends MovingViz {
+  static effect = 'track';
+  static layerType = PathMotionLayer;
+  seek(progress) {
+    this.layer.seek(progress);
   }
 }
-export class HexagonViz extends MapLibreViz {
-  static effect = 'hexagon';
-  static layerType = HexagonLayer;
+export class HeatSurfaceViz extends GlEffect {
+  static effect = 'heat-surface';
+  static layerType = HeatSurfaceLayer;
+}
+export class ColumnViz extends GlEffect {
+  static effect = 'column';
+  static layerType = CellLayer;
+}
+class BinViz extends GlEffect {
+  static layerType = CellLayer;
   setMode(mode) {
-    return this.layer.setMode(mode);
+    this.layer.setMode(mode);
   }
   setCellSize(size) {
-    return this.layer.setCellSize(size);
+    this.layer.setCellSize(size);
   }
 }
+export class HexagonViz extends BinViz {
+  static effect = 'hexagon';
+}
+export class GridViz extends BinViz {
+  static effect = 'grid';
+}
 
-export const MAPLIBRE_COMPONENTS = Object.freeze({
+export const GL_EFFECTS = Object.freeze({
   flight: FlightViz,
   pulse: PulseViz,
   radar: RadarViz,
   hexagon: HexagonViz,
+  grid: GridViz,
+  column: ColumnViz,
+  'heat-surface': HeatSurfaceViz,
+  flow: FlowViz,
+  track: TrackViz,
 });

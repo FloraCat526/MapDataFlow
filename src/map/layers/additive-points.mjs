@@ -29,7 +29,8 @@ function validatePointCoordinates(data) {
   }
 }
 
-function pointBuffers(features) {
+function pointBuffers(features, extra = 0) {
+  const radii = new Float32Array(features.length);
   const positions = new Float64Array(features.length * 3),
     colors = new Uint8Array(features.length * 4);
   features.forEach((feature, i) => {
@@ -37,12 +38,14 @@ function pointBuffers(features) {
     if (!Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng) > 180 || Math.abs(lat) > 85.051129)
       throw Error('Additive points require WGS84 coordinates within Mercator bounds');
     positions.set([lng, lat, 0], i * 3);
+    radii[i] = (feature.properties.pointSize ?? 0) + extra;
     const color = feature.properties.color;
     colors.set([1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16)).concat(255), i * 4);
   });
   return {
     length: features.length,
     attributes: {
+      ...(features[0]?.properties.pointSize !== undefined ? { getRadius: { value: radii, size: 1 } } : {}),
       getPosition: { value: positions, size: 3 },
       getFillColor: { value: colors, size: 4, normalized: true },
     },
@@ -68,6 +71,7 @@ export function mountAdditivePoints(map, data, spec, options = {}) {
     loaded = false,
     destroyed = false,
     buffer,
+    haloBuffer,
     halo;
   let resolveReady;
   const ready = new Promise((resolve) => {
@@ -111,6 +115,7 @@ export function mountAdditivePoints(map, data, spec, options = {}) {
               new SoftPointLayer({
                 ...common,
                 id: prefix + '-additive-halo',
+                data: haloBuffer ?? buffer,
                 getRadius: style.pointRadius + style.glowRadius,
                 opacity: style.opacity * style.glowIntensity,
               }),
@@ -127,6 +132,10 @@ export function mountAdditivePoints(map, data, spec, options = {}) {
   }
   function update() {
     buffer = pointBuffers(native.renderedData.features);
+    haloBuffer =
+      spec.sizeBy === 'value' && spec.glow
+        ? pointBuffers(native.renderedData.features, appearance.glowRadius)
+        : null;
     redraw();
   }
   function destroy() {
@@ -140,7 +149,7 @@ export function mountAdditivePoints(map, data, spec, options = {}) {
       map.removeControl(overlay);
     } else overlay?.finalize?.();
     native.destroy();
-    buffer = null;
+    buffer = haloBuffer = null;
   }
   function fail() {
     if (destroyed) return;

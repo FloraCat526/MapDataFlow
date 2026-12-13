@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { checkMapEffects } from './map-rendering.mjs';
 import { checkMountainPlayback } from './mountain-playback.mjs';
 
 const require = createRequire(import.meta.url);
@@ -74,6 +75,7 @@ test(
       } = await import(pathToFileURL(join(components, 'index.mjs')));
       for (const symbol of [
         'createProviderMap',
+        'createMapStyle',
         'createViz',
         'createVizSwitcher',
         'providerCrs',
@@ -86,7 +88,7 @@ test(
       }
       assert.equal(maps.providerCrs('amap', 'mainland'), 'gcj02');
       assert.equal(maps.providerCrs('baidu', 'overseas'), 'wgs84');
-      assert.match(maps.effectExplanation({ effect: 'category-points' }), /类别/);
+      assert.match(maps.effectExplanation({ effect: 'points', colorBy: 'category' }), /类别/);
       const catalog = await getCapabilities();
       assert.deepEqual(catalog.map.providers.amap.heatWeights, ['count']);
       assert.equal(COMPONENTS.map.points.name, 'PointsViz');
@@ -254,10 +256,10 @@ test(
         effect: 'points',
         colorBy: 'category',
         unit: 'visits',
-        alternatives: [{ effect: 'bubble' }, { effect: 'category-points', pointRadius: 5 }],
+        alternatives: [{ effect: 'bubble' }, { effect: 'points', colorBy: 'category', pointRadius: 5 }],
       });
       assert.equal(result.provider, 'maplibre');
-      assert.deepEqual(result.effects, ['points', 'bubble', 'category-points']);
+      assert.deepEqual(result.effects, ['points', 'bubble', 'points']);
 
       const { version } = JSON.parse(
         await readFile(join(dirname(maplibreScript), '..', 'package.json'), 'utf8')
@@ -328,7 +330,7 @@ test(
         const categoryTab = page.locator('[data-effect-index="2"]');
         assert.doesNotMatch(await categoryTab.textContent(), /undefined/);
         await categoryTab.click();
-        await waitForMap({ effect: 'category-points', filteredCount: 2, theme: 'light' });
+        await waitForMap({ effect: 'points', filteredCount: 2, theme: 'light' });
 
         // Exercise the separate effects bundle from the installed Skill in the same browser.
         const pulse = join(work, 'pulse.html');
@@ -345,6 +347,7 @@ test(
         await pause.click();
         assert.equal(await pause.textContent(), label);
 
+        await checkMapEffects({ page, points, work, buildPage, waitForMap });
         await page.goto(pathToFileURL(story).href);
         const waitForChapter = (index) =>
           page.waitForFunction(
@@ -395,7 +398,7 @@ test(
               '/css/map-demo.css',
               '/js/map-demo.js',
               '/js/basemap-picker.js',
-              '/js/maplibre-effects.js',
+              '/js/map-components.js',
               '/data/accidents.csv',
             ].includes(file)
           ) {

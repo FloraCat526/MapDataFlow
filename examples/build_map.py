@@ -6,8 +6,8 @@ import tempfile
 from pathlib import Path
 
 from mapdataflow.builder import build as build_visual
+from mapdataflow.bundle import bundle_modules
 from mapdataflow.html import inline_json, substitute
-from mapdataflow.map.bundle import bundle_effects
 
 ROOT = Path(__file__).resolve().parent
 
@@ -62,6 +62,8 @@ def build_case(name):
         raise ValueError(f'Unknown map demo: {name}')
     key, title, modes, center, zoom, summary, note, credit = case
     config = {'id': key, 'modes': modes, 'center': center, 'zoom': zoom}
+    if key == 'taxis':
+        config['basemap'] = {'style': 'tech-blue'}
     if key == 'quakes':
         # Keep the Alps, Sicily and Malta visible at different gallery sizes.
         imagery_date = '2018-06-01'
@@ -158,7 +160,15 @@ def build_point_glow():
 def build():
     build_housing()
     build_point_glow()
-    (ROOT / 'js/maplibre-effects.js').write_text(
-        bundle_effects(ROOT.parent, standalone=False), encoding='utf-8'
+    modules = bundle_modules(
+        ROOT.parent, ['shared/basemap.mjs', 'map/effects.mjs', 'map/gl-components.mjs', 'map/view-model.mjs']
+    )
+    (ROOT / 'js/map-components.js').write_text(
+        modules
+        + """
+const galleryComponents = Object.freeze({...createGlComponents(), ...GL_EFFECTS});
+export const createViz = (map, options) => instantiateViz(galleryComponents, map, options);
+""",
+        encoding='utf-8',
     )
     return ['housing', 'point-glow', *(build_case(key).stem for key, *_ in CASES)]

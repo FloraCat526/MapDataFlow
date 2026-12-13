@@ -74,10 +74,11 @@ function fitPadding(){return innerWidth<=760?{top:70,right:100,bottom:Math.min(i
 function onResize(){if(!journey)return;journey.padding=fitPadding();map.resize();journey.fit();}
 try{
  const data=normalizeItinerary(raw);
- map=new maplibregl.Map({container:'map',style:basemapConfig.styleUrl,center:data.days[0].stops[0].coordinates,zoom:10,attributionControl:{compact:true}});
+ map=new maplibregl.Map({container:'map',style:createMapStyle(basemapConfig,{theme:'light'}),center:data.days[0].stops[0].coordinates,zoom:10,attributionControl:basemapConfig.style==='satellite'?true:{compact:true}});
+ bindBasemapResources(map,'maplibre',basemapConfig,maplibregl);
  map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
  // MapLibre's compact control starts expanded until the first map movement.
- const collapseAttribution=()=>{const attribution=map.getContainer().querySelector('details.maplibregl-ctrl-attrib');if(attribution){attribution.open=false;attribution.classList.remove('maplibregl-compact-show');}document.body.classList.remove('map-loading');};
+ const collapseAttribution=()=>{const attribution=map.getContainer().querySelector('details.maplibregl-ctrl-attrib');if(attribution&&basemapConfig.style!=='satellite'){attribution.open=false;attribution.classList.remove('maplibregl-compact-show');}document.body.classList.remove('map-loading');};
  map.on('error',()=>{if(document.body.classList.contains('map-loading'))collapseAttribution();$('status').textContent='地图资源加载失败，请检查网络后刷新。';});
  map.on('load',async()=>{try{basemapController=applyBasemap(map,basemapConfig,{theme:'light'});await basemapController.ready;await waitForBasemapStyle(map);if(basemapConfig.type==='terrain')map.setPitch(50);journey=new ItineraryViz(map,{data,padding:fitPadding(),onSelect:showPopup});if(innerWidth<=760)journey.setDay(data.days[0].id,{fit:false});journey.fit();render();collapseAttribution();}catch(error){$('status').textContent='行程无法显示：'+error.message;}});
  window.addEventListener('resize',onResize);

@@ -12,6 +12,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
+from mapdataflow.basemap import normalize_basemap
 from mapdataflow.builder import build
 from mapdataflow.errors import BuildError
 from mapdataflow.map.page import MAP_EFFECTS
@@ -24,7 +25,7 @@ def fixture(effect):
         return [{'id': 'route', 'source': a, 'target': b}]
     if effect in ('extrusion', 'fill'):
         kind, coords = 'Polygon', [[a, b, c, a]]
-    elif effect == 'line':
+    elif effect in ('line', 'flow', 'track'):
         kind, coords = 'LineString', [a, b]
     else:
         kind, coords = 'Point', a
@@ -38,6 +39,7 @@ def fixture(effect):
                 'geometry': {'type': kind, 'coordinates': coords},
                 'properties': {
                     'private': 'DO_NOT_COPY',
+                    **({'timestamps': [1000, 5000]} if effect == 'track' else {}),
                     '__viz': {'label': '</script>', 'category': 'A', 'value': 2},
                 },
             }
@@ -62,7 +64,7 @@ class MapProviderTests(unittest.TestCase):
         spec = {'effect': effect, 'title': 'Synthetic'}
         if effect not in ('flight', 'pulse', 'radar', 'hexagon'):
             spec.update(description='Synthetic features', unit='items')
-        if effect == 'heatmap':
+        if effect in ('heatmap', 'heat-surface'):
             spec['weight'] = 'count'
         if effect == 'extrusion':
             spec['heightScale'] = 2
@@ -73,6 +75,196 @@ class MapProviderTests(unittest.TestCase):
             provider=provider,
             config_path=self.write('runtime.json', config) if config is not None else None,
         )
+
+    def test_map_presets_are_explicit_and_do_not_change_the_provider(self):
+        styles = ['dark', 'light', 'minimal', 'tech-blue', 'black-gold', 'solid', 'satellite', 'dots']
+        for provider in ('maplibre', 'mapbox'):
+            self.assertEqual(CATALOG['map']['providers'][provider]['styles'], styles)
+            for style in styles:
+                effects = (
+                    CATALOG['map']['providers'][provider]['effects']
+                    if style in ('satellite', 'dots')
+                    else ('points', 'grid')
+                )
+                for effect in effects:
+                    with self.subTest(provider=provider, style=style, effect=effect):
+                        config = (
+                            {'token': 'pk.synthetic'}
+                            if provider == 'mapbox' and style == 'satellite'
+                            else None
+                        )
+                        result = self.render(effect, provider, config=config, basemap={'style': style})
+                        expected_kind = 'imagery' if style == 'satellite' else 'vector'
+                        self.assertEqual(result['basemapType'], expected_kind)
+                        page = Path(result['html']).read_text()
+                        payload = json.loads(
+                            re.search(
+                                r'<script [^>]*id="(?:geo-data|config)"[^>]*>(.*?)</script>', page, re.DOTALL
+                            )[1]
+                        )
+                        self.assertEqual(payload['basemap']['style'], style)
+                        self.assertEqual(payload['basemap']['type'], expected_kind)
+                        self.assertEqual((payload.get('runtime') or payload)['provider'], provider)
+                        expected = 'light' if style in ('minimal', 'light') else 'dark'
+                        self.assertEqual((payload.get('appearance') or payload)['theme'], expected)
+        for bad in (
+            {'style': 'unknown'},
+            {'style': 'dark', 'styleUrl': 'https://example.org/s'},
+            {'style': 'tech-blue', 'type': 'imagery'},
+            {'style': 'satellite', 'type': 'terrain'},
+            {'style': 'satellite', 'type': 'vector'},
+            {
+                'style': 'satellite',
+                'imagery': {'url': 'https://example.org/xyz.json', 'attribution': 'Custom'},
+            },
+            {'style': 'satellite', 'styleUrl': 'https://example.org/s'},
+            {'style': 'dots', 'type': 'imagery'},
+            {'style': 'dots', 'backgroundColor': '#001122'},
+            {'style': 'minimal', 'backgroundColor': '#112233'},
+            {'style': 'solid', 'backgroundColor': 'red'},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(BuildError):
+                self.render('points', basemap=bad)
+        with self.assertRaises(BuildError):
+            self.render('points', 'amap', basemap={'style': 'minimal'})
+
+    def test_dot_profiles_and_style_overrides_reach_each_renderer(self):
+        self.assertEqual(normalize_basemap({'style': 'dots'})['dots']['preset'], 'classic')
+        for name in CATALOG['map']['dots']['presets']:
+            result = normalize_basemap({'style': 'dots', 'dots': {'preset': name}})
+            self.assertEqual(normalize_basemap(result), result)
+            self.assertEqual(result['dots']['shape'], 'square' if name == 'pixel' else 'circle')
+        for provider in ('maplibre', 'mapbox'):
+            for effect in ('points', 'pulse'):
+                for shape in CATALOG['map']['dots']['shapes']:
+                    dots = {
+                        'preset': 'glow',
+                        'shape': shape,
+                        'layout': 'grid',
+                        'size': 3.5,
+                        'spacing': 7,
+                        'color': ['#0987bc', '#aabbcc'],
+                        'opacity': 0.5,
+                        'backgroundColor': '#010203',
+                        'glow': 0.25,
+                    }
+                    request = {'style': 'dots', 'dots': dots}
+                    result = self.render(effect, provider, basemap=request)
+                    html = Path(result['html']).read_text()
+                    payload = json.loads(
+                        re.search(
+                            r'<script [^>]*id="(?:geo-data|config)"[^>]*>(.*?)</script>', html, re.DOTALL
+                        )[1]
+                    )
+                    self.assertEqual(payload['basemap']['dots'], {**dots, 'landColor': '#010203'})
+                    self.assertNotIn("from './map-dots.json'", html)
+        self.assertEqual(normalize_basemap({'style': 'dots', 'dots': {'size': 14}})['dots']['spacing'], 21)
+
+    def test_dot_configuration_fails_before_packaging_on_invalid_fields(self):
+        for options in (
+            None,
+            False,
+            [],
+            {'preset': []},
+            {'preset': 'unknown'},
+            {'shape': 'star'},
+            {'layout': 'diamond'},
+            {'size': True},
+            {'size': 0},
+            {'size': 33},
+            {'spacing': 1.5},
+            {'spacing': 2.5},
+            {'spacing': 65},
+            {'size': 8, 'spacing': 7},
+            {'opacity': -1},
+            {'glow': True},
+            {'glow': 1.2},
+            {'pointShape': 'circle'},
+            {'color': 'white'},
+            {'color': ['#ffffff']},
+            {'color': ['#ffffff', None]},
+            {'color': ['#ffffff'] * 9},
+            {'landColor': 'red'},
+            {'backgroundColor': '#abc'},
+        ):
+            with self.subTest(dots=options), self.assertRaises(BuildError) as exc:
+                self.render('points', basemap={'style': 'dots', 'dots': options})
+            self.assertEqual(exc.exception.code, 'BASEMAP_CONFIG')
+        for name in ('light', 'satellite', 'solid'):
+            with self.assertRaises(BuildError):
+                self.render('pulse', basemap={'style': name, 'dots': {}})
+
+    def test_satellite_uses_only_the_selected_imagery_service(self):
+        for effect in ('points', 'pulse'):
+            with self.assertRaises(BuildError) as exc:
+                self.render(effect, 'mapbox', basemap={'style': 'satellite'})
+            self.assertEqual(exc.exception.code, 'TOKEN_MISSING')
+            result = self.render(effect, basemap={'style': 'satellite', 'type': 'imagery'})
+            self.assertEqual(result['provider'], 'maplibre')
+            self.assertFalse(result['containsBrowserToken'])
+            self.assertEqual(result['verification'], 'pending-browser')
+        with self.assertRaises(BuildError):
+            self.render('points', 'baidu', basemap={'style': 'satellite'})
+        with self.assertRaises(BuildError):
+            self.render('points', basemap={'type': 'imagery'})
+
+    def test_snapshot_discloses_only_selected_data_and_handles_zero(self):
+        data = fixture('points')
+        data['features'][0]['properties']['at'] = 0
+        result = build(
+            self.write('points.json', data),
+            self.write(
+                'spec.json',
+                {
+                    'effect': 'points',
+                    'title': 'A',
+                    'description': 'B',
+                    'snapshotField': 'at',
+                    'pointShape': 'diamond',
+                    'minRadius': 1,
+                    'pointRadius': 6,
+                    'sizeBy': 'value',
+                    'unit': 'visits',
+                    'colorBy': 'category',
+                },
+            ),
+            self.folder / 'snapshot.html',
+        )
+        document = Path(result['html']).read_text()
+        payload = json.loads(
+            re.search(r'<script [^>]*id="geo-data"[^>]*>(.*?)</script>', document, re.DOTALL)[1]
+        )
+        self.assertEqual(payload['data']['features'][0]['properties']['__viz']['snapshot'], '0')
+        self.assertNotIn('DO_NOT_COPY', document)
+        self.assertEqual(payload['configs'][0]['pointShape'], 'diamond')
+        self.assertEqual(payload['configs'][0]['sizeBy'], 'value')
+        with self.assertRaises(BuildError):
+            self.render('points', snapshotField='absent')
+
+    def test_effect_constraints_are_checked_before_export(self):
+        for effect, options in [
+            ('flight', {'trailLength': 0}),
+            ('track', {'maxGap': -10}),
+            ('grid', {'cellSize': -1}),
+            ('column', {'sides': 72}),
+            ('pulse', {'color': 'red'}),
+            ('heat-surface', {'resolution': 1024}),
+            ('heat-surface', {'weight': 'count', 'valueField': 'amount'}),
+            ('column', {'scale': 'unknown'}),
+            ('flow', {'duration': 0}),
+            ('line', {'gradient': ['#000000']}),
+            ('line', {'widthBy': 'value', 'minLineWidth': 20, 'lineWidth': 10}),
+            ('fill', {'outlineWidth': -1}),
+            ('cluster', {'clusterMaxZoom': 50}),
+            ('line', {'widthMaxValue': 500}),
+            ('heatmap', {'heatRadiusStops': [[5, 1], [5, 2]]}),
+            ('heatmap', {'heatRadiusStops': [[1, 3], [10, 12]], 'heatRadius': 3}),
+            ('points', {'pointShape': 'square', 'blendMode': 'additive'}),
+            ('points', {'minRadius': 8, 'pointRadius': 4, 'sizeBy': 'value'}),
+        ]:
+            with self.subTest(effect=effect, options=options), self.assertRaises(BuildError):
+                self.render(effect, **options)
+            self.assertFalse((self.folder / f'page-{self.serial}.html').exists())
 
     def test_dependency_selection_includes_alternative_renderers(self):
         def page(effect, **options):
@@ -113,9 +305,9 @@ class MapProviderTests(unittest.TestCase):
         self.assertIn('class PulsePointLayer', out.read_text())
 
     def test_omitted_and_explicit_provider_matrix(self):
-        expected = {'maplibre': 13, 'mapbox': 9, 'amap': 6, 'baidu': 6, 'google': 5, 'tencent': 5}
+        expected = {'maplibre': 16, 'mapbox': 16, 'amap': 5, 'baidu': 5, 'google': 4, 'tencent': 4}
         self.assertEqual(set(expected), set(MAP_PROVIDERS))
-        self.assertEqual(len(MAP_EFFECTS), 13)
+        self.assertEqual(len(MAP_EFFECTS), 16)
         for requested in [None, *MAP_PROVIDERS]:
             selected = requested or 'maplibre'
             supported = CATALOG['map']['providers'][selected]['effects']
@@ -141,7 +333,7 @@ class MapProviderTests(unittest.TestCase):
                         self.assertIn('api.mapbox.com/mapbox-gl-js/', document)
                     else:
                         self.assertNotIn('openfreemap.org', document)
-                        payload = re.search(r'<script id="payload"[^>]*>(.*?)</script>', document, re.S)
+                        payload = re.search(r'<script id="payload"[^>]*>(.*?)</script>', document, re.DOTALL)
                         self.assertIsNotNone(payload)
                         request = json.loads(payload[1])
                         self.assertEqual(request['provider'], selected)

@@ -11,10 +11,7 @@ export function createGlComponents(mountAdditivePoints) {
       if (!['maplibre', 'mapbox'].includes(provider))
         throw Error(`${effect} needs a verified implementation for ${provider}`);
       if (Object.keys(effectOptions).length) throw Error(`${effect} options must be placed in spec`);
-      const layerEffect = new.target.layerEffect ?? effect;
-      const layerSpec = { ...new.target.defaults, ...spec, effect: layerEffect, theme };
-      if (effect === 'category-points' && layerSpec.colorBy !== 'category')
-        throw Error('category-points requires categorical color');
+      const layerSpec = { ...spec, effect, theme };
       const mount = layerSpec.blendMode === 'additive' ? mountAdditivePoints : mountGlLayer;
       if (!mount) throw Error('This page does not include the additive renderer');
       this.layer = mount(map, data, layerSpec, {
@@ -37,14 +34,6 @@ export function createGlComponents(mountAdditivePoints) {
   class PointsViz extends GLViz {
     static effect = 'points';
   }
-  class CategoryPointsViz extends GLViz {
-    static effect = 'category-points';
-    static layerEffect = 'points';
-    static defaults = { colorBy: 'category' };
-  }
-  class PointColorViz extends GLViz {
-    static effect = 'point-color';
-  }
   class BubbleViz extends GLViz {
     static effect = 'bubble';
   }
@@ -66,8 +55,6 @@ export function createGlComponents(mountAdditivePoints) {
 
   return Object.freeze({
     points: PointsViz,
-    'category-points': CategoryPointsViz,
-    'point-color': PointColorViz,
     bubble: BubbleViz,
     cluster: ClusterViz,
     heatmap: HeatmapViz,

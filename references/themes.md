@@ -24,7 +24,8 @@
 
 ## 当前 GL 实现
 
-- MapLibre 使用 OpenFreeMap 的 Dark / Positron 样式；来源：[官方快速入门](https://openfreemap.org/quick_start/)。继续免 Key。
+- [底图预设](basemaps.md)在 `basemap.style` 指定，`theme` 决定页面与图层默认配色。选择预设后，切换页面主题保留地图样式。
+- 未选预设时，MapLibre 使用 OpenFreeMap 的 Dark / Positron 样式；来源：[官方快速入门](https://openfreemap.org/quick_start/)。继续免 Key。
 - Mapbox 使用 `mapbox://styles/mapbox/dark-v11` / `mapbox://styles/mapbox/light-v11`；保留授权 Token 和选定图商。参见 [官方样式](https://docs.mapbox.com/api/maps/styles/)。
 - 页面使用 CSS 变量描述背景、面板、文本、边框、强调色；不以整个地图的 CSS 反色滤镜代替图商样式，不隐藏版权信息。
 - 原生数据层默认配色随主题调整明度，类别域、数值域、阈值、气泡面积、聚合口径不变，图例同步更新。用户明确指定的 color/colors/missingColor 原样保留，通过描边改善辨识；若指定色本身难以辨认，应调整或解释配色选择。

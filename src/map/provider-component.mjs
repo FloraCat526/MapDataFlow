@@ -28,11 +28,7 @@ export function createProviderViz(
   ) {
     throw new Error('Pass provider at the top level and use a matching effect');
   }
-  if (effect === 'category-points' && spec.colorBy && spec.colorBy !== 'category') {
-    throw new Error('category-points requires categorical color');
-  }
-  const style =
-    effect === 'category-points' ? { ...spec, effect: 'points', colorBy: 'category' } : { ...spec, effect };
+  const style = { ...spec, effect };
   let active,
     filter,
     disposed = false;

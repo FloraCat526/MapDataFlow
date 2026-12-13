@@ -5,11 +5,10 @@ import math
 from mapdataflow.coordinates import display_geometry, require_wgs84
 from mapdataflow.data.geometry import validate_geometry
 from mapdataflow.errors import BuildError
+from mapdataflow.map.options import check_options
 from mapdataflow.map.spec import EFFECT_KEYS, validate_color, validate_point_style
 
 EFFECTS = {
-    'category-points': {'Point'},
-    'point-color': {'Point'},
     'points': {'Point'},
     'bubble': {'Point'},
     'cluster': {'Point'},
@@ -22,6 +21,13 @@ EFFECTS = {
 
 def prepare_map(data, spec, basemap_type, *, native=False):
     """Validate the statistical contract once. Never pass arbitrary source fields to HTML."""
+    snapshot = spec.get('snapshotField')
+    if 'snapshotField' in spec and (
+        not isinstance(snapshot, str)
+        or not snapshot.strip()
+        or (snapshot.startswith('__') and snapshot != '__viz.time')
+    ):
+        raise BuildError('SNAPSHOT_FIELD', 'Invalid snapshotField.', 'Select one scalar field or __viz.time.')
     layout = spec.get('layout', 'explore')
     aggregation = spec.get('aggregation', 'none')
     if not isinstance(spec.get('showRecords', False), bool):
@@ -120,6 +126,18 @@ def prepare_map(data, spec, basemap_type, *, native=False):
                 'Normalized metric must be a finite number or null.',
                 'Normalize numeric strings explicitly; preserve zero and represent missing values as null.',
             )
+        normalized = {k: viz.get(k) for k in ('value', 'label', 'category', 'time')}
+        if snapshot:
+            raw = viz.get('time') if snapshot == '__viz.time' else props.get(snapshot)
+            if not (
+                (isinstance(raw, str) and raw.strip()) or (type(raw) in (int, float) and math.isfinite(raw))
+            ):
+                raise BuildError(
+                    'SNAPSHOT_FIELD',
+                    'Each record needs a snapshot label.',
+                    'Use a nonempty string or finite numeric field such as an hour or year.',
+                )
+            normalized['snapshot'] = str(raw)
         details = []
         for d in detail_fields:
             value = props.get(d['field'])
@@ -140,12 +158,14 @@ def prepare_map(data, spec, basemap_type, *, native=False):
                 'id': f['id'],
                 'geometry': display_geometry(f['geometry']),
                 'properties': {
-                    '__viz': {k: viz.get(k) for k in ('value', 'label', 'category', 'time')},
+                    '__viz': normalized,
                     'details': details,
                 },
             }
         )
-    if any(not any(d['field'] in (f.get('properties') or {}) for f in data['features']) for d in detail_fields):
+    if any(
+        not any(d['field'] in (f.get('properties') or {}) for f in data['features']) for d in detail_fields
+    ):
         raise BuildError(
             'DETAIL_FIELDS',
             'A selected detail field does not exist.',
@@ -172,7 +192,9 @@ def prepare_map(data, spec, basemap_type, *, native=False):
             or not 0 < config['heatIntensity'] <= 10
         ):
             raise BuildError(
-                'HEAT_INTENSITY', 'heatIntensity must be in (0, 10].', 'Use a positive finite number up to 10.'
+                'HEAT_INTENSITY',
+                'heatIntensity must be in (0, 10].',
+                'Use a positive finite number up to 10.',
             )
     allowed = sorted(EFFECT_KEYS)
     base = {k: spec[k] for k in allowed if k in spec}
@@ -194,7 +216,9 @@ def prepare_map(data, spec, basemap_type, *, native=False):
             'Choose sum only for additive metrics, mean only for meaningful unweighted means.',
         )
     for c in configs:
-        if 'outlineMode' in c and (c.get('effect') != 'fill' or c['outlineMode'] not in ('fixed', 'adaptive')):
+        if 'outlineMode' in c and (
+            c.get('effect') != 'fill' or c['outlineMode'] not in ('fixed', 'adaptive')
+        ):
             raise BuildError('OUTLINE_MODE', 'Invalid area outline style.', 'Use fixed or adaptive for fill.')
         effect = c.get('effect')
         if (
@@ -207,14 +231,8 @@ def prepare_map(data, spec, basemap_type, *, native=False):
                 'Effect and geometries do not match; transform or select the intended geometry layer first.',
                 'Select the intended geometry layer or change the effect.',
             )
-        if effect == 'category-points' and c.setdefault('colorBy', 'category') != 'category':
-            raise BuildError(
-                'CATEGORY_COLOR_REQUIRED',
-                'Category points require categorical color.',
-                'Set colorBy to category or use point-color for numeric color.',
-            )
-        # Native line and polygon overlays support opacity independently of scatter point style.
-        if native and c.get('effect') in ('line', 'fill'):
+        # Native bubble, line and polygon overlays support opacity independently of scatter point style.
+        if native and c.get('effect') in ('line', 'fill', 'bubble'):
             validate_point_style({k: v for k, v in c.items() if k != 'opacity'})
         else:
             validate_point_style(c)
@@ -244,10 +262,20 @@ def prepare_map(data, spec, basemap_type, *, native=False):
                 'Title, description, sourceLabel and unit must be strings.',
                 'Use human-readable text for these fields.',
             )
+        check_options(effect, c)
+        sized = c.get('sizeBy') == 'value' or c.get('widthBy') == 'value'
+        if sized and any(v < 0 for v in nums):
+            raise BuildError(
+                'METRIC_REQUIRED',
+                'Negative sizes are not supported.',
+                'Use colorBy value to show signed changes.',
+            )
         color_by = validate_color(c, clean)
         metric = (
-            effect in {'bubble', 'extrusion', 'point-color'}
+            effect in {'bubble', 'extrusion'}
             or color_by == 'value'
+            or sized
+            or c.get('labelBy') == 'value'
             or (effect == 'heatmap' and c.get('weight') == 'value')
         )
         if metric and (not nums or not c.get('unit')):
@@ -266,7 +294,7 @@ def prepare_map(data, spec, basemap_type, *, native=False):
             raise BuildError(
                 'SIGNED_SIZE',
                 'Signed bubbles require explicit absolute size with sign encoding.',
-                'Use sizeMode absolute with sign color or a diverging point-color map.',
+                'Use sizeMode absolute with sign color or points with a diverging value scale.',
             )
         if (effect == 'extrusion' or (effect == 'heatmap' and c.get('weight') == 'value')) and any(
             v < 0 for v in nums

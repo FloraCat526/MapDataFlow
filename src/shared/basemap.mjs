@@ -1,4 +1,7 @@
-// Native SDK basemaps. Imagery and elevation resources are explicit and attributed.
+import { MAP_STYLES, createPresetStyle } from './map-styles.mjs';
+import { dotCanvasSource, normalizeMapDots } from './map-dots.mjs';
+
+// Native GL basemaps. Custom imagery and elevation resources require explicit attribution.
 const basemapOwners = new WeakMap();
 function basemapFail(message) {
   throw new TypeError(`Basemap: ${message}`);
@@ -112,11 +115,22 @@ export function normalizeBasemap(config, { provider = 'maplibre', theme = 'dark'
     typeof config !== 'object' ||
     Array.isArray(config) ||
     Object.keys(config).some(
-      (key) => !['type', 'styleUrl', 'imagery', 'terrain', 'showHillshade'].includes(key)
+      (key) =>
+        ![
+          'type',
+          'style',
+          'dots',
+          'backgroundColor',
+          'styleUrl',
+          'imagery',
+          'terrain',
+          'showHillshade',
+        ].includes(key)
     )
   )
     basemapFail('configuration has unknown fields');
-  const type = config.type ?? 'vector';
+  const presetType = config.style === 'satellite' ? 'imagery' : 'vector';
+  const type = Object.hasOwn(config, 'type') ? config.type : presetType;
   if (!['vector', 'imagery', 'terrain'].includes(type))
     basemapFail('type must be vector, imagery, or terrain');
   if (type === 'vector' && ['imagery', 'terrain', 'showHillshade'].some((key) => Object.hasOwn(config, key)))
@@ -125,6 +139,32 @@ export function normalizeBasemap(config, { provider = 'maplibre', theme = 'dark'
     basemapFail('use type terrain to combine imagery and elevation');
   if (Object.hasOwn(config, 'showHillshade') && typeof config.showHillshade !== 'boolean')
     basemapFail('showHillshade must be boolean');
+  if (Object.hasOwn(config, 'dots') && config.style !== 'dots') basemapFail('dots requires style dots');
+  if (Object.hasOwn(config, 'backgroundColor') && config.style !== 'solid')
+    basemapFail('backgroundColor is reserved for solid');
+  if (Object.hasOwn(config, 'style')) {
+    if (
+      !MAP_STYLES.includes(config.style) ||
+      type !== presetType ||
+      provider === 'maptiler' ||
+      Object.hasOwn(config, 'styleUrl') ||
+      Object.hasOwn(config, 'imagery')
+    )
+      basemapFail('use a named basemap style on its own, without a conflicting type or custom source');
+    const preset = { type, style: config.style };
+    if (config.style === 'dots') preset.dots = normalizeMapDots(config.dots);
+    if (config.style === 'solid') {
+      const color = Object.hasOwn(config, 'backgroundColor')
+        ? config.backgroundColor
+        : theme === 'dark'
+          ? '#0b1220'
+          : '#f7f8fa';
+      if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))
+        basemapFail('backgroundColor must be #RRGGBB');
+      preset.backgroundColor = color;
+    }
+    return preset;
+  }
   let styleUrl = config.styleUrl;
   if (styleUrl === undefined) {
     if (provider === 'maptiler') basemapFail('MapTiler requires an explicit authorized styleUrl');
@@ -162,8 +202,17 @@ export function normalizeBasemap(config, { provider = 'maplibre', theme = 'dark'
   return result;
 }
 
-/** Register native imagery/DEM layers without replacing the map style or business data.
- * Initialize new Map({style: normalizeBasemap(...).styleUrl}) before applying.
+// Resolve a complete style for the GL constructor, without sharing mutable SDK objects.
+export function createMapStyle(config = {}, { provider = 'maplibre', theme = 'dark' } = {}) {
+  const normalized = normalizeBasemap(config, { provider, theme });
+  if (normalized.styleUrl) return normalized.styleUrl;
+  if (['dark', 'light'].includes(normalized.style))
+    return normalizeBasemap({}, { provider, theme: normalized.style }).styleUrl;
+  return createPresetStyle(normalized.style, provider, normalized.backgroundColor, normalized.dots);
+}
+
+/** Install the dot pattern or native imagery/DEM layers without replacing business data.
+ * Initialize new Map({style: createMapStyle(...)}) before applying.
  * ready resolves after registration, not tile loading; video capture must await map idle.
  */
 export function applyBasemap(
@@ -190,6 +239,7 @@ export function applyBasemap(
   }
   if (owners.has(id)) basemapFail('id already belongs to another basemap controller');
   const ids = {
+    dots: `${id}-dots`,
     imagery: `${id}-imagery`,
     raster: `${id}-raster`,
     dem: `${id}-dem`,
@@ -198,6 +248,8 @@ export function applyBasemap(
   };
   const sources = new Map(),
     layers = new Map();
+  let dots,
+    dotsDirty = false;
   let disposed = false,
     registered = false,
     installing = false,
@@ -267,11 +319,35 @@ export function applyBasemap(
     (map.getTerrain?.()?.source === ids.dem &&
       map.getTerrain?.()?.exaggeration === normalized.terrain.exaggeration);
   const events = ['style.load', 'load', 'styledata', 'sourcedata', 'idle'];
-  function register() {
+  function syncDotColors(next) {
+    // Reloading the constructor's original style must not undo runtime color edits.
+    for (const [layer, key, color] of [
+      ['base-paper', 'background-color', next.landColor],
+      ['base-water', 'fill-color', next.backgroundColor],
+      ['base-river', 'line-color', next.backgroundColor],
+    ]) {
+      if (map.getPaintProperty?.(layer, key) !== color) map.setPaintProperty(layer, key, color);
+    }
+  }
+  function register(event) {
+    if (normalized.dots && event?.type === 'sourcedata' && event.sourceId === 'streets') dotsDirty = true;
     if (disposed || installing || !map.isStyleLoaded()) return;
-    if (registered && ownsResources() && terrainReady()) return;
     installing = true;
     try {
+      if (normalized.dots && !map.getLayer('base-water')?.metadata?.['mapdataflow:dots']) {
+        registered = false;
+        return;
+      }
+      if (registered && ownsResources() && terrainReady()) return;
+      if (normalized.dots) {
+        if (!map.getSource(ids.dots)) {
+          syncDotColors(normalized.dots);
+          dots = dotCanvasSource(map, normalized.dots);
+          dotsDirty = false;
+        } else if (!dots) basemapFail(`source id collision: ${ids.dots}`);
+        source(ids.dots, dots.spec);
+        layer(ids.dots, { type: 'raster', source: ids.dots, paint: { 'raster-fade-duration': 0 } });
+      }
       if (normalized.terrain) {
         const projection = map.getProjection?.()?.type ?? 'mercator';
         if (
@@ -313,12 +389,35 @@ export function applyBasemap(
       installing = false;
     }
   }
+  function invalidateDots() {
+    dotsDirty = true;
+    map.triggerRepaint();
+  }
+  function refreshDots() {
+    if (!dotsDirty || disposed || installing || !registered || !ownsResources()) return;
+    // Zoom and pan can end before the new water tiles arrive. Never sample the previous region.
+    if (map.isMoving() || !map.isSourceLoaded('streets')) return;
+    dotsDirty = false;
+    dots.redraw(sources.get(ids.dots));
+  }
+  function setDots(options) {
+    if (disposed || !registered || !ownsResources()) basemapFail('dot basemap is not ready');
+    const current = normalized.dots;
+    const next = normalizeMapDots(options, current);
+    if (next.landColor !== current.landColor || next.backgroundColor !== current.backgroundColor)
+      syncDotColors(next);
+    normalized.dots = next;
+    dots.redraw(sources.get(ids.dots), next);
+  }
   const controller = {
     config: normalized,
     ready,
+    ...(normalized.dots && { setDots }),
     inspect() {
       return {
         type: normalized.type,
+        style: normalized.style,
+        ...(normalized.dots && { dots: structuredClone(normalized.dots) }),
         styleUrl: normalized.styleUrl,
         registered: !disposed && registered && ownsResources() && terrainReady(),
         imagery: normalized.type === 'imagery' || !!normalized.imagery,
@@ -332,6 +431,11 @@ export function applyBasemap(
       disposed = true;
       clearTimeout(timer);
       for (const event of events) map.off(event, register);
+      if (normalized.dots) {
+        map.off('moveend', invalidateDots);
+        map.off('resize', invalidateDots);
+        map.off('render', refreshDots);
+      }
       if (!settled) finish(Error('Basemap disposed before its style became ready'));
       try {
         if (map.getTerrain?.()?.source === ids.dem && sources.get(ids.dem) === map.getSource(ids.dem))
@@ -347,6 +451,11 @@ export function applyBasemap(
   };
   owners.set(id, controller);
   for (const event of events) map.on(event, register);
+  if (normalized.dots) {
+    map.on('moveend', invalidateDots);
+    map.on('resize', invalidateDots);
+    map.on('render', refreshDots);
+  }
   timer = setTimeout(() => {
     error = Error('Basemap style did not become ready');
     finish(error);

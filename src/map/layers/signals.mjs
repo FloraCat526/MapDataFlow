@@ -1,125 +1,16 @@
-export function optionsFor(effect, options) {
-  const {
-    data,
-    provider = 'maplibre',
-    id,
-    theme = 'dark',
-    onPick = () => {},
-    onError = () => {},
-    spec = {},
-    ...effectOptions
-  } = options;
-  if (data == null) throw Error(`${effect} requires data`);
-  if (typeof onPick !== 'function' || typeof onError !== 'function')
-    throw Error('Callbacks must be functions');
-  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw Error('spec must be an object');
-  if (Object.hasOwn(spec, 'provider')) throw Error('Pass provider at the top level, outside the effect spec');
-  if (spec?.effect && spec.effect !== effect) throw Error('Viz effect conflicts with spec.effect');
-  return { data, provider, id, theme, onPick, onError, spec, effectOptions };
-}
-
-export class MapComponent {
-  get legend() {
-    return this.layer.legend ?? null;
-  }
-  setData(data) {
-    return this.layer.setData(data);
-  }
-  setFilter(predicate) {
-    return this.layer.setFilter(predicate);
-  }
-  setTheme(theme) {
-    return this.layer.setTheme(theme);
-  }
-  inspect() {
-    return { ...this.layer.inspect(), effect: this.constructor.effect };
-  }
-  destroy() {
-    return this.layer.destroy();
-  }
-}
-
-export function instantiateViz(registry, map, { effect, ...options }) {
-  if (!Object.hasOwn(registry, effect)) throw Error(`Unknown visualization: ${effect}`);
-  return new registry[effect](map, options);
-}
-
-// Match the WGS84 declarations recognized by profile_geo.normalize_crs.
-function declaresWgs84(crs) {
-  if (crs == null) return true;
-  if (typeof crs === 'object') {
-    if (String(crs.type).toUpperCase() === 'EPSG') return String(crs.properties?.code) === '4326';
-    if (crs.type !== 'name') return false;
-    crs = crs.properties?.name;
-  }
-  if (typeof crs !== 'string') return false;
-  const name = crs.trim().toLowerCase();
-  return (
-    ['wgs84', 'wgs-84', 'wgs 84', 'crs84', 'ogc:crs84', 'epsg:4326', 'epsg4326'].includes(name) ||
-    /^urn:ogc:def:crs:(?:epsg:[^:]*:4326|ogc:[^:]*:crs84)$/.test(name) ||
-    /^https?:\/\/www\.opengis\.net\/def\/crs\/(?:epsg\/[^/]+\/4326|ogc\/[^/]+\/crs84)$/.test(name)
-  );
-}
-
-// OD and itinerary formats may omit metadata. A conflicting declaration always fails.
-export function requireWgs84(input, { optional = false } = {}) {
-  const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-  const { metadata = {}, crs } = input ?? {};
-  const { dataCrs, source = {} } = metadata ?? {};
-  const { crsResolution = {} } = source ?? {};
-  if (
-    !record(metadata) ||
-    (dataCrs !== 'wgs84' && !(optional && dataCrs === undefined)) ||
-    !declaresWgs84(crs) ||
-    metadata.status === 'needs_crs' ||
-    !(record(source) || typeof source === 'string') ||
-    !record(crsResolution) ||
-    crsResolution.action === 'unresolved'
-  ) {
-    throw new Error('Input requires verified WGS84 coordinates');
-  }
-}
-
-/** MapDataFlow — MIT. MapLibre-only effects; deck.gl is injected, never loaded implicitly. */
-export const EFFECT_VERSIONS = Object.freeze({ maplibre: '5.24.0', deck: '9.1.14' });
-const fc = (features) => ({ type: 'FeatureCollection', features });
-const point = (coordinates, properties) => ({
-  type: 'Feature',
-  geometry: { type: 'Point', coordinates },
-  properties,
-});
-function coordinate(p) {
-  if (
-    !Array.isArray(p) ||
-    p.length < 2 ||
-    !p.slice(0, 2).every(Number.isFinite) ||
-    Math.abs(p[0]) > 180 ||
-    Math.abs(p[1]) > 85
-  )
-    throw Error('Expected WGS84 [longitude, latitude], latitude within Mercator bounds');
-}
-function rgb(c) {
-  if (!/^#[0-9a-f]{6}$/i.test(c)) throw Error('Color must be #RRGGBB');
-  return [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-}
-function filterPredicate(predicate) {
-  if (typeof predicate !== 'function') throw Error('Filter must be a function');
-  return predicate;
-}
-function themeName(theme) {
-  if (!['dark', 'light'].includes(theme)) throw Error('Unknown theme');
-  return theme;
-}
-function pointFeatures(data, label, extra = () => ({})) {
-  if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features))
-    throw Error('Expected Point FeatureCollection');
-  requireWgs84(data, { optional: true });
-  return data.features.map((f, i) => {
-    if (f.geometry?.type !== 'Point') throw Error(`${label} requires points`);
-    coordinate(f.geometry.coordinates);
-    return point([...f.geometry.coordinates], { ...f.properties, __effectIndex: i, ...extra(i) });
-  });
-}
+/** Flight uses deck.gl. Point pulses and scan sectors use provider style layers. */
+import {
+  fc,
+  coordinate,
+  rgb,
+  filterPredicate,
+  themeName,
+  pointFeatures,
+  EffectClock,
+  check,
+  EffectResources,
+} from './effect-core.mjs';
+export const EFFECT_VERSIONS = Object.freeze({ maplibre: '5.24.0', mapbox: '3.28.1', deck: '9.1.14' });
 // Geodesic ground path, unwrapped across the antimeridian; height is illustrative, in metres.
 export function buildFlightPath(from, to, { segments = 96, heightRatio = 0.12 } = {}) {
   coordinate(from);
@@ -173,7 +64,7 @@ export function normalizeFlights(rows, options = {}) {
   return rows.map((r, i) => {
     if (r.id == null || ids.has(String(r.id))) throw Error('Routes require unique IDs');
     ids.add(String(r.id));
-    const color = rgb(r.color ?? '#38bdf8');
+    const color = rgb(r.color ?? options.color ?? '#38bdf8');
     return {
       ...r,
       id: String(r.id),
@@ -183,91 +74,6 @@ export function normalizeFlights(rows, options = {}) {
     };
   });
 }
-class EffectClock {
-  constructor(draw) {
-    this.draw = draw;
-    this.time = 0;
-    this.frame = null;
-    this.last = null;
-    this.destroyed = false;
-    this.media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    this.paused = this.media.matches;
-    this.visibility = () => this.sync();
-    this.motion = () => {
-      if (this.media.matches) this.pause();
-    };
-    document.addEventListener('visibilitychange', this.visibility);
-    this.media.addEventListener('change', this.motion);
-  }
-  sync() {
-    if (this.frame !== null) cancelAnimationFrame(this.frame);
-    this.frame = null;
-    this.last = null;
-    if (this.destroyed || this.paused || document.hidden) return;
-    const tick = (now) => {
-      if (this.destroyed || this.paused || document.hidden) return;
-      this.time += this.last === null ? 0 : Math.min(100, now - this.last);
-      this.last = now;
-      this.draw(this.time);
-      this.frame = requestAnimationFrame(tick);
-    };
-    this.frame = requestAnimationFrame(tick);
-  }
-  pause() {
-    this.paused = true;
-    this.sync();
-  }
-  play() {
-    this.paused = false;
-    this.sync();
-  }
-  destroy() {
-    this.destroyed = true;
-    this.sync();
-    document.removeEventListener('visibilitychange', this.visibility);
-    this.media.removeEventListener('change', this.motion);
-  }
-}
-function check(map, provider, id) {
-  if (provider !== 'maplibre')
-    throw Error('Use the selected provider’s native or official visualization implementation');
-  if (!map?.isStyleLoaded()) throw Error('Create effects after MapLibre style load');
-  if (!/^[a-zA-Z][\w-]*$/.test(id)) throw Error('Invalid effect ID');
-}
-// A replacement style can reuse our IDs. Check source identity and layer ownership
-// before drawing, picking, updating, or removing anything in the new style.
-let nextEffectOwner = 0;
-class EffectResources {
-  constructor(map) {
-    this.map = map;
-    this.owner = ++nextEffectOwner;
-    this.sources = new Map();
-    this.layers = [];
-  }
-  addSource(id, definition) {
-    this.map.addSource(id, definition);
-    const source = this.map.getSource(id);
-    if (!source) throw Error('Failed to add effect source ' + id);
-    this.sources.set(id, source);
-  }
-  addLayer(layer) {
-    this.map.addLayer({ ...layer, metadata: { mapDataFlowEffect: this.owner } });
-    if (!this.ownsLayer(layer.id)) throw Error('Failed to add effect layer ' + layer.id);
-    this.layers.push(layer.id);
-  }
-  ownsLayer(id) {
-    return this.map.getLayer(id)?.metadata?.mapDataFlowEffect === this.owner;
-  }
-  current() {
-    for (const [id, source] of this.sources) if (this.map.getSource(id) !== source) return false;
-    return this.layers.every((id) => this.ownsLayer(id));
-  }
-  clear() {
-    for (const id of this.layers.reverse()) if (this.ownsLayer(id)) this.map.removeLayer(id);
-    for (const [id, source] of this.sources) if (this.map.getSource(id) === source) this.map.removeSource(id);
-  }
-}
-
 // Find a seam outside the routes, including routes travelling in opposite directions
 // across the date line. Align only the display paths, preserving the original OD rows.
 function alignFlightPaths(rows) {
@@ -335,11 +141,16 @@ export class FlightLayer {
       duration = 6500,
       trailLength = 0.2,
       heightRatio = 0.12,
+      lineWidth = 1.5,
+      minLineWidth,
+      widthField,
+      color,
       theme = 'dark',
       onPick = () => {},
     } = {}
   ) {
     check(map, provider, id);
+    this.provider = provider;
     if (
       ['MapboxOverlay', 'PathLayer', 'TripsLayer', 'ScatterplotLayer'].some(
         (name) => typeof deck?.[name] !== 'function'
@@ -362,6 +173,12 @@ export class FlightLayer {
     this.duration = duration;
     this.trailLength = trailLength;
     this.heightRatio = heightRatio;
+    this.appearance = {
+      lineWidth,
+      minLineWidth: minLineWidth ?? Math.min(0.7, lineWidth),
+      widthField,
+      color,
+    };
     this.theme = themeName(theme);
     this.onPick = onPick;
     this.predicate = () => true;
@@ -409,7 +226,21 @@ export class FlightLayer {
   setData(data) {
     if (this.destroyed) return;
     const input = structuredClone(data);
-    const rows = normalizeFlights(input, { heightRatio: this.heightRatio });
+    const { lineWidth, minLineWidth, widthField, color } = this.appearance;
+    const rows = normalizeFlights(input, { heightRatio: this.heightRatio, color });
+    const max = widthField
+      ? input.reduce((largest, f) => {
+          if (!Number.isFinite(f[widthField]) || f[widthField] < 0)
+            throw Error('Flight widths need nonnegative numbers');
+          return Math.max(largest, f[widthField]);
+        }, 0)
+      : 0;
+    rows.forEach(
+      (row, i) =>
+        (row.drawWidth = widthField
+          ? minLineWidth + (lineWidth - minLineWidth) * (max ? input[i][widthField] / max : 0)
+          : lineWidth)
+    );
     alignFlightPaths(rows);
     return this.rebuild(rows, new Map(input.map((r) => [String(r.id), r])), this.predicate);
   }
@@ -454,7 +285,7 @@ export class FlightLayer {
           ...common,
           id: this.id + '-glow',
           getColor: (r) => colors(r, 25),
-          getWidth: 5,
+          getWidth: (r) => r.drawWidth + 3.5,
           pickable: false,
           updateTriggers: { getColor: [hover?.id, this.theme] },
         }),
@@ -462,7 +293,7 @@ export class FlightLayer {
           ...common,
           id: this.id + '-paths',
           getColor: (r) => colors(r, this.theme === 'light' ? 110 : 85),
-          getWidth: 1.1,
+          getWidth: (r) => r.drawWidth * 0.73,
           pickable: true,
           onHover,
           onClick,
@@ -476,7 +307,7 @@ export class FlightLayer {
           getPath: (r) => r.path,
           getTimestamps: (r) => r.timestamps,
           getColor: (r) => colors(r, 255),
-          getWidth: 1.5,
+          getWidth: (r) => r.drawWidth,
           widthUnits: 'pixels',
           currentTime: t,
           trailLength: this.duration * this.trailLength,
@@ -526,8 +357,11 @@ export class FlightLayer {
     return {
       id: this.id,
       effect: 'flight',
+      duration: this.duration,
+      heightRatio: this.heightRatio,
+      trailLength: this.trailLength,
       bounds: this.bounds?.map((pair) => [...pair]) ?? null,
-      provider: 'maplibre',
+      provider: this.provider,
       rendererOwner: 'third-party',
       library: 'deck.gl',
       version: EFFECT_VERSIONS.deck,
@@ -555,11 +389,13 @@ export class PulsePointLayer {
       data = fc([]),
       color = '#38bdf8',
       radius = 4,
+      period = 2400,
       theme = 'dark',
       onPick = () => {},
     } = {}
   ) {
     check(map, provider, id);
+    this.provider = provider;
     if (!Number.isFinite(radius) || radius <= 0 || radius > 100)
       throw Error('radius must be a finite pixel value in (0, 100]');
     if (!Array.isArray(color)) rgb(color);
@@ -568,6 +404,7 @@ export class PulsePointLayer {
     this.id = id;
     this.color = color;
     this.radius = radius;
+    this.period = period;
     this.theme = themeName(theme);
     this.onPick = onPick;
     this.destroyed = false;
@@ -646,7 +483,7 @@ export class PulsePointLayer {
   }
   draw(time) {
     if (this.destroyed || !this.resources.current()) return;
-    const t = ['%', ['+', ['get', '__pulseOffset'], time / 2400], 1],
+    const t = ['%', ['+', ['get', '__pulseOffset'], time / this.period], 1],
       id = this.layerIds[0];
     this.map.setPaintProperty(id, 'circle-radius', ['+', this.radius, ['*', t, 20]]);
     this.map.setPaintProperty(id, 'circle-opacity', ['*', ['-', 1, t], 0.2]);
@@ -671,7 +508,9 @@ export class PulsePointLayer {
     return {
       id: this.id,
       effect: 'pulse',
-      provider: 'maplibre',
+      radius: this.radius,
+      period: this.period,
+      provider: this.provider,
       rendererOwner: 'provider-native',
       types: ['circle'],
       count: this.visible.length,
@@ -749,6 +588,7 @@ export class RadarScanLayer {
     } = {}
   ) {
     check(map, provider, id);
+    this.provider = provider;
     rgb(color);
     themeName(theme);
     if (!Number.isFinite(radiusMeters) || radiusMeters < 100 || radiusMeters > 100000)
@@ -992,7 +832,7 @@ export class RadarScanLayer {
     return {
       id: this.id,
       effect: 'radar',
-      provider: 'maplibre',
+      provider: this.provider,
       rendererOwner: 'provider-native',
       types: ['fill', 'line', 'circle'],
       count: this.visible.length,
@@ -1014,427 +854,3 @@ export class RadarScanLayer {
     this.resources.clear();
   }
 }
-
-// Regional hexagonal aggregation in a local metre-based projection. Never an administrative boundary.
-export function aggregateHexagons(data, { cellSize = 500, aggregation = 'count', valueField, origin } = {}) {
-  if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features))
-    throw Error('Expected Point FeatureCollection');
-  requireWgs84(data, { optional: true });
-  if (!Number.isFinite(cellSize) || cellSize < 10 || cellSize > 50000)
-    throw Error('cellSize must be a hexagon side length in metres from 10 to 50000');
-  if (!['count', 'sum', 'mean'].includes(aggregation) || (aggregation !== 'count' && !valueField))
-    throw Error('Choose count, sum or mean; metrics require valueField');
-  const rows = data.features;
-  rows.forEach((f) => {
-    if (f.geometry?.type !== 'Point') throw Error('HexagonLayer requires points');
-    coordinate(f.geometry.coordinates);
-  });
-  origin =
-    origin ??
-    (rows.length
-      ? [
-          rows.reduce((n, f) => n + f.geometry.coordinates[0], 0) / rows.length,
-          rows.reduce((n, f) => n + f.geometry.coordinates[1], 0) / rows.length,
-        ]
-      : [0, 0]);
-  coordinate(origin);
-  if (Math.abs(origin[1]) > 75) throw Error('Hexagons require a regional dataset below 75 degrees latitude');
-  const rad = Math.PI / 180,
-    R = 6371008.8,
-    k = R * rad,
-    cos = Math.cos(origin[1] * rad),
-    bins = new Map();
-  const inverse = (x, y) => [origin[0] + x / (k * cos), origin[1] + y / k];
-  for (const f of rows) {
-    const [lng, lat] = f.geometry.coordinates,
-      x = (lng - origin[0]) * k * cos,
-      y = (lat - origin[1]) * k;
-    if (Math.abs(lng - origin[0]) > 180 || Math.hypot(x, y) > 500000)
-      throw Error(
-        'Hexagons support regional data within 500 km of origin; split global or antimeridian data first'
-      );
-    const q = ((Math.sqrt(3) / 3) * x - y / 3) / cellSize,
-      r = (2 * y) / (3 * cellSize),
-      z = -q - r;
-    let a = Math.round(q),
-      b = Math.round(r),
-      c = Math.round(z);
-    const da = Math.abs(a - q),
-      db = Math.abs(b - r),
-      dc = Math.abs(c - z);
-    if (da > db && da > dc) a = -b - c;
-    else if (db > dc) b = -a - c;
-    const id = `${a}:${b}`;
-    if (!bins.has(id)) bins.set(id, { id, q: a, r: b, count: 0, validCount: 0, missingCount: 0, sum: 0 });
-    const bin = bins.get(id),
-      v = f.properties?.[valueField];
-    bin.count++;
-    if (aggregation !== 'count') {
-      if (v == null) {
-        bin.missingCount++;
-        continue;
-      }
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0)
-        throw Error('Hexagon metrics must be finite nonnegative numbers or null');
-      bin.sum += v;
-      bin.validCount++;
-      if (!Number.isFinite(bin.sum)) throw Error('Metric sum overflow');
-    }
-  }
-  const features = [...bins.values()].map((b) => {
-    const x = cellSize * Math.sqrt(3) * (b.q + b.r / 2),
-      y = cellSize * 1.5 * b.r;
-    const ring = Array.from({ length: 6 }, (_, i) => {
-      const t = (i * 60 - 30) * rad;
-      return inverse(x + cellSize * Math.cos(t), y + cellSize * Math.sin(t));
-    });
-    ring.push([...ring[0]]);
-    if (ring.some((p) => Math.abs(p[0]) > 180 || Math.abs(p[1]) > 85))
-      throw Error('Hexagon crosses supported map bounds');
-    const value =
-      aggregation === 'count'
-        ? b.count
-        : b.validCount
-          ? aggregation === 'sum'
-            ? b.sum
-            : b.sum / b.validCount
-          : null;
-    return {
-      type: 'Feature',
-      id: b.id,
-      properties: { ...b, value },
-      geometry: { type: 'Polygon', coordinates: [ring] },
-    };
-  });
-  return {
-    ...fc(features),
-    metadata: {
-      origin: [...origin],
-      cellSize,
-      aggregation,
-      valueField,
-      projection: 'local-equirectangular',
-      inputCount: rows.length,
-    },
-  };
-}
-
-export class HexagonLayer {
-  constructor(
-    map,
-    {
-      provider = 'maplibre',
-      id = 'geo-hexagons',
-      data = fc([]),
-      cellSize = 500,
-      aggregation = 'count',
-      valueField,
-      mode = 'flat',
-      heightScale = 10,
-      theme = 'dark',
-      onPick = () => {},
-    } = {}
-  ) {
-    check(map, provider, id);
-    if (
-      !['flat', '3d'].includes(mode) ||
-      !['dark', 'light'].includes(theme) ||
-      !Number.isFinite(heightScale) ||
-      heightScale <= 0
-    )
-      throw Error('Invalid hexagon mode, theme or heightScale');
-    this.map = map;
-    this.id = id;
-    this.mode = mode;
-    this.theme = theme;
-    this.heightScale = heightScale;
-    this.options = { cellSize, aggregation, valueField };
-    this.onPick = onPick;
-    this.predicate = () => true;
-    this.destroyed = false;
-    this.layerIds = [id + '-fill', id + '-edge', id + '-3d'];
-    if (map.getSource(id) || this.layerIds.some((x) => map.getLayer(x)))
-      throw Error('Effect ID already exists');
-    this.data = structuredClone(data);
-    const full = aggregateHexagons(this.data, this.options);
-    this.origin = full.metadata.origin;
-    this.maximum = this.domainMaximum(full);
-    this.resources = new EffectResources(map);
-    try {
-      this.resources.addSource(id, { type: 'geojson', data: full });
-      this.resources.addLayer({
-        id: this.layerIds[0],
-        type: 'fill',
-        source: id,
-        paint: { 'fill-color': this.color(), 'fill-opacity': 0.82 },
-      });
-      this.resources.addLayer({
-        id: this.layerIds[1],
-        type: 'line',
-        source: id,
-        paint: { 'line-color': theme === 'light' ? '#ffffff' : '#142a40', 'line-width': 0.7 },
-      });
-      this.resources.addLayer({
-        id: this.layerIds[2],
-        type: 'fill-extrusion',
-        source: id,
-        paint: {
-          'fill-extrusion-color': this.color(),
-          'fill-extrusion-height': ['*', ['coalesce', ['get', 'value'], 0], heightScale],
-          'fill-extrusion-opacity': 0.88,
-        },
-      });
-      this.visible = full;
-      this.setMode(mode);
-      this.click = (e) => {
-        if (this.destroyed || !this.resources.current()) return;
-        const hit = map.queryRenderedFeatures(e.point, {
-          layers: [this.layerIds[this.mode === '3d' ? 2 : 0]],
-        })[0];
-        if (hit) this.onPick(hit);
-      };
-      this.remove = () => this.destroy();
-      map.on('click', this.click);
-      map.on('remove', this.remove);
-    } catch (error) {
-      if (this.click) map.off('click', this.click);
-      if (this.remove) map.off('remove', this.remove);
-      this.resources.clear();
-      throw error;
-    }
-  }
-  domainMaximum(full) {
-    const maximum = full.features.reduce((n, f) => Math.max(n, f.properties.value ?? 0), 0);
-    if (!Number.isFinite(maximum * this.heightScale)) throw Error('Derived height overflow');
-    return maximum;
-  }
-  color() {
-    return [
-      'case',
-      ['==', ['get', 'value'], null],
-      this.theme === 'light' ? '#94a3b8' : '#64748b',
-      [
-        'interpolate',
-        ['linear'],
-        ['coalesce', ['get', 'value'], 0],
-        0,
-        this.theme === 'light' ? '#dbeafe' : '#164e63',
-        Math.max(this.maximum, 1) * 0.35,
-        '#22d3ee',
-        Math.max(this.maximum, 1) * 0.7,
-        '#6366f1',
-        Math.max(this.maximum, 1),
-        '#f472b6',
-      ],
-    ];
-  }
-  rebuild(data, options, predicate, full) {
-    const origin = full?.metadata.origin ?? this.origin;
-    const maximum = full ? this.domainMaximum(full) : this.maximum;
-    const filtered = data.features.filter(predicate);
-    // Keep the full dataset's color domain even when the visible set is smaller.
-    const visible =
-      full && filtered.length === data.features.length
-        ? full
-        : aggregateHexagons(fc(filtered), { ...options, origin });
-    this.map.getSource(this.id).setData(visible);
-    Object.assign(this, { data, options, predicate, origin, maximum, visible });
-    if (full) this.setTheme(this.theme);
-    return visible.metadata.inputCount;
-  }
-  setData(data) {
-    if (this.destroyed || !this.resources.current()) return;
-    const copy = structuredClone(data);
-    return this.rebuild(copy, this.options, this.predicate, aggregateHexagons(copy, this.options));
-  }
-  setFilter(predicate = () => true) {
-    if (this.destroyed || !this.resources.current()) return;
-    return this.rebuild(this.data, this.options, filterPredicate(predicate));
-  }
-  setCellSize(cellSize) {
-    if (this.destroyed || !this.resources.current()) return;
-    const options = { ...this.options, cellSize };
-    const full = aggregateHexagons(this.data, { ...options, origin: this.origin });
-    this.rebuild(this.data, options, this.predicate, full);
-  }
-  setMode(mode) {
-    if (!['flat', '3d'].includes(mode)) throw Error('Choose flat or 3d');
-    if (this.destroyed || !this.resources.current()) return;
-    this.mode = mode;
-    this.layerIds.forEach((id, i) =>
-      this.map.setLayoutProperty(id, 'visibility', (mode === '3d' ? i === 2 : i < 2) ? 'visible' : 'none')
-    );
-  }
-  setTheme(theme) {
-    themeName(theme);
-    if (this.destroyed || !this.resources.current()) return;
-    this.theme = theme;
-    this.map.setPaintProperty(this.layerIds[0], 'fill-color', this.color());
-    this.map.setPaintProperty(this.layerIds[2], 'fill-extrusion-color', this.color());
-    this.map.setPaintProperty(this.layerIds[1], 'line-color', theme === 'light' ? '#ffffff' : '#142a40');
-  }
-  inspect() {
-    return {
-      id: this.id,
-      effect: 'hexagon',
-      provider: 'maplibre',
-      rendererOwner: 'provider-native',
-      types: ['fill', 'line', 'fill-extrusion'],
-      count: this.visible.metadata.inputCount,
-      paused: null,
-      destroyed: this.destroyed,
-      mode: this.mode,
-      cellSize: this.options.cellSize,
-      aggregation: this.options.aggregation,
-      heightScale: this.heightScale,
-      maximum: this.maximum,
-      cells: this.visible.features.length,
-      inputCount: this.visible.metadata.inputCount,
-    };
-  }
-  destroy() {
-    if (this.destroyed) return;
-    this.destroyed = true;
-    this.map.off('click', this.click);
-    this.map.off('remove', this.remove);
-    this.resources.clear();
-  }
-}
-
-
-const MAPLIBRE_SPEC_OPTIONS = Object.freeze({
-  flight: ['deck', 'duration', 'trailLength', 'heightRatio'],
-  pulse: ['color', 'radius'],
-  radar: ['radiusMeters', 'period', 'sweepAngle', 'opacity', 'color'],
-  hexagon: ['cellSize', 'aggregation', 'valueField', 'mode', 'heightScale'],
-});
-
-const specialVizNamespaces = new WeakMap();
-const specialVizResources = {
-  flight: { sources: [], layers: [] },
-  pulse: { sources: [''], layers: ['-halo', '-core'] },
-  radar: {
-    sources: ['-scan', '-static'],
-    layers: ['-sector', '-rings', '-beam-glow', '-beam', '-halo', '-core'],
-  },
-  hexagon: { sources: [''], layers: ['-fill', '-edge', '-3d'] },
-};
-
-function reserveSpecialVizId(map, effect, requested) {
-  let ids = specialVizNamespaces.get(map);
-  if (!ids) {
-    ids = new Set();
-    specialVizNamespaces.set(map, ids);
-  }
-  const fallback = `geo-${effect}`;
-  const { sources, layers } = specialVizResources[effect];
-  const loaded = map.isStyleLoaded();
-  const inUse = (id) =>
-    ids.has(id) ||
-    (loaded &&
-      (sources.some((suffix) => map.getSource(id + suffix)) ||
-        layers.some((suffix) => map.getLayer(id + suffix))));
-  let id = requested === undefined ? fallback : requested;
-  for (let index = 2; requested === undefined && inUse(id); index++) id = `${fallback}-${index}`;
-  if (inUse(id)) throw new Error(`Visualization ID conflict: ${id} already exists.`);
-  ids.add(id);
-  return { id, release: () => ids.delete(id) };
-}
-
-class MapLibreViz extends MapComponent {
-  constructor(map, options = {}) {
-    super();
-    const effect = new.target.effect,
-      { data, provider, id, theme, onPick, spec, effectOptions } = optionsFor(effect, options);
-    if (provider !== 'maplibre') throw Error(`${effect} needs a verified implementation for ${provider}`);
-    if (Object.keys(effectOptions).length) throw Error(`${effect} options must be placed in spec`);
-    const settings = { ...spec };
-    delete settings.effect;
-    for (const key of Object.keys(settings)) {
-      if (['data', 'provider', 'id', 'theme', 'onPick', 'onError'].includes(key))
-        throw Error(`${key} must be a component option, not a spec field`);
-      if (!MAPLIBRE_SPEC_OPTIONS[effect].includes(key)) throw Error(`Unknown ${effect} spec option: ${key}`);
-    }
-    const Type = new.target.layerType;
-    const namespace = reserveSpecialVizId(map, effect, id);
-    try {
-      this.layer = new Type(map, {
-        ...settings,
-        provider,
-        id: namespace.id,
-        data,
-        theme,
-        onPick: (item) =>
-          onPick({
-            effect,
-            kind: effect === 'flight' ? 'record' : effect === 'hexagon' ? 'aggregate' : 'feature',
-            items: [item],
-            count: 1,
-          }),
-      });
-    } catch (error) {
-      namespace.release();
-      throw error;
-    }
-    this.releaseNamespace = namespace.release;
-    this.ready = Promise.resolve(true);
-  }
-  destroy() {
-    try {
-      return super.destroy();
-    } finally {
-      this.releaseNamespace?.();
-      this.releaseNamespace = undefined;
-    }
-  }
-}
-
-export class FlightViz extends MapLibreViz {
-  static effect = 'flight';
-  static layerType = FlightLayer;
-  pause() {
-    this.layer.pause();
-  }
-  play() {
-    this.layer.play();
-  }
-}
-export class PulseViz extends MapLibreViz {
-  static effect = 'pulse';
-  static layerType = PulsePointLayer;
-  pause() {
-    this.layer.pause();
-  }
-  play() {
-    this.layer.play();
-  }
-}
-export class RadarViz extends MapLibreViz {
-  static effect = 'radar';
-  static layerType = RadarScanLayer;
-  pause() {
-    this.layer.pause();
-  }
-  play() {
-    this.layer.play();
-  }
-}
-export class HexagonViz extends MapLibreViz {
-  static effect = 'hexagon';
-  static layerType = HexagonLayer;
-  setMode(mode) {
-    return this.layer.setMode(mode);
-  }
-  setCellSize(size) {
-    return this.layer.setCellSize(size);
-  }
-}
-
-export const MAPLIBRE_COMPONENTS = Object.freeze({
-  flight: FlightViz,
-  pulse: PulseViz,
-  radar: RadarViz,
-  hexagon: HexagonViz,
-});
-
-export const createViz = (map, options) => instantiateViz(MAPLIBRE_COMPONENTS, map, options);

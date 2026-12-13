@@ -1,4 +1,5 @@
-import { applyBasemap, normalizeBasemap } from '../shared/basemap.mjs';
+import { bindBasemapResources } from '../shared/map-styles.mjs';
+import { applyBasemap, createMapStyle, normalizeBasemap } from '../shared/basemap.mjs';
 import { waitForSceneMapFrame } from '../shared/map-frame.mjs';
 import { normalizeCamera, sceneNumber, sceneProviders, sceneResourceUrl } from './plan.mjs';
 
@@ -308,15 +309,16 @@ export async function createSceneTarget(
   if (provider === 'maptiler') sdk.config.apiKey = config.apiKey;
   const map = createMap(sdk, {
     container: element,
-    style: normalizedBasemap.styleUrl,
+    style: createMapStyle(normalizedBasemap, { provider, theme }),
     ...firstCamera,
     interactive: interactive ?? config.interactive ?? true,
     fadeDuration: 0,
-    attributionControl: { compact: true },
+    attributionControl: normalizedBasemap.style === 'satellite' ? true : { compact: true },
     ...(provider === 'mapbox'
       ? { accessToken: config.token, preserveDrawingBuffer: true }
       : { canvasContextAttributes: { preserveDrawingBuffer: true } }),
   });
+  bindBasemapResources(map, provider, normalizedBasemap, sdk);
   const controller = applyBasemap(map, basemapInput, {
     provider,
     theme,

@@ -71,21 +71,21 @@ class HtmlContractTests(unittest.TestCase):
                 self.assertEqual(error.exception.code, code)
                 self.assertFalse(self.out.exists())
 
-    def test_category_is_a_first_class_effect_on_every_tab(self):
+    def test_category_is_a_scatter_color_mode_on_every_tab(self):
         spec = {
             'effect': 'points',
             'description': 'Preview',
             'title': 'Locations',
-            'alternatives': [{'effect': 'category-points', 'blendMode': 'additive'}],
+            'alternatives': [{'effect': 'points', 'colorBy': 'category', 'blendMode': 'additive'}],
         }
         for provider in ('maplibre', 'mapbox'):
             result = self.render(fixture('points'), {**spec, 'provider': provider})
-            self.assertEqual(result['effects'], ['points', 'category-points'])
+            self.assertEqual(result['effects'], ['points', 'points'])
             self.assertEqual(result['rendererOwner'], 'hybrid')
-        spec['alternatives'][0]['colorBy'] = 'constant'
+        spec['alternatives'][0]['colorBy'] = 'unsupported'
         with self.assertRaises(BuildError) as error:
             self.render(fixture('points'), spec)
-        self.assertEqual(error.exception.code, 'CATEGORY_COLOR_REQUIRED')
+        self.assertEqual(error.exception.code, 'COLOR_SCALE')
 
     def test_foreign_geometry_members_stay_out_of_the_page(self):
         for spec in [

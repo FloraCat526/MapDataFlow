@@ -1,4 +1,10 @@
-import { createViz } from './maplibre-effects.js';
+import {
+  bindBasemapResources,
+  createMapStyle,
+  createViz,
+  snapshotLabels,
+  matchesFeature,
+} from './map-components.js';
 import { createBasemapPicker } from './basemap-picker.js';
 
 // The bundled snapshot has a fixed, unquoted schema. Keep road IDs such as 89A intact.
@@ -27,8 +33,7 @@ async function main() {
   const { maplibregl } = globalThis;
   const $ = (id) => document.getElementById(id),
     cfg = JSON.parse($('config').textContent),
-    fc = (features) => ({ type: 'FeatureCollection', features }),
-    feature = (geometry, properties = {}) => ({ type: 'Feature', geometry, properties });
+    fc = (features) => ({ type: 'FeatureCollection', metadata: { dataCrs: 'wgs84' }, features });
   const [data, fatalitiesByYear] = await Promise.all([
     fetch(`../data/${cfg.id}.json`).then((r) => {
       if (!r.ok) throw Error('data');
@@ -39,11 +44,12 @@ async function main() {
   const years = fatalitiesByYear ? [...fatalitiesByYear.keys()].sort() : [];
   const map = new maplibregl.Map({
     container: 'map',
-    style: 'https://tiles.openfreemap.org/styles/dark',
+    style: createMapStyle(cfg.basemap),
     center: cfg.center,
     zoom: cfg.zoom,
     attributionControl: { compact: true },
   });
+  bindBasemapResources(map, 'maplibre', cfg.basemap, maplibregl);
   // Fit overview bounds before the first render; compact panels need extra bottom space.
   if (cfg.bounds)
     map.fitBounds(cfg.bounds, {
@@ -76,34 +82,45 @@ async function main() {
     document.body.classList.add('collapsed');
     $('collapse').textContent = '展开';
   }
-  const sourceId = 'gallery-' + cfg.id + '-data';
-  const layerId = 'gallery-' + cfg.id + '-layer';
-  let ownedSource,
-    mounted = false;
-  function ownsLayer() {
-    return mounted && map.getSource(sourceId) === ownedSource && map.getLayer(layerId)?.source === sourceId;
-  }
-  function source(data) {
-    if (ownedSource && map.getSource(sourceId) === ownedSource) return ownedSource.setData(data);
-    if (map.getSource(sourceId)) throw Error('Gallery source ID conflict');
-    map.addSource(sourceId, { type: 'geojson', data });
-    ownedSource = map.getSource(sourceId);
-  }
-  function layer(type, paint) {
-    if (map.getLayer(layerId)) throw Error('Gallery layer ID conflict');
-    map.addLayer({ id: layerId, type, source: sourceId, paint });
-    mounted = true;
-  }
-  function clear() {
-    if (ownsLayer()) map.removeLayer(layerId);
-    mounted = false;
-  }
-  function pointLayer(color, radius) {
-    layer('circle', {
-      'circle-radius': radius,
-      'circle-color': color,
-      'circle-stroke-width': 1,
-      'circle-stroke-color': '#e0f2fe',
+  // Normalize the known gallery snapshots once and retain original properties for details.
+  const taxis =
+    cfg.id === 'taxis'
+      ? fc(
+          data.features.map((f) => ({
+            ...f,
+            id: f.properties.snapshot + '-' + f.properties.recordIndex,
+            properties: { ...f.properties, __viz: { snapshot: f.properties.snapshot } },
+          }))
+        )
+      : null;
+  const magnitudeScale = { type: 'continuous', domain: [3, 5, 7], colors: ['#22d3ee', '#fb7185', '#fbbf24'] };
+  const earthquakes =
+    cfg.id === 'quakes'
+      ? fc(
+          data.features.map((f) => ({
+            ...f,
+            id: String(f.properties.eventId),
+            properties: { ...f.properties, __viz: { value: f.properties.magnitude } },
+          }))
+        )
+      : null;
+  let standard;
+  function showLayer(effect, features, spec) {
+    standard = createViz(map, {
+      effect,
+      data: features,
+      spec,
+      id: 'gallery-' + cfg.id,
+      onPick: ({ items: [item] }) => {
+        if (!item) return;
+        $('detail').textContent = Object.entries(item.properties)
+          .filter(([key]) => !key.startsWith('__'))
+          .map(([key, value]) => `${key}: ${value ?? '缺失'}`)
+          .join('\n');
+      },
+      onError: () => {
+        $('status').textContent = '图层加载失败，请刷新后重试';
+      },
     });
   }
   const quakeColor = () =>
@@ -116,7 +133,8 @@ async function main() {
     const color = quakeColor();
     // Update native paint in place so the breathing animation keeps its phase.
     const pulse = pulseEffect?.inspect().id;
-    const layers = pulse ? [pulse + '-core', pulse + '-halo'] : ownsLayer() ? [layerId] : [];
+    if (!pulse && ready) render();
+    const layers = pulse ? [pulse + '-core', pulse + '-halo'] : [];
     for (const id of layers) {
       if (pulse && map.getLayer(id)?.source !== pulse) continue;
       map.setPaintProperty(id, 'circle-color-transition', { duration: 0, delay: 0 });
@@ -179,7 +197,8 @@ async function main() {
     $('legend').before(legend);
   }
   function render() {
-    clear();
+    standard?.destroy();
+    standard = null;
     pulseEffect?.destroy();
     pulseEffect = null;
     let d = data,
@@ -221,55 +240,59 @@ async function main() {
         });
         if (!running) pulseEffect.pause();
       } else {
-        source(d);
-        pointLayer(quakeColor(), 5);
+        showLayer(
+          'points',
+          earthquakes,
+          basemapMode === 'imagery'
+            ? { color: '#facc15', pointRadius: 5 }
+            : { colorBy: 'value', colorScale: magnitudeScale, pointRadius: 5 }
+        );
       }
     }
     if (cfg.id === 'taxis') {
-      d = fc(data.features.filter((f) => f.properties.snapshot === epoch));
-      source(d);
-      if (mode === '热力')
-        layer('heatmap', {
-          'heatmap-weight': 1,
-          'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 9, 12, 13, 22, 16, 32],
-          'heatmap-intensity': 0.16,
-          'heatmap-opacity': 0.8,
-        });
-      else pointLayer('#22d3ee', 3);
+      const snapshot = epoch;
+      showLayer(
+        mode === '热力' ? 'heatmap' : 'points',
+        taxis,
+        mode === '热力'
+          ? {
+              weight: 'count',
+              heatRadiusStops: [
+                [9, 12],
+                [13, 22],
+                [16, 32],
+              ],
+              heatIntensity: 0.16,
+              heatOpacity: 0.8,
+            }
+          : { color: '#22d3ee', pointRadius: 3 }
+      );
+      count = standard.setFilter((f) => matchesFeature(f, { snapshot }));
     }
     if (cfg.id === 'highways') {
       const roads = fatalitiesByYear.get(year);
       d = fc(
-        data.features.map((f) => {
-          const p = f.properties;
-          const fatalities = roads.get(`${p.state}-${p.type}-${p.id}`) ?? null;
-          return feature(f.geometry, {
-            name: p.name,
-            state: p.state,
-            year,
-            fatalities,
-            value: fatalities !== null && p.length > 0 ? (fatalities / p.length) * 1000 : null,
-          });
+        data.features.map((f, index) => {
+          const { name, state, type, id, length } = f.properties;
+          const fatalities = roads.get(`${state}-${type}-${id}`) ?? null;
+          const value = fatalities !== null && length > 0 ? (fatalities / length) * 1000 : null;
+          return {
+            ...f,
+            id: String(index),
+            properties: { name, state, year, fatalities, value, __viz: { value } },
+          };
         })
       );
-      source(d);
-      layer('line', {
-        'line-color': [
-          'case',
-          ['==', ['get', 'value'], null],
-          '#64748b',
-          ['interpolate', ['linear'], ['get', 'value'], 0, '#22d3ee', 50, '#fbbf24', 200, '#fb7185'],
-        ],
-        'line-width':
-          mode === '指标线宽'
-            ? [
-                'case',
-                ['==', ['get', 'value'], null],
-                0.6,
-                ['interpolate', ['linear'], ['get', 'value'], 0, 1, 200, 5],
-              ]
-            : 1.5,
-        'line-opacity': 0.8,
+      showLayer('line', d, {
+        unit: '人/千英里',
+        colorBy: 'value',
+        missingColor: '#64748b',
+        lineGlow: false,
+        lineOpacity: 0.8,
+        colorScale: { type: 'continuous', domain: [0, 50, 200], colors: ['#22d3ee', '#fbbf24', '#fb7185'] },
+        ...(mode === '指标线宽'
+          ? { widthBy: 'value', widthMaxValue: 200, minLineWidth: 1, lineWidth: 5, missingLineWidth: 0.6 }
+          : { lineWidth: 1.5 }),
       });
     }
     $('count').textContent = (count ?? d.features.length).toLocaleString();
@@ -305,7 +328,7 @@ async function main() {
   if (cfg.id === 'taxis' || cfg.id === 'highways') {
     const select = document.createElement('select');
     select.setAttribute('aria-label', cfg.id === 'taxis' ? '快照时段' : '统计年份');
-    const values = cfg.id === 'taxis' ? ['08', '14', '20'] : years;
+    const values = taxis ? snapshotLabels(taxis.features) : years;
     for (const v of values) {
       const o = document.createElement('option');
       o.value = v;
@@ -320,16 +343,6 @@ async function main() {
     };
     $('modes').append(select);
   }
-  map.on('click', (e) => {
-    if (!ownsLayer()) return;
-    const hit = map.queryRenderedFeatures(e.point, { layers: [layerId] })[0];
-    if (!hit) return;
-    const p = hit.properties;
-    $('detail').textContent = Object.entries(p)
-      .filter(([k]) => !['i', 'j'].includes(k))
-      .map(([k, v]) => `${k}: ${v ?? '缺失'}`)
-      .join('\n');
-  });
   map.on('error', () => {
     $('status').textContent = '资源加载失败，请检查网络后刷新';
   });
@@ -367,6 +380,7 @@ async function main() {
   window.addEventListener(
     'pagehide',
     () => {
+      standard?.destroy();
       flightEffect?.destroy();
       pulseEffect?.destroy();
       map.remove();

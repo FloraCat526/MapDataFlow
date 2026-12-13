@@ -25,7 +25,7 @@ MapDataFlow 是用于 **Codex、Claude Code 等 Agent 的地理数据可视化 S
 - **按问题选择表达**：用气泡比较规模，用热力观察密度，用路线呈现网络，用区域设色或三维柱高展示空间差异。
 - **保留数据来源**：默认使用你提供的数据。明确要求查找公开数据时，保留来源、许可和原始快照；不擅自算路或地理编码。缺少路径几何时仅展示站点顺序或明确标注的连接示意。
 - **交付可使用的结果**：生成独立 HTML，按任务加入效果切换、搜索、筛选、悬停详情，以及深色／浅色主题。
-- **让背景服务于表达**：地图数据组件可配置矢量、影像或真实地形底图；影像与 DEM 使用你提供或已授权的资源，默认 OpenFreeMap 仍无需 Key。
+- **让背景服务于表达**：地图数据组件可配置矢量、影像或真实地形底图；默认矢量底图和内置的 2016 年卫星影像均可免 Key 使用。自定义影像与高程可配置各自的来源。
 - **讲述空间里的故事**：用日期浏览行程，用时间轴展开事件，或用镜头、路线揭示、地点标注、图片、字幕和已有旁白制作地理解说；静态地图、MapTiler 和 Cesium 三维飞越都归入场景叙事。
 - **尊重你的地图选择**：优先使用图商原生图层或官方扩展；能力不足时再用 deck.gl、ECharts、Canvas 等补充。多图商切换按需求加入。
 
@@ -57,7 +57,26 @@ npm run examples
 python3 -m http.server 8000 --bind 127.0.0.1 --directory examples
 ```
 
-发光散点、住宅、航空飞线与地震呼吸点使用统一组件接口；公路事故的指标线宽与出租车的快照切换属于页面定制。每个示例的实际调用方式见[示例清单](examples/README.md)。Skill 的完整能力列表见文末，默认示例中心只展示精选作品。
+**[地图组件](references/map-components.md)** 提供 16 种数据图层。初始化时用 `basemap.style` 选择深色 `dark`、浅色 `light`、极简 `minimal`、科技蓝 `tech-blue`、黑金 `black-gold`、纯色 `solid`、卫星图 `satellite` 或点阵图 `dots`。底图和数据图层分别配置。
+
+MapLibre 默认用 [EOxCloudless 2016](https://cloudless.eox.at/documentation/faq) 显示卫星图。点阵图通过 `basemap.dots` 设置预设、点形、大小、间距和颜色。用 `{ style: 'dots', dots: { preset: 'glow', shape: 'diamond', size: 3 } }` 可在深色底图上绘制渐变微光菱形点。底图点不参与数据统计和点选。使用 Mapbox 时保留其卫星和矢量服务。参数与影像年份见[底图配置](references/basemaps.md)。
+
+例如，把一批点聚合为 500 米边长的蜂窝，再用高度和颜色表示每格数量。
+
+```json
+{
+  "effect": "hexagon",
+  "title": "位置密度",
+  "basemap": { "style": "tech-blue" },
+  "cellSize": 500,
+  "aggregation": "count",
+  "mode": "3d",
+  "heightScale": 30,
+  "scale": "sqrt"
+}
+```
+
+公路事故和出租车示例保留各自的页面设计。新作品可直接使用线图的 `widthBy` 指标映射或页面的 `snapshotField` 切换时段。每个示例的实际调用方式见[示例清单](examples/README.md)。Skill 的完整能力列表见文末，默认示例中心只展示精选作品。
 
 **[地球组件](references/globe-components.md)** 提供点阵、深色图集、浅色图集、星空浮雕、暗色卫星和日间卫星 6 种球面风格。`labels.mode` 可选择显示主要国家、城市或两者，支持中英文、指定名单和高亮。可叠加 **9 种数据图层**，支持散点图、气泡图、呼吸点、飞线图、热力柱、热力图、三维起伏热力图、蜂窝热力柱和区域设色。渲染使用 Globe.GL 和 Three.js，无需地图 Key。
 
@@ -124,14 +143,13 @@ Claude Code 可通过 `/geo-data-viz` 调用；其他 Agent 按宿主的 Skill �
 
 ### 可选地图服务
 
-六种地图服务均可生成散点、分类点、数值着色点、线和区域设色。下表列出每家额外的地图 HTML 效果。
+六种地图服务均可生成散点、气泡、线和区域设色。散点的固定色、按类别着色和按指标着色统一用 `colorBy` 设置。
 
 | 地图服务 | 效果总数 | 其他效果 |
 | --- | ---: | --- |
-| MapLibre + OpenFreeMap（默认） | 13 | 气泡、点聚合、热力、三维拉伸、飞线、呼吸点、雷达、蜂窝 |
-| Mapbox | 9 | 气泡、点聚合、热力、三维拉伸 |
-| 高德、百度 | 各 6 | 计数热力 |
-| Google Maps、腾讯 | 各 5 | 仅上面的五种 |
+| MapLibre + OpenFreeMap（默认）、Mapbox | 各 16 | 聚合点、呼吸点、热力图、热力柱、三维起伏热力图、蜂窝和网格热力柱、飞线、流动线、轨迹回放、区域拉伸、雷达 |
+| 高德、百度 | 各 5 | 计数热力 |
+| Google Maps、腾讯 | 各 4 | 上述四种基础图层 |
 
 图商选择适用于本次请求或显式传入的配置。指定的效果缺少实现时，生成器会保留选择并报告原因。按人口加权的热力图与按记录数计算的热力图有不同的统计含义。缺少 Key 时，支持的商业矢量地图可生成待授权页面。线上底图、授权、实际点位和交互还需用相应浏览器凭据验收。详见[图商、可用参数与坐标约定](references/providers.md)。
 
@@ -275,11 +293,11 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 
 ### 组件入口
 
-[组件总目录](src/index.mjs) 按类别导出 **25 个可复用组件**。示例中心从中选取部分能力组成 12 个作品，单个作品可以使用多个组件。
+[组件总目录](src/index.mjs) 按类别导出 **28 个可复用组件**。示例中心从中选取部分能力组成 12 个作品，单个作品可以使用多个组件。
 
 | 类别 | 组件数 | JavaScript 入口 | `domain` | `effect` 示例 |
 | --- | ---: | --- | --- | --- |
-| 地图数据可视化 | 13 | [map/index.mjs](src/map/index.mjs) | `map` | `points`、`heatmap`、`flight` |
+| 地图数据可视化 | 16 | [map/index.mjs](src/map/index.mjs) | `map` | `points`、`heatmap`、`flight` |
 | 地球数据可视化 | 9 | [globe/index.mjs](src/globe/index.mjs) | `globe` | `points`、`flight`、`hexagon`、`heat-surface` |
 | 场景叙事可视化 | 3 | [scene/index.mjs](src/scene/index.mjs) | `scene` | `itinerary`、`story`、`narrative` |
 
@@ -319,7 +337,7 @@ npx playwright install chromium
 npm test
 ```
 
-测试覆盖跨图商生成请求、按类重建示例、源码依赖边界和从 npm 归档安装 Skill。浏览器测试使用本地 MapLibre SDK 和固定测试底图验证筛选、图层与主题切换、故事章节导航。高德、百度、Google 和腾讯的 SDK 测试使用模拟对象验证配置、加载与拾取。地球测试覆盖模块加载、脚本语法和图层清理。山地飞越使用模拟地图检查初始视角、播放和进度切换。
+测试覆盖跨图商生成请求、按类重建示例、源码依赖边界和从 npm 归档安装 Skill。浏览器测试使用本地 MapLibre SDK 验证快照筛选、图层与主题切换、曲面渲染、网格切换、轨迹定位和故事章节导航。高德、百度、Google 和腾讯的 SDK 测试使用模拟对象验证配置、加载与拾取。地球测试覆盖模块加载、脚本语法和图层清理。山地飞越使用模拟地图检查初始视角、播放和进度切换。
 
 欢迎通过 [GitHub Issues](https://github.com/FloraCat526/MapDataFlow/issues) 提交问题或建议；反馈地图问题时，请提供脱敏数据样例、图商、预期效果和错误信息，不要附上私密凭证。
 

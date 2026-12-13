@@ -1,4 +1,4 @@
-# Mapbox 原生图层实现细节
+# MapLibre 与 Mapbox 常用图层
 
 按需读取：Agent 已选 Mapbox，并确定点、数量气泡、聚合、热力、线、面或拉伸方案时使用。默认模式使用 Mapbox GeoJSON source 与原生样式层；散点柔光也采用原生圆图层。显式启用 `blendMode: additive` 时，公开组件由 deck.gl 补充加法叠加，并保留原生拾取源，详见[散点外观](class-reference.md#散点外观光晕与颜色叠加)。此模式必须使用 `PointsViz/createViz`，直接 `mountGlLayer` 会拒绝而非生成空白图。`layer.inspect()` 返回当前地图实际注册的 source/layer 类型，供验收；该检查仅针对本原生配方，不能拿它否定另行实现且已声明的补充层；注册通过仍不等于真实底图可见。当前起点固定 GL JS/CSS 3.28.1；其他版本需核查兼容性。官方接口依据：[source/layer](https://docs.mapbox.com/mapbox-gl-js/guides/styles/work-with-layers/)、[聚合](https://docs.mapbox.com/mapbox-gl-js/example/cluster/)、[热力](https://docs.mapbox.com/mapbox-gl-js/example/heatmap-layer/)、[拉伸](https://docs.mapbox.com/mapbox-gl-js/example/3d-extrusion-floorplan/)。
 
@@ -35,16 +35,22 @@ python3 "SKILL_DIR/scripts/build_visual_html.py" "WORK/profile/normalized.geojso
 
 | effect | 几何 | 明确条件/参数 |
 | --- | --- | --- |
-| points | Point | 等大点；默认固定色，可设 colorBy: category/value |
-| point-color | Point | 有限指标 + unit；等大点，连续或阈值色阶 |
+| points | Point | 固定色、分类色或数值色由 `colorBy` 选择，数值颜色与 `sizeBy: "value"` 需要指标和单位 |
 | bubble | Point | 有限非负规模 + unit；半径按 sqrt(value)，面积固定全量域。正负变化需显式 sizeMode: absolute，颜色保留符号 |
 | cluster | Point | 每个位置记录的计数含义明确；点击可分页读取成员、展开缩放，同位置实体不会因无法展开而丢失 |
 | heatmap | Point | weight: count 或 value；value 需非负可加贡献 + unit。缺失不填零，计数模式不读取业务数值 |
-| line | LineString / MultiLineString | 原始线几何；固定宽度。OD 须注明关系，方向/流量宽度与时间动画另实现 |
+| line | LineString / MultiLineString | 原始线几何，可用 `widthBy` 映射数值。方向动画见 `flow`，时间回放见 `track` |
 | fill | Polygon / MultiPolygon | 默认有限指标 + unit；无指标时明确 colorBy: constant/category；连续/阈值色阶见下 |
 | extrusion | Polygon / MultiPolygon | 非负指标 + unit + heightScale（每指标单位映射多少米）；注明真实高度或指标映射 |
 
 混合几何、MultiPoint 不会静默筛掉或自动复制指标，先按 [转换配方](transforms.md) 明确各层与指标归属。零值气泡用空心定位符，缺失用灰点；热力色带只表达相对密度，不能标成精确测量。拉伸缺失值另画灰色面。
+
+`fill` 支持 `outlineMode: "adaptive"`，缩小时减弱边界，适合密集统计网格。用 `labelBy` 选择展示名称或指标。线宽和点大小映射要求非负值，筛选时保留全量范围。更多选项见[类参数](class-reference.md)和[共享校验规则](../src/map/options.json)。
+
+### 跨时段比较
+
+- 设置 `widthBy: "value"` 后，默认以全量指标最大值为线宽上限。跨年或跨城市对比时可设 `widthMaxValue` 固定上界，达到上界后保持最大线宽。`missingLineWidth` 给缺失指标独立的线宽。`lineGlow` 和 `lineOpacity` 控制 GL 线图的柔光与透明度。
+- 可以用 `heatRadiusStops` 提供 2–25 组升序的 `[缩放级别, 像素半径]`，例如 `[[9,12],[13,22],[16,32]]`，缩放级别范围 0–24，半径大于 0 且不超过 100。固定半径 `heatRadius` 与分级半径二选一。`heatOpacity` 默认 0.82。
 
 ## 自定义页面时复用模块
 
@@ -68,10 +74,10 @@ layer.destroy();
 
 ## 颜色配置与可靠切换
 
-`colorBy` 为 constant / category / value。points、line 默认 constant；point-color、bubble、fill、extrusion 默认 value。无指标的区域仍可使用 `fill, colorBy: constant/category`，并明确颜色不表示数值。类别取规范化的 `__viz.category`，指标取 `__viz.value`。类别模式默认最多 12 色；更多类别须显式提供足够的颜色或改变展示方式。color 与 missingColor 使用 #RRGGBB。气泡的正负规模保留 value 着色。
+`colorBy` 为 constant / category / value。points、line 默认 constant；bubble、fill、extrusion 默认 value。无指标的区域仍可使用 `fill, colorBy: constant/category`，并明确颜色不表示数值。类别取规范化的 `__viz.category`，指标取 `__viz.value`。类别模式默认最多 12 色；更多类别须显式提供足够的颜色或改变展示方式。color 与 missingColor 使用 #RRGGBB。气泡的正负规模保留 value 着色。
 
 ```json
-{"effect":"point-color","unit":"℃","colorScale":{"type":"continuous","domain":[0,20,40],"colors":["#2563eb","#facc15","#ef4444"]}}
+{"effect":"points","colorBy":"value","unit":"℃","colorScale":{"type":"continuous","domain":[0,20,40],"colors":["#2563eb","#facc15","#ef4444"]}}
 ```
 
 连续 domain 为升序数值节点，颜色数与节点数相同，超出端点使用端点色；单值数据允许两个相同端点。分级使用 `{"type":"threshold","breaks":[10,50],"colors":["#22d3ee","#a78bfa","#fb7185"]}`，三个区间为 `<10`、`10≤值<50`、`≥50`。分类使用 colorBy: category，配可选 `{"type":"categorical","domain":["A","B"],"colors":["#22d3ee","#a78bfa"]}`，显式域必须覆盖所有非空类别。缺失统一用 missingColor；零不是缺失。色域与图例基于全量数据，筛选不重算。

@@ -1,4 +1,5 @@
 // Provider-native vector layers. Geometry has already been converted to the target SDK's CRS.
+import { validateMapOptions } from '../options.mjs';
 import { colorMapping } from '../color-scale.mjs';
 import { mountExtensionLayer } from './extensions.mjs';
 
@@ -9,7 +10,7 @@ function nativeDot(color, radius, opacity) {
 }
 
 function nativeGeometry(spec) {
-  if (['points', 'point-color', 'category-points'].includes(spec.effect)) return 'Point';
+  if (spec.effect === 'points' || spec.effect === 'bubble') return 'Point';
   if (spec.effect === 'line') return 'LineString';
   if (spec.effect === 'fill') return 'Polygon';
   throw Error('Unsupported native map effect');
@@ -26,7 +27,7 @@ function nativeParts(features, kind) {
 }
 
 function drawGoogle(context) {
-  const { SDK, map, features, kind, colorOf, pick, cleanup, radius, width, opacity } = context;
+  const { SDK, map, features, kind, colorOf, pick, cleanup, radiusOf, widthOf, opacity } = context;
   const layer = new SDK.Data();
   cleanup.push(() => layer.setMap(null));
   const lookup = new Map(features.map((f) => [f.id, f]));
@@ -44,7 +45,7 @@ function drawGoogle(context) {
           visible,
           icon: {
             path: SDK.SymbolPath.CIRCLE,
-            scale: radius,
+            scale: radiusOf(row),
             fillColor: color,
             fillOpacity: opacity,
             strokeColor: '#ffffff',
@@ -56,7 +57,7 @@ function drawGoogle(context) {
         visible,
         strokeColor: color,
         strokeOpacity: opacity,
-        strokeWeight: width,
+        strokeWeight: widthOf(row),
         fillColor: color,
         fillOpacity: opacity,
       };
@@ -67,12 +68,14 @@ function drawGoogle(context) {
 }
 
 function drawTencent(context) {
-  const { SDK, map, parts, kind, colorOf, pick, cleanup, radius, width, opacity } = context;
+  const { SDK, map, parts, kind, colorOf, pick, cleanup, radiusOf, widthOf, opacity } = context;
   const styles = {};
   const latLng = ([lng, lat]) => new SDK.LatLng(lat, lng);
   const geometries = parts.map(({ feature, coordinates }, index) => {
     const color = colorOf(feature);
-    const styleId = 'viz' + color.slice(1);
+    const radius = Math.round(radiusOf(feature)),
+      width = Math.max(1, Math.round(widthOf(feature)));
+    const styleId = 'viz' + color.slice(1) + '-' + (kind === 'Point' ? radius : width);
     if (!styles[styleId]) {
       const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
       const rgba = `rgba(${rgb.join(',')},${opacity})`;
@@ -112,11 +115,13 @@ function drawTencent(context) {
 }
 
 function drawOverlays(context) {
-  const { SDK, map, provider, parts, kind, colorOf, pick, cleanup, radius, width, opacity } = context;
+  const { SDK, map, provider, parts, kind, colorOf, pick, cleanup, radiusOf, widthOf, opacity } = context;
   const baidu = provider === 'baidu';
   const point = ([lng, lat]) => (baidu ? new SDK.Point(lng, lat) : new SDK.LngLat(lng, lat));
   const overlays = parts.map(({ feature, coordinates }) => {
     const color = colorOf(feature);
+    const radius = radiusOf(feature),
+      width = widthOf(feature);
     const style = {
       strokeColor: color,
       strokeWeight: width,
@@ -200,6 +205,30 @@ export function mountNativeLayer({ provider, map, SDK, data, spec, onPick = () =
     return { ...layer, ready: Promise.resolve(true), legend: { type: 'density', entries } };
   }
   const kind = nativeGeometry(spec);
+  validateMapOptions(spec.effect, spec);
+  const unsupported = [
+    'pointShape',
+    'strokeColor',
+    'strokeWidth',
+    'glow',
+    'glowIntensity',
+    'glowRadius',
+    'blendMode',
+    'gradient',
+    'lineGlow',
+    'lineOpacity',
+    'outlineColor',
+    'outlineMode',
+    'outlineWidth',
+    'outlineGlow',
+    'labelBy',
+    'fillOpacity',
+    'introDuration',
+    'bubbleEntrance',
+  ];
+  if (unsupported.some((key) => Object.hasOwn(spec, key)))
+    throw Error('Unsupported native appearance option');
+
   const features = data.features;
   if (!features?.length) throw Error('Native layers require features');
   const allIds = new Set(features.map((f) => f.id));
@@ -207,22 +236,52 @@ export function mountNativeLayer({ provider, map, SDK, data, spec, onPick = () =
     throw Error('Native layers require unique string feature IDs');
   }
   const parts = nativeParts(features, kind);
-  const radius = spec.pointRadius ?? 5;
+  const bubble = spec.effect === 'bubble';
+  const radius = bubble ? (spec.maxRadius ?? 28) : (spec.pointRadius ?? 5);
   const width = spec.lineWidth ?? (kind === 'Polygon' ? 1 : 3);
   const opacity = spec.opacity ?? (kind === 'Polygon' ? 0.64 : 0.9);
   if (
     ![radius, width, opacity].every(Number.isFinite) ||
     radius <= 0 ||
-    radius > 64 ||
+    radius > (bubble ? 100 : 64) ||
     width <= 0 ||
+    width > 100 ||
     opacity < 0 ||
     opacity > 1
   )
     throw Error('Invalid native layer style');
   const properties = (feature) => feature.properties?.__viz ?? {};
+  const values = features.map((feature) => properties(feature).value).filter(Number.isFinite);
+  const sized = bubble || spec.sizeBy === 'value' || spec.widthBy === 'value';
+  if (sized && !values.length) throw Error('No finite metric on rendered features');
+  if (
+    sized &&
+    values.some((v) => v < 0) &&
+    !(bubble && spec.sizeMode === 'absolute' && (spec.colorBy ?? 'value') === 'value')
+  )
+    throw Error('Negative sizes require absolute bubbles with value coloring');
+  const maximum = values.reduce((high, value) => Math.max(high, Math.abs(value)), 0);
+  const unit = (feature) => {
+    const value = properties(feature).value;
+    return maximum > 0 && Number.isFinite(value) ? Math.abs(value) / maximum : 0;
+  };
+  function radiusOf(feature) {
+    const v = properties(feature).value;
+    if (bubble) return !Number.isFinite(v) ? 4 : v === 0 ? 3 : radius * Math.sqrt(unit(feature));
+    const lower = spec.minRadius ?? 0;
+    return spec.sizeBy === 'value' ? lower + (radius - lower) * Math.sqrt(unit(feature)) : radius;
+  }
+  function widthOf(feature) {
+    const lower = spec.minLineWidth ?? 0;
+    if (spec.widthBy !== 'value') return width;
+    const v = properties(feature).value;
+    if (!Number.isFinite(v)) return spec.missingLineWidth ?? lower;
+    const upper = spec.widthMaxValue ?? maximum;
+    return lower + (width - lower) * (upper ? Math.min(1, v / upper) : 0);
+  }
   const mapping = colorMapping(
     features.map((f) => ({ properties: properties(f) })),
-    spec.effect === 'category-points' ? { ...spec, colorBy: 'category' } : spec
+    spec
   );
   const cleanup = [];
   let visible = allIds;
@@ -251,8 +310,8 @@ export function mountNativeLayer({ provider, map, SDK, data, spec, onPick = () =
     features,
     parts,
     kind,
-    radius,
-    width,
+    radiusOf,
+    widthOf,
     opacity,
     cleanup,
     pick,
@@ -269,7 +328,16 @@ export function mountNativeLayer({ provider, map, SDK, data, spec, onPick = () =
   }
   return {
     ready: Promise.resolve(true),
-    legend: mapping.legend,
+    legend: {
+      ...mapping.legend,
+      ...(sized
+        ? {
+            maximum: spec.widthMaxValue ?? maximum,
+            maxRadius: kind === 'Point' ? radius : undefined,
+            unit: spec.unit,
+          }
+        : {}),
+    },
     inspect: () => ({
       provider,
       targetCrs,

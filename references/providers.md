@@ -4,16 +4,16 @@
 
 [能力清单](../src/providers/capabilities.json)记录当前仓库可以生成的组合。按 `domain`、`provider`、`effect` 和输出形式查找，再核对底图、热力权重及授权要求。下表中的数量只统计地图 HTML 的效果标识。真实商业底图仍需使用本次授权和目标环境验收。
 
-六种图商选项都能生成散点 `points`、分类点 `category-points`、数值着色点 `point-color`、线 `line` 与区域设色 `fill`。其余效果及底图差异如下。
+六种图商均支持 `points`、`bubble`、`line` 和 `fill`。`points` 的三种配色使用 `colorBy` 参数。各图商能生成的完整效果列表可通过 `getCapabilities()` 查询。
 
-| 图商参数 | 效果数 | 除上述 5 种外的效果 | 地图生成器的底图与授权 |
+| 图商参数 | 效果数 | 额外能力 | 底图与授权 |
 | --- | ---: | --- | --- |
-| `maplibre` | 13 | 气泡、聚合、热力、三维拉伸、飞线、呼吸点、雷达、蜂窝 | 默认 OpenFreeMap 在线矢量底图，免 Key。影像与地形另需资源 |
-| `mapbox` | 9 | 气泡、聚合、热力、三维拉伸 | 矢量、影像、地形。使用浏览器 `token` |
-| `amap` | 6 | 高德 Loca 计数热力 | 矢量。使用 `key` 与 `region` |
-| `baidu` | 6 | 百度 MapVGL 计数热力 | 矢量。使用 `key` 与 `region` |
-| `google` | 5 | 无 | 矢量。使用 `key` |
-| `tencent` | 5 | 无 | 矢量。使用 `key` 与 `region` |
+| `maplibre` | 16 | [全部地图组件](map-components.md) | 8 种预设，矢量和卫星预设均免 Key。点阵图使用 OpenFreeMap，卫星图使用 EOxCloudless 2016 |
+| `mapbox` | 16 | 全部地图组件 | 8 种预设，另可配置影像或地形。卫星图需要已授权的浏览器 `token` |
+| `amap` | 5 | Loca 计数热力 | 矢量，使用 `key` 与 `region` |
+| `baidu` | 5 | MapVGL 计数热力 | 矢量，使用 `key` 与 `region` |
+| `google` | 4 | 基础四项 | 矢量，使用 `key` |
+| `tencent` | 4 | 基础四项 | 矢量，使用 `key` 与 `region` |
 
 MapLibre 和 Mapbox 支持 `weight: "count"` 及 `weight: "value"`。高德和百度的热力图仅接受 `weight: "count"`。用户需要按人口、金额等数值加权时须保留原指标，不能改为统计记录数。详见[生成命令与状态](generation.md#统一-html-入口)。
 
@@ -31,7 +31,7 @@ MapLibre 和 Mapbox 支持 `weight: "count"` 及 `weight: "value"`。高德和�
 
 高德、百度和腾讯要求按实际地域与 SDK 契约选择 `region`。`mainland` 下高德和腾讯派生 GCJ-02 显示副本，百度派生 BD-09 副本。`overseas` 保留 WGS84。混合地域数据先拆分，无法确认时等待补充。`src/providers/coordinates.mjs` 提供本地近似转换，矩形范围只能用于排除，不能据此认定某个点应转换。MapLibre、Mapbox 和 Google 直接使用 WGS84。
 
-高德、百度、Google 和腾讯的地图 HTML 支持单个效果，底图可省略或写为 `{"type":"vector"}`。在页面 spec 指定 `title`、`description` 和 `effect`，按数据补充 `unit`、`sourceLabel`、`detailFields`、`theme`、`locale`。点线面支持 `colorBy`、`color`、`colorScale`、`missingColor` 和 `opacity`。点可配 `pointRadius`，线可配 `lineWidth`。面板主题与各家底图风格分别生效。请确认纬度在 ±85.051129° 内。GL 主题切换、`alternatives`、自定义 GL 样式、卫星影像和地形不适用于这四个模板。
+高德、百度、Google 和腾讯的地图 HTML 支持单个效果，底图可省略或写为 `{"type":"vector"}`。在页面 spec 指定 `title`、`description` 和 `effect`，按数据补充 `unit`、`sourceLabel`、`detailFields`、`theme`、`locale`。点线面支持 `colorBy`、`color`、`colorScale`、`missingColor` 和 `opacity`。散点可配 `pointRadius`、`sizeBy` 和 `minRadius`。气泡可配 `maxRadius` 和 `sizeMode`。线可配 `lineWidth`、`widthBy`、`minLineWidth`、`widthMaxValue` 和 `missingLineWidth`。面板主题与各家底图风格分别生效。请确认纬度在 ±85.051129° 内。GL 主题切换、`alternatives`、自定义 GL 样式、卫星影像和地形不适用于这四个模板。
 
 ## 共用实现与切换约定
 

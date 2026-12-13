@@ -34,6 +34,17 @@ class ProfileGeoTests(unittest.TestCase):
             normalized = json.loads((output / 'normalized.geojson').read_text(encoding='utf-8'))
             return result, normalized
 
+    def test_duplicate_locations_keep_their_identity_and_only_suggest_point_effects(self):
+        result, normalized = self.analyze(
+            metadata={'dataCrs': 'wgs84'}, features=[feature('one', POINT), feature('two', POINT)]
+        )
+        self.assertEqual(len(normalized['features']), 2)
+        self.assertTrue(any(w.startswith('overlapping_locations:') for w in result['warnings']))
+        names = [item['type'] for item in result['recommendations']]
+        self.assertEqual(names.count('points'), 1)
+        self.assertTrue({'column', 'grid', 'heat-surface', 'hexagon'}.issubset(names))
+        self.assertNotIn('flow', names)
+
     def test_conflicting_source_crs_rejects_unverified_wgs84(self):
         for options in ({}, {'crs': 'wgs84'}):
             with self.subTest(options=options):
@@ -117,7 +128,9 @@ class ProfileGeoTests(unittest.TestCase):
         self.assertEqual(result['status'], 'ready')
         self.assertEqual(result['counts']['validFeatures'], 1)
         self.assertEqual(result['counts']['invalidRecords'], 2)
-        self.assertEqual([row['sourceId'] for row in result['invalidRows']], ['invalid', 'invalid-collection'])
+        self.assertEqual(
+            [row['sourceId'] for row in result['invalidRows']], ['invalid', 'invalid-collection']
+        )
         self.assertEqual([item['geometry'] for item in normalized['features']], [POINT])
 
     def test_malformed_top_level_geometry_has_input_diagnostic(self):

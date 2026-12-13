@@ -1,0 +1,30 @@
+{
+  "shapes": ["circle", "square", "diamond", "hexagon"],
+  "layouts": ["grid", "staggered"],
+  "ranges": {
+    "size": [1, 32],
+    "spacing": [2, 64],
+    "opacity": [0, 1],
+    "glow": [0, 1]
+  },
+  "presets": {
+    "classic": {
+      "shape": "circle", "layout": "staggered", "size": 2.1, "spacing": 8,
+      "backgroundColor": "#0a1524", "landColor": "#14263a",
+      "color": "#84aad0", "opacity": 0.78, "glow": 0
+    },
+    "pixel": {
+      "shape": "square", "layout": "grid", "size": 3, "spacing": 5,
+      "backgroundColor": "#3959a4", "color": "#86c6dd", "opacity": 0.68, "glow": 0
+    },
+    "white": {
+      "shape": "circle", "layout": "grid", "size": 5.4, "spacing": 7,
+      "backgroundColor": "#218ac1", "color": "#ffffff", "opacity": 1, "glow": 0
+    },
+    "glow": {
+      "shape": "circle", "layout": "staggered", "size": 2.6, "spacing": 6,
+      "backgroundColor": "#20202c", "color": ["#c49bff", "#62b4ff", "#a0e5ff", "#c49bff"],
+      "opacity": 0.98, "glow": 0.55
+    }
+  }
+}

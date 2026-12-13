@@ -48,8 +48,11 @@ def copy_video_project(root: Path, stage: Path, template: str):
     copy(shared / 'record-render.mjs', 'scripts/record-render.mjs')
     copy(root / 'LICENSE', 'LICENSE')
     (stage / 'public').mkdir()
-    for module in runtime_modules(root, project.runtime):
-        copy(root / 'src' / module, Path('src/runtime') / module)
+    # Use the resolved source so JSON imports travel with their module, as in standalone HTML.
+    for module, code in runtime_modules(root, project.runtime).items():
+        target = stage / 'src/runtime' / module
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(code, encoding='utf-8')
 
 
 def run_project(out_dir, *, install=False, render=False, browser_executable=None):

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { map, globe, scene } from '../src/index.mjs';
-import { aggregateHexagons } from '../src/map/layers/maplibre.mjs';
+import { aggregateCells } from '../src/map/layers/cells.mjs';
 import { conversionMetadata, transformCoordinate } from '../src/map/index.mjs';
 
 test('a coarse bounding box cannot silently shift Seoul or Osaka', () => {
@@ -53,7 +53,7 @@ test('conflicting coordinate declarations fail at the public map, globe and scen
     for (const run of [
       () => map.projectMapData(data, { provider: 'maplibre' }),
       () => map.prepareGlLayer(data, { effect: 'points' }),
-      () => aggregateHexagons(data),
+      () => aggregateCells(data),
       () => globe.normalizeGlobePoints(data),
       () => globe.normalizeGlobeFlights({ ...problem, routes: [] }),
       () => scene.normalizeItinerary({ ...problem, days: [{}] }),

@@ -94,7 +94,7 @@ function waitForMap(provider, map, view) {
 // A camera and project() always use coordinates in the returned dataCrs.
 export async function mountBrowserMap(
   host,
-  { provider, config = {}, data, camera, region = config.region, theme = 'dark', effect },
+  { provider, config = {}, data, camera, basemap, region = config.region, theme = 'dark', effect },
   loadSDK,
   createView
 ) {
@@ -149,9 +149,10 @@ export async function mountBrowserMap(
   try {
     SDK = await loadSDK(provider, config, effect);
     host.appendChild(container);
-    view = createView({ provider, config, theme, SDK, container, initial, notify, cleanups });
+    view = createView({ provider, config, theme, SDK, container, initial, notify, cleanups, basemap });
     map = view.map;
     await waitForMap(provider, map, view);
+    await view.afterLoad?.();
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(resize);
       cleanups.push(() => observer.disconnect());
@@ -165,6 +166,12 @@ export async function mountBrowserMap(
       dataCrs,
       resize,
       destroy,
+      ...(view.setDots && {
+        setDots(options) {
+          checkLive();
+          return view.setDots(options);
+        },
+      }),
       getView() {
         checkLive();
         return { center: cameraCenter(map.getCenter()), zoom: map.getZoom() };

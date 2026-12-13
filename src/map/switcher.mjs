@@ -21,15 +21,14 @@ export function createSwitcher(
       const request = ++sequence;
       pending?.destroy();
       pending = null;
-      const effect =
-        spec.effect === 'points' && spec.colorBy === 'category' ? 'category-points' : spec.effect;
+      const { effect, theme, ...settings } = spec;
       const candidate = mount(map, {
         effect,
         provider,
         data,
         id: `${prefix}-${request}`,
-        theme: spec.theme,
-        spec: { ...spec, effect },
+        theme,
+        spec: { ...settings, effect },
         onError,
         onPick: (result) => {
           if (active === candidate) onPick(result);

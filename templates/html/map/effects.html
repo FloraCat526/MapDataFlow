@@ -1,0 +1,195 @@
+<!doctype html>
+<!-- __LICENSE__ -->
+<html lang="zh-CN" data-theme="__THEME__">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<link rel="stylesheet" href="__CSS_URL__">
+<style>
+*{box-sizing:border-box}
+:root{--page:#0b1522;--panel:#0d1a2bed;--line:#95bfe32b;--ink:#f1f6fe;--muted:#adc2d9;--accent:#76dfed;--accent-ink:#0b2130}
+:root[data-theme=light]{--page:#f3f6f8;--panel:#fffffff2;--line:#0e3b651e;--ink:#1b2f44;--muted:#52677d;--accent:#14647b;--accent-ink:white}
+[data-theme=dark] body[data-style=black-gold]{--page:#161515;--panel:#1a1918ed;--line:#caac8042;--ink:#fff5e6;--muted:#c7b69e;--accent:#f1cf93;--accent-ink:#211a13}
+body{margin:0;font:14px/1.55 system-ui,sans-serif;background:var(--page);color:var(--ink)}
+#map{position:fixed;inset:0}
+aside{position:absolute;left:24px;top:24px;width:292px;max-width:calc(100% - 88px);padding:21px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 46px #081c341c;max-height:calc(100% - 100px);overflow:auto;backdrop-filter:blur(16px)}
+h1{font-size:21px;line-height:1.35;letter-spacing:-.025em;font-weight:650;margin:0}
+p,small,output{color:var(--muted);white-space:pre-wrap;display:block;margin:10px 0 0;overflow-wrap:anywhere}
+aside :empty{display:none}
+button,select{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--page);color:var(--ink);cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+#controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+#controls:empty{display:none}
+#controls button:first-child{background:var(--accent);color:var(--accent-ink)}
+#controls label{font-size:12px;display:flex;align-items:center;gap:6px}
+#controls input[type=range]{display:block;accent-color:var(--accent);margin:0;width:100%}
+#time{font-variant-numeric:tabular-nums;font-size:12px;margin:0}
+#legend{font-size:12px;margin-top:14px}
+#detail{font-variant-numeric:tabular-nums;padding-top:12px;border-top:1px solid var(--line);color:var(--ink)}
+#legend .ramp{display:block;height:6px;border-radius:4px;margin:6px 0}
+#legend .swatch{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+@media(max-width:760px){aside{top:auto;bottom:40px;left:12px;right:12px;max-width:none;width:auto;padding:14px 16px;max-height:32vh}h1{font-size:18px}p,small,#controls,#legend{margin-top:6px}}
+</style></head>
+<body>
+<div id="map"></div>
+<aside>
+<h1>__TITLE__</h1>
+<p id="description"></p>
+<div id="controls"></div>
+<div id="legend"></div>
+<small id="note"></small>
+<small id="source"></small>
+<p id="status" role="status">正在加载地图…</p>
+<output id="detail"></output>
+</aside>
+<script id="config" type="application/json">__CONFIG__</script>
+<script src="__SDK_URL__"></script>__DECK__
+<script type="module">
+__MODULE__
+const cfg=JSON.parse(document.getElementById('config').textContent);
+const $=id=>document.getElementById(id);
+const {provider,theme,spec,effect:kind}=cfg;
+document.body.dataset.style=cfg.basemap.style??'';
+const bin=['hexagon','grid'].includes(kind);
+const en=cfg.locale==='en';
+const label=(zh,eng)=>en?eng:zh;
+const node=(tag,parent,content='')=>{
+  const el=document.createElement(tag);el.textContent=content;parent.append(el);return el;
+};
+const numeric=n=>Number(n).toLocaleString(en?'en':'zh-CN',{maximumFractionDigits:3});
+let effect,map,basemapController,timer,failed=false;
+const status=(text,state)=>{
+  $('status').textContent=text;
+  document.body.dataset.state=state;
+};
+function onPick({items}){
+  const item=items[0];
+  if(bin){
+    const p=item.properties;
+    $('detail').textContent=`位置数量：${p.count}
+聚合值：${p.value==null?'无指标数据':numeric(p.value)}`+ (spec.aggregation&&spec.aggregation!=='count'?`
+有效指标：${p.validCount} · 缺失：${p.missingCount}`:'');
+    return;
+  }
+  if(kind==='heat-surface'){
+    $('detail').textContent=label('相对强度 ','Relative intensity ')+numeric(item.relativeIntensity*100)+'%';return;
+  }
+  const p=item.properties??item;
+  const fields=Object.entries(p).filter(([key,v])=>!key.startsWith('__')&&!['color','source','target'].includes(key)&&typeof v!=='object');
+  if(p.__viz?.value!=null)fields.push([label('数值','Value'),p.__viz.value]);
+  $('detail').textContent=fields.map(([key,v])=>key+'  '+v).join('\n')||String(item.id??'');
+}
+function ramp(colors,caption){
+  $('legend').replaceChildren();
+  const strip=node('div',$('legend'));strip.className='ramp';
+  strip.style.background='linear-gradient(90deg,'+colors.join(',')+')';
+  node('span',$('legend'),caption);
+}
+function controls(){
+  const box=$('controls');
+  if(typeof effect.play==='function'){
+    const play=node('button',box);play.id='pause';
+    const sync=()=>play.textContent=effect.inspect().paused?'播放动画':'暂停动画';
+    sync();play.onclick=()=>{effect.inspect().paused?effect.play():effect.pause();sync();};
+    if(kind==='track'){
+      const time=node('output',box);time.id='time';
+      const scrub=node('input',box);
+      scrub.type='range';scrub.min=0;scrub.max=1000;scrub.step=1;
+      scrub.setAttribute('aria-label',label('轨迹进度','Track position'));
+      scrub.oninput=()=>{effect.pause();effect.seek(Number(scrub.value)/1000);refresh();};
+      function refresh(){
+        const s=effect.inspect();sync();
+        scrub.value=String(Math.round(s.progress*1000));
+        time.textContent=new Date(Math.round(s.time)).toISOString().replace('T',' ').replace('.000Z','Z');
+      }
+      refresh();timer=setInterval(refresh,100);
+    }
+  }
+  if(bin){
+    const toggle=node('button',box);toggle.id='mode';
+    const sync=()=>toggle.textContent=effect.inspect().mode==='flat'?'切换 3D':'切换平面';
+    sync();
+    toggle.onclick=()=>{
+      const next=effect.inspect().mode==='flat'?'3d':'flat';
+      effect.setMode(next);
+      map.easeTo({pitch:next==='3d'?50:0,duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:450});
+      sync();
+    };
+    const caption=node('label',box,label('边长','Side'));
+    const size=node('select',caption);size.id='cell-size';
+    const current=effect.inspect().cellSize;
+    for(const n of [...new Set([250,500,1000,2000,current])].sort((a,b)=>a-b)){
+      const opt=node('option',size,n+' m');opt.value=n;opt.selected=n===current;
+    }
+    size.onchange=()=>{
+      try{effect.setCellSize(Number(size.value));legend();$('detail').textContent='';}
+      catch{size.value=effect.inspect().cellSize;$('detail').textContent=label('此边长超出可用范围','Cell size outside the valid extent');}
+    };
+  }
+}
+function legend(){
+  const s=effect.inspect();
+  const scaling=spec.scale==='sqrt'?label(' · 平方根刻度',' · Square root'):spec.scale==='log'?label(' · 对数刻度',' · Log scale'):'';
+  if(kind==='flight'){
+    const groups=new Map(cfg.data.map(r=>[r.category??r.region??'连接',r.color??spec.color??'#38bdf8']));
+    for(const [name,color] of groups){
+      const row=node('div',$('legend'));const dot=node('span',row);dot.className='swatch';dot.style.background=color;row.append(String(name));
+    }
+  }
+  if(bin||kind==='column'){
+    const aggregate=spec.aggregation==='sum'?'总和':spec.aggregation==='mean'?'均值':'点数';
+    const title=bin?s.cells+label(' 格 · ',' cells · ')+aggregate:label('单点指标','Point value');
+    ramp(spec.colors??[theme==='light'?'#c5e6fd':'#164e63','#21c9df','#686af1','#f678a0'],title+'   0 – '+numeric(s.maximum)+' '+cfg.unit+scaling);
+  }
+  if(kind==='heat-surface')ramp(s.colors,label('相对强度   低 → 高','Relative intensity   Low → High')+scaling);
+  $('note').textContent=({
+    flight:'弧线高度与流光仅示意连接及方向，不代表实际航迹、飞行高度或频次。',
+    pulse:'呼吸光晕用于强调位置，不代表影响范围或实时状态。',
+    radar:'扫描半径是可视化参数，不代表实际雷达覆盖或实时回波。',
+    flow:label('流光沿输入路径的顶点顺序移动。','Trails follow the supplied vertex order.'),
+    track:label('按观测时间插值，显示 UTC 时间。','Interpolated by observation time, shown in UTC.'),
+    'heat-surface':(s.weight==='value'?label('指标加权','Weighted'):label('计数','Count'))+' · '+label('半径 ','Radius ')+numeric(s.radiusMeters)+' m',
+  })[kind]??(bin||kind==='column'?scaling?label('最高显示高度 ','Maximum height ')+numeric(s.maximum*s.heightScale)+' m':label('每单位显示高度 ','Height per unit ')+s.heightScale+' m':'');
+}
+function dispose(){
+  clearInterval(timer);effect?.destroy();basemapController?.destroy();map?.remove();
+}
+function start(){
+  const commercial=provider==='mapbox';
+  if(commercial&&!cfg.token)return status(label('待配置 Mapbox 浏览器令牌','Mapbox browser token required'),'pending-key');
+  const sdk=commercial?window.mapboxgl:window.maplibregl;
+  const initial3d=['flight','column','heat-surface'].includes(kind)||spec.mode==='3d'||cfg.basemap.type==='terrain';
+  map=new sdk.Map({container:'map',style:createMapStyle(cfg.basemap,{provider,theme}),
+    center:[0,20],zoom:1,pitch:initial3d?(kind==='flight'?35:49):0,
+    ...(commercial?{accessToken:cfg.token,projection:'mercator'}:{}),
+    attributionControl:commercial||cfg.basemap.style==='satellite'?true:{compact:true}});
+  bindBasemapResources(map,provider,cfg.basemap,sdk);
+  map.addControl(new sdk.NavigationControl());
+  map.on('error',()=>{failed=true;status('地图资源加载失败，请检查网络后刷新。','error');});
+  map.once('load',async()=>{
+    try{
+      basemapController=applyBasemap(map,cfg.basemap,{provider,theme});
+      await basemapController.ready;await waitForBasemapStyle(map);
+      effect=createViz(map,{provider,effect:kind,theme,data:cfg.data,onPick,
+        spec:kind==='flight'?{...spec,deck:window.deck}:spec});
+      await effect.ready;
+      const b=cfg.bounds;
+      const bounds=kind==='flight'?effect.inspect().bounds:b&&[[b[0],b[1]],[b[2],b[3]]];
+      if(bounds){
+        const mobile=innerWidth<=760;
+        const padding=mobile?{top:56,bottom:Math.min(innerHeight*0.37,305),left:32,right:32}:
+          {top:Math.min(innerHeight*0.2,145),bottom:78,left:344,right:initial3d?116:76};
+        map.fitBounds(bounds,{padding,maxZoom:kind==='column'||kind==='heat-surface'?12:14,pitch:map.getPitch(),duration:0});
+      }
+      controls();legend();
+      if(!failed)status(bounds?'':'没有可显示的数据','ready');
+    }catch{status(label('请核对数据和可视化配置。','Check data and visualization settings.'),'error');}
+  });
+}
+$('description').textContent=cfg.description;
+$('source').textContent=cfg.sourceLabel;
+window.addEventListener('pagehide',dispose,{once:true});
+try{start();}catch{status('地图资源加载失败，请检查网络后刷新。','error');}
+</script>
+</body></html>

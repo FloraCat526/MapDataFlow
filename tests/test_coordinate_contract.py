@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 
 from mapdataflow.coordinates import require_wgs84, target_crs
 from mapdataflow.errors import BuildError
-from mapdataflow.map.maplibre_inputs import prepare
+from mapdataflow.map.effect_inputs import prepare
 
 
 class CoordinateContractTests(unittest.TestCase):

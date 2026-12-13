@@ -2,11 +2,24 @@
 import { instantiateViz } from './component.mjs';
 import { createGlComponents } from './gl-components.mjs';
 import { mountAdditivePoints } from './layers/additive-points.mjs';
-import { MAPLIBRE_COMPONENTS } from './maplibre-components.mjs';
+import { GL_EFFECTS } from './effects.mjs';
 import { createSwitcher } from './switcher.mjs';
 import { createProviderViz } from './provider-component.mjs';
 
-export { FlightViz, PulseViz, RadarViz, HexagonViz } from './maplibre-components.mjs';
+export {
+  FlightViz,
+  PulseViz,
+  RadarViz,
+  HexagonViz,
+  GridViz,
+  ColumnViz,
+  HeatSurfaceViz,
+  FlowViz,
+  TrackViz,
+} from './effects.mjs';
+export { MAP_STYLES } from '../shared/map-styles.mjs';
+export { DOT_PRESETS } from '../shared/map-dots.mjs';
+export { createMapStyle, normalizeBasemap, applyBasemap } from '../shared/basemap.mjs';
 export { createProviderMap } from '../providers/create-map.mjs';
 export {
   CRS,
@@ -27,8 +40,6 @@ export { colorMapping } from './color-scale.mjs';
 const standard = createGlComponents(mountAdditivePoints);
 export const {
   points: PointsViz,
-  'category-points': CategoryPointsViz,
-  'point-color': PointColorViz,
   bubble: BubbleViz,
   cluster: ClusterViz,
   heatmap: HeatmapViz,
@@ -36,7 +47,7 @@ export const {
   fill: FillViz,
   extrusion: ExtrusionViz,
 } = standard;
-export const COMPONENTS = Object.freeze({ ...standard, ...MAPLIBRE_COMPONENTS });
+export const COMPONENTS = Object.freeze({ ...standard, ...GL_EFFECTS });
 
 export function createViz(map, options = {}) {
   const { provider = 'maplibre' } = options;

@@ -3,6 +3,7 @@
 <title>__TITLE__</title><style>
 :root{color-scheme:dark;--bg:#080f1d;--surface:rgba(13,23,41,.96);--text:#edf4ff;--muted:#b1c0d5;--subtle:#91a4be;--border:#2c405b;--input:#172b45;--accent:#67e8f9;--shadow:0 12px 42px #0005;--error:#fda4af}
 :root[data-theme="light"]{color-scheme:light;--bg:#f3f6fa;--surface:rgba(255,255,255,.97);--text:#172b46;--muted:#475569;--subtle:#52647d;--border:#d3dce8;--input:#f1f5f9;--accent:#0369a1;--shadow:0 10px 32px #1e3a5f18;--error:#b91c1c}
+:root[data-theme=dark][data-style=black-gold]{--bg:#161515;--surface:#1a1918f5;--text:#fff5e6;--muted:#d4c1a5;--subtle:#baa995;--border:#504439;--input:#2d2724;--accent:#f1cf93}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,sans-serif}#map{position:fixed;inset:0}
 .panel{position:absolute;z-index:2;top:20px;left:20px;width:min(360px,calc(100% - 40px));background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:20px;box-shadow:var(--shadow);max-height:calc(100dvh - 80px);overflow:auto;backdrop-filter:blur(16px);scrollbar-width:thin;scrollbar-color:var(--border) transparent;overflow-wrap:anywhere}
 h1{padding-right:42px;text-wrap:balance;font-size:24px;font-weight:700;letter-spacing:-.03em;margin:0 0 10px;line-height:1.25}p{margin:8px 0;color:var(--muted)}small,.muted{color:var(--subtle);font-size:12px}.eyebrow{color:var(--accent);font-size:10px;letter-spacing:.14em;margin-bottom:8px}
@@ -57,26 +58,48 @@ input::placeholder{color:var(--subtle);opacity:1}#controls input:focus{border-co
 .category-option:hover,.category-option:has(input:checked){background:var(--input)}
 #controls .category-option input{appearance:auto;flex:0 0 14px;width:14px;height:14px;min-height:0;margin:0;accent-color:var(--accent)}
 .category-option:has(input:checked){color:var(--accent)}
+.snapshot-control{display:flex;align-items:center;gap:10px;width:100%;font-size:13px}
+.snapshot-control select{min-width:0;flex:1;color:var(--text);background:var(--surface);padding:7px;border-radius:8px;border:1px solid var(--border)}
+@media(max-width:__COMPACT_WIDTH__px){
+ :root[data-snapshots=true] .panel{max-height:min(48dvh,440px)}
+ :root[data-snapshots=true] #stats>.stat:only-child{display:flex;align-items:center;column-gap:10px}
+ :root[data-snapshots=true] #stats>.stat:only-child span{margin-top:2px}
+}
 </style></head><body><main id="map" aria-label="交互地图"></main><section class="panel" aria-label="地图分析面板"><button id="panel-toggle" aria-expanded="true" aria-controls="panel-body">收起</button><h1 id="title"></h1><div id="panel-body"><p id="subtitle" hidden></p><div id="stats" aria-live="polite"></div><details id="tools" open><summary>筛选与效果</summary><div id="controls"></div></details><p id="status" role="status">正在准备地图…</p><button id="retry" hidden>重试加载</button><div id="details" tabindex="-1" hidden></div><details class="results"><summary id="results-label">浏览记录</summary><div id="records"></div><button id="more" hidden>加载更多记录</button></details><div class="toolbar"><div id="theme-controls"></div><button id="reset" disabled>重置视野</button></div></div></section><details id="map-legend" open><summary>图例</summary><div id="legend"></div></details><output id="verification" hidden></output>
 <script type="application/json" id="geo-data">__PAYLOAD__</script><script type="module">
 __MODULE__
 const payload=JSON.parse(document.getElementById('geo-data').textContent),runtime=payload.runtime;
 const el=id=>document.getElementById(id),status=el('status');
-const setStatus=(text,state)=>{status.textContent=text;status.dataset.state=state;el('retry').hidden=!['error','resource-error','auth-error','pending-map'].includes(state);};
+const setStatus=(text,state)=>{
+ // A failed tile can still satisfy areTilesLoaded(). Keep the retry action until this page reloads.
+ if(payload.basemap.style&&['auth-error','resource-error'].includes(status.dataset.state)&&['loading','rendered'].includes(state))return;
+ status.textContent=text;status.dataset.state=state;el('retry').hidden=!['error','resource-error','auth-error','pending-map'].includes(state);};
 const textNode=(tag,text,className)=>{const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n;};
-const labels={'point-color':'指标着色','category-points':'位置点',points:'位置点',bubble:'数量气泡',cluster:'点聚合',heatmap:'热力',line:'路线',fill:'区域设色',extrusion:'区域拉伸'};
+const labels={points:'位置点',bubble:'数量气泡',cluster:'点聚合',heatmap:'热力',line:'路线',fill:'区域设色',extrusion:'区域拉伸'};
 let map,layer,switcher,themeController,basemapController,theme=payload.appearance.theme,lastPickKind=null,showVersion=0,pickVersion=0,currentConfig=payload.configs[0],visible=payload.data.features,limit=20;
-const filters={category:'',query:'',from:'',to:''};
+document.documentElement.dataset.style=payload.basemap.style??'';
+const snapshots=snapshotLabels(payload.data.features);
+const filters={category:'',query:'',from:'',to:'',snapshot:snapshots[0]??''};
+const snapshotCounts=new Map();
+if(snapshots.length){
+ document.documentElement.dataset.snapshots='true';
+ for(const f of payload.data.features){
+   const value=f.properties.__viz.snapshot;
+   snapshotCounts.set(value,(snapshotCounts.get(value)??0)+1);
+ }
+ visible=visible.filter(f=>matchesFeature(f,filters));
+}
+const hasFilters=()=>Boolean(filters.category||filters.query||filters.from||filters.to);
 const hasMetric=payload.data.features.some(f=>typeof f.properties.__viz.value==='number');
 el('subtitle').textContent=payload.ui.subtitle || '';el('subtitle').hidden=!payload.ui.subtitle;
 el('title').textContent=currentConfig.title;
 
 function statistics(){
- const s=summarizeFeatures(visible,payload.ui.aggregation),box=el('stats');box.replaceChildren();
+ const s=summarizeFeatures(visible,payload.ui.aggregation),total=snapshotCounts.get(filters.snapshot)??payload.data.features.length,box=el('stats');box.replaceChildren();
  function card(value,label,wide=false){const n=textNode('div','',wide?'stat wide':'stat');const number=textNode('strong',value);if(value.length>7)number.style.fontSize='20px';if(value.length>12)n.classList.add('wide');n.append(number,textNode('span',label));box.append(n);}
- card(formatMetric(s.count),s.count===payload.data.features.length?(payload.ui.recordLabel || '记录数'):`筛选结果 / 全部 ${formatMetric(payload.data.features.length)}`);
+ card(formatMetric(s.count),s.count===total?(payload.ui.recordLabel || '记录数'):`筛选结果 / 全部 ${formatMetric(total)}`);
  if(hasMetric && payload.ui.aggregation==='none' && s.missing)card(formatMetric(s.missing),'指标缺失');else if(!hasMetric){const count=new Set(visible.map(f=>f.properties.__viz.category).filter(v=>v!=null)).size;if(count>1)card(formatMetric(count),'类别');}
- if(payload.ui.aggregation!=='none')card(formatMetric(s.aggregate),`${s.count===payload.data.features.length?'':'筛选后'}${payload.ui.metricLabel || (payload.ui.aggregation==='sum'?'合计':'均值')}（${currentConfig.unit || '无量纲'}）`);
+ if(payload.ui.aggregation!=='none')card(formatMetric(s.aggregate),`${s.count===total?'':'筛选后'}${payload.ui.metricLabel || (payload.ui.aggregation==='sum'?'合计':'均值')}（${currentConfig.unit || '无量纲'}）`);
  if(hasMetric && payload.ui.aggregation!=='none' && s.missing){const note=textNode('small',`${s.missing} 条指标缺失，未计入统计`);note.style.gridColumn='1/-1';box.append(note);}
  if(el('results-label'))el('results-label').textContent=`记录列表（${s.count}）`;
 }
@@ -112,7 +135,12 @@ function legend(){
   const gradient=textNode('div','','gradient');gradient.style.background=heatLegendGradient(l.heatStops);box.append(gradient);const ticks=textNode('div','','ticks');ticks.append(textNode('span','低相对密度'),textNode('span','高相对密度'));box.append(ticks);
  }
  if(c.effect==='cluster')title('圆内数字 = 记录数，聚合范围随缩放变化');
- if(c.effect==='line')title('颜色区分类别或指标，线宽不表示流量');
+ if(c.effect==='points'&&c.sizeBy==='value')title('点大小随指标变化');
+ if(c.effect==='line'){
+   title(c.widthBy==='value'?'线宽随指标增大':'线宽固定');
+   if(c.widthMaxValue)title('最大线宽对应 '+formatMetric(c.widthMaxValue)+' '+l.unit+' 及以上');
+   if(c.gradient){const swatch=textNode('div','','gradient');swatch.style.background='linear-gradient(90deg,'+c.gradient.join(',')+')';box.append(swatch);title('渐变沿路线从起点指向终点');}
+ }
  if(c.effect==='extrusion')title(`1 ${l.unit} → ${c.heightScale} 米显示高度（非实测楼高）`);
  const scale=l.colorScale;
  if(scale.type==='continuous'){
@@ -120,13 +148,13 @@ function legend(){
  }else if(scale.type!=='constant'){
   for(const entry of scale.entries){const row=textNode('div','','legend-row'),swatch=textNode('i','','swatch');swatch.style.background=entry.color;row.append(swatch,textNode('span',entry.label+(scale.by==='value'?' '+l.unit:'')));box.append(row);}
  }
- if((hasMetric && l.missing && (['bubble','point-color','fill','extrusion'].includes(c.effect)||scale.by==='value')) || scale.missing){const row=textNode('div','','legend-row'),swatch=textNode('i','','swatch');swatch.style.background=scale.missingColor || (theme==='light'?'#64748b':'#94a3b8');row.append(swatch,textNode('span','缺失值（有别于零）'));box.append(row);}
+ if((hasMetric && l.missing && (['bubble','fill','extrusion'].includes(c.effect)||scale.by==='value')) || scale.missing){const row=textNode('div','','legend-row'),swatch=textNode('i','','swatch');swatch.style.background=scale.missingColor || (theme==='light'?'#64748b':'#94a3b8');row.append(swatch,textNode('span','缺失值（有别于零）'));box.append(row);}
  el('map-legend').hidden=box.childElementCount===0;
 }
 function applyFilter(){
  if(!layer)return;
  layer.setSelected([]);visible=payload.data.features.filter(f=>matchesFeature(f,filters));layer.setFilter(f=>matchesFeature(f,filters));status.dataset.filteredCount=String(visible.length);pickVersion++;lastPickKind=null;limit=20;
- el('details').hidden=visible.length>0;el('details').textContent=visible.length?'':'没有匹配结果，请调整筛选条件。';const clear=el('clear-filters');if(clear)clear.hidden=!Object.values(filters).some(Boolean);statistics();renderRecords();
+ el('details').hidden=visible.length>0;el('details').textContent=visible.length?'':'没有匹配结果，请调整筛选条件。';const clear=el('clear-filters');if(clear)clear.hidden=!hasFilters();statistics();renderRecords();
 }
 function busyControls(busy){if(el('category-picker')){el('category-picker').inert=busy;if(busy)el('category-picker').open=false;}for(const c of document.querySelectorAll('#controls input,#controls button,.toolbar button'))c.disabled=busy;}
 async function show(c){
@@ -138,7 +166,7 @@ async function show(c){
  }catch(error){console.error('Visualization setup failed',error);if(request!==showVersion)return;setStatus('新效果加载失败，已保留原效果。请检查数据条件或网络。','error');}
  finally{if(request===showVersion){for(const b of document.querySelectorAll('[data-effect-index]'))b.setAttribute('aria-pressed',String(payload.configs[Number(b.dataset.effectIndex)]===currentConfig));busyControls(false);}}
 }
-function verification(){if(!layer)return;const proof=layer.inspect();el('verification').textContent=JSON.stringify({...proof,basemap:runtime.basemap,basemapState:basemapController?.inspect(),theme,layout:payload.ui.layout,style:runtime.styles[theme],tilesLoaded:map.areTilesLoaded(),effect:currentConfig.effect,filteredCount:visible.length,statistics:summarizeFeatures(visible,payload.ui.aggregation),zoom:map.getZoom(),center:map.getCenter().toArray(),pitch:map.getPitch(),bearing:map.getBearing()});if(proof.registered && basemapController?.inspect().registered && map.areTilesLoaded() && !themeController?.busy && !['error','auth-error'].includes(status.dataset.state))setStatus('地图已就绪','rendered');}
+function verification(){if(!layer)return;const proof=layer.inspect();el('verification').textContent=JSON.stringify({...proof,basemap:runtime.basemap,basemapState:basemapController?.inspect(),theme,layout:payload.ui.layout,style:runtime.styles[theme],tilesLoaded:map.areTilesLoaded(),effect:currentConfig.effect,filteredCount:visible.length,snapshot:filters.snapshot,statistics:summarizeFeatures(visible,payload.ui.aggregation),zoom:map.getZoom(),center:map.getCenter().toArray(),pitch:map.getPitch(),bearing:map.getBearing()});if(proof.registered && basemapController?.inspect().registered && map.areTilesLoaded() && !themeController?.busy && !['error','auth-error'].includes(status.dataset.state))setStatus('地图已就绪','rendered');}
 function viewPadding(){
  const r=document.querySelector('.panel').getBoundingClientRect(),margin=Math.max(45,(currentConfig.maxRadius || 28)*1.35+8);
  return innerWidth<=__COMPACT_WIDTH__?{top:margin,bottom:Math.ceil(innerHeight-r.top)+margin,left:margin,right:margin}:{top:margin,bottom:margin,left:Math.ceil(r.right)+margin,right:!el('map-legend').hidden&&el('map-legend').open?Math.ceil(innerWidth-el('map-legend').getBoundingClientRect().left)+margin:margin};
@@ -147,15 +175,22 @@ function fitView(){const [w,s,e,n]=payload.view.wrappedBounds;map.fitBounds([[w,
 
 function controls(){
  const box=el('controls');
- if(payload.configs.length>1){const group=textNode('div','','effect-tabs');group.setAttribute('role','group');group.setAttribute('aria-label','可视化效果');payload.configs.forEach((c,i)=>{const appearance=c.blendMode==='additive'?(payload.ui.locale==='en'?' · Additive':' · 叠加'):c.glow?(payload.ui.locale==='en'?' · Glow':' · 柔光'):'';const label=c.effect==='fill'?'区域设色':c.effect==='extrusion'?'3D 高度':labels[c.effect]+(c.colorBy==='category'?' · 类别':'')+appearance;const button=textNode('button',label);button.dataset.effectIndex=i;button.setAttribute('aria-pressed',String(i===0));button.onclick=()=>{if(c!==currentConfig)show(c);};group.append(button);});box.append(group);}
+ if(payload.configs.length>1){const group=textNode('div','','effect-tabs');group.setAttribute('role','group');group.setAttribute('aria-label','可视化效果');payload.configs.forEach((c,i)=>{const appearance=c.blendMode==='additive'?(payload.ui.locale==='en'?' · Additive':' · 叠加'):c.glow?(payload.ui.locale==='en'?' · Glow':' · 柔光'):'';const label=c.effect==='fill'?'区域设色':c.effect==='extrusion'?'3D 高度':labels[c.effect]+(c.colorBy==='category'?' · 类别':c.effect==='points'&&c.colorBy==='value'?' · 指标':'')+appearance;const button=textNode('button',label);button.dataset.effectIndex=i;button.setAttribute('aria-pressed',String(i===0));button.onclick=()=>{if(c!==currentConfig)show(c);};group.append(button);});box.append(group);}
  const categories=[...new Set(payload.data.features.map(f=>f.properties.__viz.category).filter(v=>v!=null))];
  if(categories.length>1){const picker=textNode('details','','category-picker');picker.id='category-picker';const summary=textNode('summary','全部类别');summary.setAttribute('aria-label','类别筛选');summary.id='category-summary';const menu=textNode('div','','category-menu');menu.setAttribute('role','group');menu.setAttribute('aria-label','选择类别');
  for(const category of ['',...categories]){const label=textNode('label','','category-option'),input=document.createElement('input');input.type='radio';input.name='map-category';input.value=category;input.checked=category==='';input.onchange=()=>{filters.category=category;summary.textContent=category || '全部类别';picker.open=false;applyFilter();summary.focus();};label.append(input,textNode('span',category || '全部类别'));menu.append(label);}
  picker.append(summary,menu);box.append(picker);picker.addEventListener('keydown',e=>{if(e.key==='Escape'){picker.open=false;summary.focus();}});document.addEventListener('pointerdown',e=>{if(!picker.contains(e.target))picker.open=false;});}
  const search=document.createElement('input');search.type='search';search.placeholder='搜索名称';search.setAttribute('aria-label','搜索名称');search.oninput=()=>{filters.query=search.value;applyFilter();};box.append(search);
+ if(snapshots.length>1){
+   const label=textNode('label','快照时段','snapshot-control'),picker=document.createElement('select');
+   picker.id='snapshot';picker.setAttribute('aria-label','快照时段');
+   for(const value of snapshots){const option=textNode('option',value);option.value=value;picker.append(option);}
+   picker.value=filters.snapshot;picker.onchange=()=>{filters.snapshot=picker.value;applyFilter();};
+   label.append(picker);box.append(label);
+ }
  const days=[...new Set(payload.data.features.map(f=>f.properties.__viz.time?.slice(0,10)).filter(Boolean))].sort();
- if(days.length>1){const range=document.createElement('details');range.style.width='100%';range.append(textNode('summary','日期范围'));const dates=textNode('div','','dates');for(const [key,label] of [['from','开始日期'],['to','结束日期']]){const holder=textNode('label',label),input=document.createElement('input');input.type='date';input.min=days[0];input.max=days.at(-1);input.setAttribute('aria-label',label);input.onchange=()=>{filters[key]=input.value;applyFilter();};holder.append(input);dates.append(holder);}range.append(dates,textNode('small','按来源时间的日历日期筛选；未提供时间的记录不计入日期范围。'));box.append(range);}
- const clear=textNode('button','清空筛选');clear.id='clear-filters';clear.hidden=!Object.values(filters).some(Boolean);clear.onclick=()=>{Object.assign(filters,{category:'',query:'',from:'',to:''});for(const input of box.querySelectorAll('input:not([type=radio])'))input.value='';for(const input of box.querySelectorAll('input[name=map-category]'))input.checked=input.value==='';if(el('category-summary'))el('category-summary').textContent='全部类别';applyFilter();};box.append(clear);
+ if(!snapshots.length&&days.length>1){const range=document.createElement('details');range.style.width='100%';range.append(textNode('summary','日期范围'));const dates=textNode('div','','dates');for(const [key,label] of [['from','开始日期'],['to','结束日期']]){const holder=textNode('label',label),input=document.createElement('input');input.type='date';input.min=days[0];input.max=days.at(-1);input.setAttribute('aria-label',label);input.onchange=()=>{filters[key]=input.value;applyFilter();};holder.append(input);dates.append(holder);}range.append(dates,textNode('small','按来源时间的日历日期筛选；未提供时间的记录不计入日期范围。'));box.append(range);}
+ const clear=textNode('button','清空筛选');clear.id='clear-filters';clear.hidden=!hasFilters();clear.onclick=()=>{Object.assign(filters,{category:'',query:'',from:'',to:''});for(const input of box.querySelectorAll('input:not([type=radio])'))input.value='';for(const input of box.querySelectorAll('input[name=map-category]'))input.checked=input.value==='';if(el('category-summary'))el('category-summary').textContent='全部类别';applyFilter();};box.append(clear);
  el('reset').disabled=false;el('reset').onclick=fitView;
  if(payload.appearance.themeSwitcher){const group=el('theme-controls');group.className='theme-options';group.setAttribute('role','group');group.setAttribute('aria-label','地图主题');for(const [value,label] of [['dark','深色'],['light','浅色']]){const b=textNode('button',label);b.dataset.theme=value;b.setAttribute('aria-pressed',String(value===theme));b.onclick=async()=>{if(value===theme || !themeController || themeController.busy)return;try{await themeController.change(value);}catch{}finally{busyControls(false);verification();}};group.append(b);}}
 }
@@ -178,11 +213,16 @@ async function start(){
  if(runtime.requiresKey && !payload.token){setStatus('待接入：未提供 Mapbox 浏览器 Token。请通过已授权配置重新生成 HTML。','pending-key');return;}
  try{setStatus('正在加载地图服务…','loading');const css=document.createElement('link');css.rel='stylesheet';css.href=runtime.css;document.head.append(css);
   for(const url of [runtime.js,...(runtime.supplements??[])])await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;const timer=setTimeout(()=>reject(Error('SDK timeout')),20000);s.onload=()=>{clearTimeout(timer);resolve();};s.onerror=()=>{clearTimeout(timer);reject(Error('SDK failed'));};document.head.append(s);});
-  const sdk=window[runtime.global];map=new sdk.Map({container:'map',...(runtime.requiresKey?{accessToken:payload.token}:{}),style:runtime.style,center:payload.view.center,zoom:5,fadeDuration:payload.configs.some(c=>c.effect==='cluster')?0:300,attributionControl:runtime.provider==='maplibre'?{compact:true}:true});map.addControl(new sdk.NavigationControl(),'top-right');
-  if(runtime.provider==='maplibre'){const collapseAttribution=()=>{const attribution=map.getContainer().querySelector('details.maplibregl-ctrl-attrib');if(attribution){attribution.open=false;attribution.classList.remove('maplibregl-compact-show');}};collapseAttribution();map.on('load',()=>requestAnimationFrame(collapseAttribution));}
+  if(payload.basemap.style){
+    runtime.style=createMapStyle(payload.basemap,{provider:runtime.provider,theme});
+    runtime.styles={dark:runtime.style,light:runtime.style};
+  }
+  const sdk=window[runtime.global];map=new sdk.Map({container:'map',...(runtime.requiresKey?{accessToken:payload.token}:{}),style:runtime.style,center:payload.view.center,zoom:5,fadeDuration:payload.configs.some(c=>c.effect==='cluster')?0:300,attributionControl:runtime.provider==='maplibre'&&payload.basemap.style!=='satellite'?{compact:true}:true});map.addControl(new sdk.NavigationControl(),'top-right');
+  bindBasemapResources(map,runtime.provider,payload.basemap,sdk);
+  if(runtime.provider==='maplibre'&&payload.basemap.style!=='satellite'){const collapseAttribution=()=>{const attribution=map.getContainer().querySelector('details.maplibregl-ctrl-attrib');if(attribution){attribution.open=false;attribution.classList.remove('maplibregl-compact-show');}};collapseAttribution();map.on('load',()=>requestAnimationFrame(collapseAttribution));}
   const advice=runtime.requiresKey?'网络、Token 权限与来源限制':payload.basemap.type==='vector'?'网络及底图服务':'网络、瓦片来源、CORS 与缩放覆盖范围';const timer=setTimeout(()=>setStatus('地图尚未就绪，请检查'+advice+'。','pending-map'),30000);
   map.on('error',event=>{if(themeController?.busy)return;clearTimeout(timer);const auth=[401,403].includes(event.error?.status);setStatus(auth?'地图鉴权失败，请检查 Token 权限与来源限制。':'地图资源请求失败，请检查'+advice+'。',auth?'auth-error':'resource-error');});switcher=createVizSwitcher(map,payload.data,{provider:runtime.provider,onPick:pick});map.on('idle',verification);
-  map.on('load',async()=>{try{basemapController=applyBasemap(map,payload.basemap,{provider:runtime.provider,theme});await basemapController.ready;await waitForBasemapStyle(map);await show(currentConfig);if(!layer){clearTimeout(timer);return;}themeController=createThemeController(map,{styles:runtime.styles,initial:theme,isReady:()=>!!layer?.inspect().registered&&!!basemapController?.inspect().registered,applyTheme:next=>{basemapController?.destroy();basemapController=applyBasemap(map,{...payload.basemap,styleUrl:runtime.styles[next]},{provider:runtime.provider,theme:next});layer.setTheme(next);},onState:themeState});controls();fitView();map.once('idle',()=>clearTimeout(timer));}catch{clearTimeout(timer);setStatus('底图或数据层配置未通过检查，请核对资源来源、指标与几何类型。','error');}});
+  map.on('load',async()=>{try{basemapController=applyBasemap(map,payload.basemap,{provider:runtime.provider,theme});await basemapController.ready;await waitForBasemapStyle(map);await show(currentConfig);if(!layer){clearTimeout(timer);return;}themeController=createThemeController(map,{styles:runtime.styles,initial:theme,isReady:()=>!!layer?.inspect().registered&&!!basemapController?.inspect().registered,applyTheme:next=>{if(!payload.basemap.style){basemapController?.destroy();basemapController=applyBasemap(map,{...payload.basemap,styleUrl:runtime.styles[next]},{provider:runtime.provider,theme:next});}layer.setTheme(next);},onState:themeState});controls();fitView();map.once('idle',()=>clearTimeout(timer));}catch{clearTimeout(timer);setStatus('底图或数据层配置未通过检查，请核对资源来源、指标与几何类型。','error');}});
  }catch{setStatus(runtime.label+' SDK 未能加载，请检查网络和浏览器环境。','error');}
 }
 el('retry').onclick=()=>location.reload();

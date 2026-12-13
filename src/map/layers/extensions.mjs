@@ -16,14 +16,12 @@ export function mountExtensionLayer({
   const classes = {
     amap: {
       points: 'PointLayer',
-      'point-color': 'PointLayer',
       line: 'LineLayer',
       fill: 'PolygonLayer',
       heatmap: 'HeatMapLayer',
     },
     baidu: {
       points: 'PointLayer',
-      'point-color': 'PointLayer',
       line: 'SimpleLineLayer',
       fill: 'PolygonLayer',
       heatmap: 'HeatmapLayer',
@@ -31,9 +29,7 @@ export function mountExtensionLayer({
   };
   const className = classes[provider]?.[spec.effect];
   if (!className)
-    throw Error(
-      'This official-extension recipe supports points, point-color, line, fill and count heatmap only.'
-    );
+    throw Error('This official-extension recipe supports points, line, fill and count heatmap only.');
   if (!SDK?.[className])
     throw Error('Required official extension class is unavailable; verify the loaded SDK version.');
   if (
@@ -141,7 +137,7 @@ export function mountExtensionLayer({
         provider === 'amap'
           ? { loca: container, opacity: 0.85, acceptLight: false }
           : {
-              enablePicked: ['points', 'point-color', 'fill'].includes(spec.effect),
+              enablePicked: ['points', 'fill'].includes(spec.effect),
               onClick: (e) => picked(e.dataItem),
             };
       const layer = new SDK[className](options),
@@ -218,8 +214,7 @@ export function mountExtensionLayer({
       if (disposed || spec.effect === 'heatmap') return;
       for (const item of mounted) {
         if (provider === 'amap') picked(item.layer.queryFeature(pixel));
-        else if (['points', 'point-color', 'fill'].includes(spec.effect))
-          picked(item.layer.pick(...pixel)?.dataItem);
+        else if (['points', 'fill'].includes(spec.effect)) picked(item.layer.pick(...pixel)?.dataItem);
       }
     },
     destroy() {

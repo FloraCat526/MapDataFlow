@@ -1,17 +1,22 @@
-"""Validate explicitly supplied imagery and DEM resources before HTML generation."""
+"""Resolve named styles and validate custom imagery and DEM sources before HTML generation."""
 
+import json
 import math
 import re
 from urllib.parse import parse_qs, urlsplit
 
 from mapdataflow.errors import BuildError
+from mapdataflow.paths import SRC
+from mapdataflow.providers import CATALOG
+
+_DOTS = json.loads((SRC / 'shared/map-dots.json').read_text(encoding='utf-8'))
 
 
 def _fail(message):
     raise BuildError(
         'BASEMAP_CONFIG',
         message,
-        'Use vector, explicit HTTPS XYZ imagery with attribution, or an RGB DEM source for terrain. OpenFreeMap is a vector basemap.',
+        'Use a named style, attributed HTTPS imagery, or a terrain source. OpenFreeMap is a vector basemap.',
     )
 
 
@@ -23,7 +28,11 @@ def _url(value, *, mapbox=False, tiles=False):
         if not re.fullmatch(r'mapbox://(?:styles/[\w.-]+/[\w.-]+|mapbox\.[\w.-]+)', value):
             _fail('Invalid Mapbox resource URL.')
     elif (
-        parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.fragment
+        parsed.scheme != 'https'
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.fragment
     ):
         _fail('Basemap URLs require HTTPS and must not contain credentials or fragments.')
     if tiles and any(marker not in value for marker in ('{z}', '{x}', '{y}')):
@@ -42,7 +51,7 @@ def _attribution(value):
         return match.group(2)
 
     text = re.sub(pattern, link, value)
-    if '<' in text or '>' in text or re.search(r'&(?:lt|gt|#0*6[02]|#x0*3[ce]);', text, re.I):
+    if '<' in text or '>' in text or re.search(r'&(?:lt|gt|#0*6[02]|#x0*3[ce]);', text, re.IGNORECASE):
         _fail('Attribution supports text and HTTPS links only.')
     return value
 
@@ -111,6 +120,41 @@ def _source(source, *, terrain=False, provider='maplibre'):
     return result
 
 
+def _dot_options(raw):
+    def color(value):
+        return isinstance(value, str) and re.fullmatch(r'#[a-fA-F0-9]{6}', value)
+
+    if not isinstance(raw, dict) or set(raw) - {'preset'} - set(_DOTS['presets']['classic']):
+        _fail('basemap.dots must be an object containing only supported dot options.')
+    preset = raw.get('preset', 'classic')
+    if not isinstance(preset, str) or preset not in _DOTS['presets']:
+        _fail('Invalid dots.preset.')
+    result = {'preset': preset, **_DOTS['presets'][preset], **raw}
+    if result['shape'] not in _DOTS['shapes'] or result['layout'] not in _DOTS['layouts']:
+        _fail('Invalid dots.shape or dots.layout.')
+    for key, (low, high) in _DOTS['ranges'].items():
+        value = result[key]
+        if type(value) not in (int, float) or not low <= value <= high:
+            _fail(f'dots.{key} must be between {low} and {high}.')
+    if int(result['spacing']) != result['spacing']:
+        _fail('dots.spacing must be an integer.')
+    if 'spacing' not in raw and result['size'] > result['spacing']:
+        result['spacing'] = math.ceil(result['size'] * 1.5)
+    if result['size'] > result['spacing']:
+        _fail('dots.size must not exceed dots.spacing.')
+    if 'backgroundColor' in raw and 'landColor' not in raw:
+        result['landColor'] = result['backgroundColor']
+    result.setdefault('landColor', result['backgroundColor'])
+    if not all(color(result[key]) for key in ('backgroundColor', 'landColor')):
+        _fail('dots.backgroundColor and dots.landColor must be #RRGGBB.')
+    paint = result['color']
+    if isinstance(paint, list) and 2 <= len(paint) <= 8 and all(color(c) for c in paint):
+        result['color'] = list(paint)
+    elif not color(paint):
+        _fail('dots.color must be #RRGGBB or two to eight such colors.')
+    return result
+
+
 def normalize_basemap(config=None, *, provider='maplibre', theme='dark'):
     """Return the complete browser-ready basemap configuration; never discover keys."""
     if provider not in ('maplibre', 'mapbox', 'maptiler') or theme not in ('dark', 'light'):
@@ -120,12 +164,16 @@ def normalize_basemap(config=None, *, provider='maplibre', theme='dark'):
     if not isinstance(config, dict) or set(config) - {
         'type',
         'styleUrl',
+        'style',
+        'dots',
+        'backgroundColor',
         'imagery',
         'terrain',
         'showHillshade',
     }:
         _fail('basemap contains an unknown field or is not an object.')
-    kind = config.get('type', 'vector')
+    style_type = 'imagery' if config.get('style') == 'satellite' else 'vector'
+    kind = config.get('type', style_type)
     if kind not in ('vector', 'imagery', 'terrain'):
         _fail('basemap.type must be vector, imagery, or terrain.')
     if kind == 'vector' and any(key in config for key in ('imagery', 'terrain', 'showHillshade')):
@@ -134,6 +182,31 @@ def normalize_basemap(config=None, *, provider='maplibre', theme='dark'):
         _fail('Use type terrain to combine imagery and elevation.')
     if 'showHillshade' in config and not isinstance(config['showHillshade'], bool):
         _fail('showHillshade must be boolean.')
+    if 'dots' in config and config.get('style') != 'dots':
+        _fail('basemap.dots requires style dots.')
+    if 'backgroundColor' in config and config.get('style') != 'solid':
+        _fail('backgroundColor is reserved for solid.')
+    if 'style' in config:
+        name = config['style']
+        if (
+            provider == 'maptiler'
+            or name not in CATALOG['map']['providers'][provider]['styles']
+            or kind != style_type
+            or 'styleUrl' in config
+            or 'imagery' in config
+        ):
+            _fail(
+                'Use a named basemap style by itself. For a custom source, omit style and set type and the source.'
+            )
+        preset = {'type': kind, 'style': name}
+        if name == 'dots':
+            preset['dots'] = _dot_options(config.get('dots', {}))
+        if name == 'solid':
+            color = config.get('backgroundColor', '#0b1220' if theme == 'dark' else '#f7f8fa')
+            if not isinstance(color, str) or not re.fullmatch(r'#[a-fA-F0-9]{6}', color):
+                _fail('backgroundColor must be #RRGGBB.')
+            preset['backgroundColor'] = color
+        return preset
     style = config.get('styleUrl')
     if style is None:
         if provider == 'maptiler':

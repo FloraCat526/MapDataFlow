@@ -72,6 +72,13 @@ function legendFor(legend) {
     target.textContent = textFor('密度按记录数计算', 'Density by record count');
     return;
   }
+  if(page.spec.effect==='bubble'||page.spec.sizeBy==='value'||page.spec.widthBy==='value'){
+    const size=document.createElement('span');
+    const mode=page.spec.effect==='bubble'?(english?'Bubble area':'气泡面积'):page.spec.widthBy==='value'?(english?'Line width':'线宽'):(english?'Point size':'点大小');
+    const measured=page.spec.sizeMode==='absolute'?(english?'absolute value':'绝对值'):(english?'value':'指标');
+    size.textContent=mode+' · '+measured+'   0 – '+legend.maximum+' '+page.spec.unit+(page.spec.widthMaxValue?(english?' and above':' 及以上'):'');
+    target.append(size);
+  }
   for (const entry of legend?.entries || []) {
     const item = document.createElement('span');
     const dot = document.createElement('i');

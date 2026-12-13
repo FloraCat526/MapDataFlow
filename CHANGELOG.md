@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Expose eight map presets under `basemap.style` and preserve explicit basemaps when switching UI themes. Use `satellite` for EOxCloudless 2016 on MapLibre or Mapbox Satellite on Mapbox. Choose `dots` for a land pattern sampled from the provider’s water features.
+- Customize map dots through `basemap.dots` and adjust them in place with `setDots()`. Choose a classic, pixel, white or glow preset and override shape, size, spacing, layout, colors, opacity and glow.
+- Consolidate scatter color modes under `points` and `colorBy`. Migrate categorical and numeric scatter requests to `colorBy: "category"` and `colorBy: "value"`.
+- Support 16 map layers with MapLibre and Mapbox, including columns, density surfaces, square bins, directional flow and timestamped tracks. Add snapshot selection, size and width mapping, and native bubble symbols.
+
 - Add the `atlas-stars` relief style and optional Chinese and English place names. Use `labels` to select countries, cities or both, and `setLabels` to change them without rebuilding data layers.
 - Expose nine globe layers on six globe styles. Use `effectLabels` in the globe provider catalog for display names. Counts, sums, means and extrema in H3 cells use `hexagon` (蜂窝热力柱).
 - Use `column` with an explicit `valueField` for narrow event markers. Configure peaks on `heat-surface` with `threshold`, `heightScale` and `sharpness`. See the [globe guide](references/globe-components.md).

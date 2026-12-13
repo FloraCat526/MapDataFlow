@@ -1,4 +1,5 @@
-import { normalizeBasemap } from '../shared/basemap.mjs';
+import { bindBasemapResources } from '../shared/map-styles.mjs';
+import { applyBasemap, createMapStyle, normalizeBasemap } from '../shared/basemap.mjs';
 import { createNativeMap } from './native-map.mjs';
 import { mountBrowserMap } from './map-view.mjs';
 import { loadProviderScript, providerAsset } from './sdk.mjs';
@@ -49,8 +50,8 @@ async function loadGL(provider, config) {
   return SDK;
 }
 
-function glView({ provider, config, theme, SDK, container, initial }) {
-  const style = config.style ?? normalizeBasemap({}, { provider, theme }).styleUrl;
+function glView({ provider, config, theme, SDK, container, initial, basemap, cleanups }) {
+  const style = config.style ?? createMapStyle(basemap, { provider, theme });
   const map = new SDK.Map({
     container,
     style,
@@ -62,6 +63,8 @@ function glView({ provider, config, theme, SDK, container, initial }) {
     touchPitch: false,
     ...(provider === 'mapbox' ? { accessToken: config.token, projection: 'mercator' } : {}),
   });
+  bindBasemapResources(map, provider, basemap, SDK);
+  let controller;
   return {
     map,
     ready: 'load',
@@ -70,6 +73,13 @@ function glView({ provider, config, theme, SDK, container, initial }) {
     events: ['move', 'zoom', 'resize', 'moveend', 'zoomend', 'render'],
     project: (point) => map.project(point),
     move: (next) => map.jumpTo(next),
+    async afterLoad() {
+      if (!basemap?.imagery && !basemap?.terrain && basemap?.style !== 'dots') return;
+      controller = applyBasemap(map, basemap, { provider, theme });
+      cleanups.push(() => controller.destroy());
+      await controller.ready;
+    },
+    ...(basemap.dots && { setDots: (options) => controller.setDots(options) }),
     start() {
       map.touchZoomRotate?.disableRotation?.();
       map.keyboard?.disableRotation?.();
@@ -78,8 +88,21 @@ function glView({ provider, config, theme, SDK, container, initial }) {
 }
 
 export function createProviderMap(host, options = {}) {
-  const { provider = 'maplibre' } = options;
-  return provider === 'maplibre' || provider === 'mapbox'
-    ? mountBrowserMap(host, { ...options, provider }, loadGL, glView)
-    : createNativeMap(host, options);
+  const { provider = 'maplibre', basemap, config = {} } = options;
+  if (provider !== 'maplibre' && provider !== 'mapbox') {
+    if (
+      basemap !== undefined &&
+      (!basemap ||
+        typeof basemap !== 'object' ||
+        Array.isArray(basemap) ||
+        Object.keys(basemap).some((key) => key !== 'type') ||
+        (basemap.type ?? 'vector') !== 'vector')
+    )
+      throw Error('This provider requires its own vector basemap');
+    return createNativeMap(host, options);
+  }
+  if (config.style != null && basemap != null) throw Error('Choose basemap or config.style, not both');
+  const theme = options.theme ?? (['light', 'minimal'].includes(basemap?.style) ? 'light' : 'dark');
+  const normalized = normalizeBasemap(basemap, { provider, theme });
+  return mountBrowserMap(host, { ...options, provider, theme, basemap: normalized }, loadGL, glView);
 }

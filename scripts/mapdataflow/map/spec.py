@@ -4,6 +4,7 @@ import math
 import re
 
 from mapdataflow.errors import BuildError
+from mapdataflow.map.options import OPTIONS
 
 
 def finite(v):
@@ -18,19 +19,19 @@ def validate_color(spec, features):
             'Use constant color, categorical domain/colors, continuous numeric stops/colors, or ordered breaks with one extra color; colors are #RRGGBB.',
         )
 
-    by = spec.get(
-        'colorBy', 'value' if spec['effect'] in {'point-color', 'bubble', 'fill', 'extrusion'} else 'constant'
-    )
+    by = spec.get('colorBy', 'value' if spec['effect'] in {'bubble', 'fill', 'extrusion'} else 'constant')
     if by not in {'constant', 'category', 'value'}:
         fail()
     if spec['effect'] == 'heatmap' and by != 'constant':
         fail()
-    if spec['effect'] == 'point-color' and by != 'value':
-        fail()
     for key in ('color', 'missingColor'):
-        if key in spec and (not isinstance(spec[key], str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', spec[key])):
+        if key in spec and (
+            not isinstance(spec[key], str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', spec[key])
+        ):
             fail()
-    values = [f['properties']['__viz']['value'] for f in features if finite(f['properties']['__viz']['value'])]
+    values = [
+        f['properties']['__viz']['value'] for f in features if finite(f['properties']['__viz']['value'])
+    ]
     if spec['effect'] == 'bubble' and any(v < 0 for v in values) and by != 'value':
         fail()
     scale = spec.get('colorScale', {})
@@ -95,30 +96,39 @@ def validate_color(spec, features):
 
 
 POINT_KEYS = {'pointRadius', 'opacity', 'glow', 'glowRadius', 'glowIntensity', 'blendMode'}
-EFFECT_KEYS = {
-    'title',
-    'description',
-    'sourceLabel',
-    'effect',
-    'unit',
-    'weight',
-    'sizeMode',
-    'heightScale',
-    'colorBy',
-    'colorScale',
-    'color',
-    'missingColor',
-    'maxRadius',
-    'heatRadius',
-    'heatIntensity',
-    'bubbleEntrance',
-    'lineWidth',
-    'outlineMode',
-} | POINT_KEYS
+EFFECT_KEYS = (
+    {
+        'title',
+        'description',
+        'sourceLabel',
+        'effect',
+        'unit',
+        'weight',
+        'sizeMode',
+        'heightScale',
+        'colorBy',
+        'colorScale',
+        'color',
+        'missingColor',
+        'maxRadius',
+        'heatRadius',
+        'heatIntensity',
+        'bubbleEntrance',
+        'lineWidth',
+        'outlineMode',
+    }
+    | POINT_KEYS
+    | {
+        key
+        for name in ('points', 'cluster', 'bubble', 'line', 'heatmap', 'fill', 'extrusion')
+        for key in OPTIONS[name]
+    }
+)
 SPEC_KEYS = EFFECT_KEYS | {
     'provider',
     'theme',
     'themeSwitcher',
+    'snapshotField',
     'layout',
     'compactWidth',
     'collapseInFrame',
@@ -167,11 +177,11 @@ def validate_point_style(spec):
     present = POINT_KEYS.intersection(spec)
     if not present:
         return
-    if spec.get('effect') not in {'points', 'category-points', 'point-color'}:
+    if spec.get('effect') != 'points':
         raise BuildError(
             'POINT_APPEARANCE',
             'Point appearance options require a scatter-point effect.',
-            'Use points, category-points or point-color; other components do not accept these fields.',
+            'Use effect points with a colorBy mode.',
         )
     for key in ('pointRadius', 'glowRadius'):
         if key in spec and (not finite(spec[key]) or not 0 < spec[key] <= 100):

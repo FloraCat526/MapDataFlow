@@ -2,7 +2,7 @@
 
 本页适用于 Mapbox GL JS 3.x。固定项目实际使用的 JS 和 CSS 版本，并按该版本核对接口。常用原生层的代码入口见[配方说明](../gl-layers.md)。
 
-通过 `basemap` 选择授权卫星影像与官方 Terrain-DEM 地形，参数与生命周期见[底图配置](../basemaps.md)。镜头、章节、路线揭示和可选视频输出见[场景叙事目标](../scene-narrative.md)。分别验证 Token 权限和视频输出。
+设置 `basemap.style` 为 `satellite` 加载 [Mapbox Satellite](https://docs.mapbox.com/map-styles/reference/satellite/)，为 `dots` 时根据 Mapbox Streets v8 的水域轮廓判定点中心是否位于陆地。通过 `basemap.dots` 配置点形、大小、排列及配色。两种风格沿用 Mapbox 的浏览器 Token。自定义影像与官方 Terrain-DEM 的参数见[底图配置](../basemaps.md)。镜头、章节、路线揭示和可选视频输出见[场景叙事目标](../scene-narrative.md)。分别验证 Token 权限和视频输出。
 
 ## 能力与数据匹配
 

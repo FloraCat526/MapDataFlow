@@ -84,9 +84,9 @@ python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson -
 
 ## 地图参数与图商选择
 
-所有地图效果都通过 `build_visual_html.py` 生成。Mapbox 请显式选择 `--provider mapbox`，配置使用 `token`。矢量底图缺少浏览器 Token 时生成待授权页面。只有 `--token-env` 未明确选择图商时返回 `PROVIDER_REQUIRED`。参数细节见[Mapbox 图层实现](gl-layers.md)。
+所有地图效果都通过 `build_visual_html.py` 生成。Mapbox 请显式选择 `--provider mapbox`，配置使用 `token`。矢量底图缺少浏览器 Token 时生成待授权页面。只有 `--token-env` 未明确选择图商时返回 `PROVIDER_REQUIRED`。参数见[常用图层](gl-layers.md)和[动效及三维图层](map-effects.md)。使用 `basemap.style` 选预设，`theme` 控制界面。普通页面可用 `snapshotField` 逐期查看多次观测。
 
-MapLibre 和 Mapbox 的普通地图可在 `alternatives` 中列出备选效果。主效果和备选项都使用同一套组件标识。例如，在带类别的点数据上使用 `{"effect":"points","title":"门店","description":"每个点代表一家门店。","alternatives":[{"effect":"category-points"}]}` 可切换统一颜色和分类颜色。
+MapLibre 和 Mapbox 的普通地图可在 `alternatives` 中列出备选效果。主效果和备选项都使用同一套组件标识。例如，在带类别的点数据上使用 `{"effect":"points","title":"门店","description":"每个点代表一家门店。","alternatives":[{"effect":"points","colorBy":"category"}]}` 可切换统一颜色和分类颜色。
 
 底图配置可写入地图 spec 的 `basemap`，也可通过 `--basemap FILE` 传入独立 JSON 文件，二者选一。默认保护已存在的文件。明确需要重建同一页面时使用 `--overwrite`，生成器会先写好新页面，再替换已有页面。不得把输出指向数据、配置、场景引用的本地资源或符号链接。
 

@@ -15,13 +15,10 @@ export function effectExplanation(c) {
         : '按非负指标加权，表示相对贡献密度；不能从颜色直接读取精确数值。';
     case 'cluster':
       return '圆内数字是位置记录数；随缩放重新聚合，点击查看原始成员。';
-    case 'category-points':
-      return '等大点表示位置，颜色区分类别。';
     case 'points':
-    case 'point-color':
-      return `等大点表示位置，${c.effect === 'points' && !c.colorBy ? '颜色不表达大小。' : color}`;
+      return `${c.sizeBy === 'value' ? '点大小随指标变化' : '等大点表示位置'}，${!c.colorBy ? '颜色不表达大小。' : color}`;
     case 'line':
-      return '按输入几何绘制线路；固定线宽不表达流量，不推断方向或实时位置。';
+      return c.widthBy === 'value' ? '线宽随指标增大。' : '线路按输入几何绘制，线宽固定。';
     case 'fill':
       return c.colorBy === 'constant' ? '展示区域范围，填充颜色不表达数值大小。' : `区域设色。${color}`;
     case 'extrusion':
