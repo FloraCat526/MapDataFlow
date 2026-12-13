@@ -1,0 +1,131 @@
+{
+  "default": "globe-flights",
+  "categories": [
+    {"id": "map", "label": "地图可视化", "heading": "地图案例", "cases": ["cities", "taxis", "storms", "housing", "flights", "quakes", "highways"]},
+    {"id": "globe", "label": "地球可视化", "heading": "地球案例", "cases": ["globe-flights", "globe-lights", "globe-countries", "globe-cities", "globe-nobel"]},
+    {"id": "scene", "label": "场景叙事", "heading": "叙事案例", "cases": ["mountain-flyover", "travel-itinerary", "story-timeline"]}
+  ],
+  "topics": {
+    "lights": {
+      "source": "NASA Earth Observatory · Black Marble 2016 · Suomi NPP / VIIRS",
+      "data": "night-lights.json",
+      "fields": "全球栅格宽高、按影像灰度分组的像元索引。每个位置取原始像元中心。",
+      "summary": "从 2016 年 3 公里分辨率的全球夜光合成图提取 100,957 个采样点。亮度由原始灰度表示，不对应人口、能耗或实际辐亮度。",
+      "views": {
+        "globe-lights": {"title": "地球上的星光", "layers": "深蓝地球 · 星光散点", "prompt": "在深蓝色地球上绘制 NASA Black Marble 2016 的全部夜光采样点，初始视角对准东亚。用暖金色微光散点表现亮度，保留暗区，对最亮的光点加轻微闪烁和经纬度提示。固定显示国家名，不提供地名切换选项。隐藏经纬网和行政边界。"}
+      }
+    },
+    "cyclones": {
+      "source": "NOAA IBTrACS v04r01 · JMA · 2023 至 2025 年",
+      "data": "storms.json",
+      "fields": "气旋编号、名称、季、逐点经纬度、UTC 时间、10 分钟平均持续风速（节）、路径断点",
+      "summary": "西北太平洋三个风季的 70 个热带气旋中，有 36 个达到台风级。只展示达到热带风暴及以上强度的时段。",
+      "views": {
+        "storms": {"title": "西太平洋风暴路径", "layers": "科技蓝地图 · 风速分段线、流动线与轨迹回放", "prompt": "用 JMA 报告绘制热带气旋的路径，每段按起点风速编码颜色和宽度。遇到 breaks 断开，不跨越缺测或降级时段。总览用流光表示方向，选择单条路径后按 UTC 时间插值回放，提供暂停和拖动进度。"}
+      }
+    },
+    "urban": {
+      "source": "Natural Earth · Populated Places 5.1.2 · 历史估计",
+      "data": "urban.geojson",
+      "fields": "城市聚集区名、代表点经纬度、1950 / 1975 / 2000 年人口（人）",
+      "summary": "589 个固定样本中，人口达到百万的城市聚集区从 1950 年的 78 个增至 2000 年的 378 个。样本只覆盖三期均有记录的地点。",
+      "views": {
+        "cities": {"title": "百万城市的半个世纪", "layers": "六边形点阵底图 · 发光散点与呼吸点", "prompt": "在深蓝点阵世界地图上绘制 589 个城市聚集区。以固定的蓝色渐变和光点大小表示人口，千万级城市加呼吸光圈。切换 1950、1975、2000 年，同步更新百万和千万级城市数量及人口前三名。点选城市对比三期人口。"},
+        "globe-cities": {"title": "城市人口的峰峦", "layers": "自然色卫星地球 · 三维起伏热力图", "prompt": "地球以南亚和东亚为中心，使用自然色卫星影像、深蓝海洋和淡蓝色大气光晕。按城市聚集区人口加权生成球面热力，带宽 1.26°。热力峰从蓝色、亮青色过渡到黄色、橙色和红色，入场时逐渐升起。保留 1950、1975、2000 三个年份按钮，切换年份时更新热力图和达到百万人口的样本数量。固定显示城市名，隐藏地名切换、回到主视角和暂停动画控件。"}
+      }
+    },
+    "changi": {
+      "source": "OpenFlights · 2014 年 6 月历史航线",
+      "data": "flights.json",
+      "fields": "起降机场经纬度、机场 ID、三字码、目的地所在洲",
+      "summary": "从樟宜机场直连的 125 个机场中，102 个在亚洲。每个目的地机场只统计一次。",
+      "views": {
+        "globe-flights": {"title": "从樟宜飞往世界", "layers": "点阵地球 · 飞线图", "prompt": "在点阵地球上展示从樟宜机场出发的直飞连接，默认显示城市名。按目的地机场 ID 去重，按洲着色，流光从起点飞向终点，显示发光端点和可筛选的洲别图例。"},
+        "flights": {"title": "樟宜机场直飞航线", "layers": "深色地图 · 飞线图", "prompt": "在深色平面地图上绘制从樟宜机场出发的直飞连接。按目的地机场 ID 去重，按洲着色并支持筛选。点选目的地显示机场、城市和三字码。"}
+      }
+    },
+    "taxi": {
+      "source": "LTA · data.gov.sg · 2026 年 9 月 10 日",
+      "data": "taxis.json",
+      "fields": "经纬度、快照时段、采样时间",
+      "summary": "比较早、中、晚三个时段的可用出租车位置。每个时段独立统计，数据不包含车辆轨迹。",
+      "views": {
+        "taxis": {"title": "新加坡的出租车", "layers": "科技蓝 · 发光散点与热力图", "prompt": "展示新加坡可用出租车的三个快照。按当地时间 08、14、20 时分别筛选，切换发光散点和热力图时保留地图范围与时段。共用一套热力色阶，不连接单车轨迹。"}
+      }
+    },
+    "housing": {
+      "source": "URA · data.gov.sg · 2022 年第四季度",
+      "data": "housing.geojson",
+      "fields": "250 米网格边界、住宅类型、住宅套数",
+      "summary": "1,988 个网格记录了 458,975 套私人住宅。颜色和拉伸高度都表示套数。",
+      "views": {
+        "housing": {"title": "新加坡私人住宅分布", "layers": "区域设色 · 三维区域拉伸", "prompt": "按 250 米网格统计新加坡私人住宅套数，用区域设色与三维拉伸对照展示。支持住宅类型筛选，标明高度代表住宅套数。"}
+      }
+    },
+    "italy": {
+      "source": "INGV / ISIDe · 2025 年历史快照",
+      "data": "quakes.json",
+      "fields": "事件编号、震中经纬度、震级、深度、时间",
+      "summary": "观察意大利及周边的 190 个地震事件，切换底图对照震中的地理位置。",
+      "views": {
+        "quakes": {"title": "意大利周边的震中", "layers": "卫星与深色底图 · 呼吸点", "prompt": "在意大利及周边的地图上用呼吸点突出震中，按原始震级着色。提供卫星和深色底图切换，区分事件和影像的日期。"}
+      }
+    },
+    "roads": {
+      "source": "NHTSA · vis.gl 示例数据 · 1990 至 2015 年",
+      "data": "highways.json",
+      "extraData": "accidents.csv",
+      "fields": "道路几何、州、道路类型与编号、里程、年份、死亡人数",
+      "summary": "观察美国公路沿线的历史事故指标。切换年份时沿用相同色阶和线宽范围。",
+      "views": {
+        "highways": {"title": "美国公路历史事故", "layers": "深色地图 · 线图", "prompt": "按州、道路类型与编号关联道路几何和分年事故表。以每千英里死亡人数控制线色或线宽，允许按年份切换，保留缺失值。"}
+      }
+    },
+    "nobel": {
+      "source": "Nobel Prize Outreach · Nobel Prize API 2.1 · 1901 至 2026 年",
+      "data": "nobel-birthplaces.geojson",
+      "fields": "出生地名称和坐标、获奖者编号与姓名、奖项类别及获奖年份",
+      "summary": "以获奖者的出生地为准，含经济学奖。1,000 位个人获奖者中，974 位有可用坐标，分布在 646 个地点。其余 26 位仅计入统计。多次获奖者在同一筛选范围内只计一次。",
+      "views": {
+        "globe-nobel": {"title": "全球诺贝尔奖得主分布图", "tone": "light", "layers": "浅蓝浮雕地球 · 分级散点 · 金色扩散波纹", "prompt": "在浅蓝色浮雕地球上按出生地展示 1901 至 2026 年诺贝尔奖个人得主，含经济学奖。加入淡色经纬网，显示当前奖项对应的出生城市名，隐藏地名切换、回到主视角和暂停动画控件。按获奖者编号去重，同一坐标合并，缺少出生地坐标的记录单列。蓝色圆点表示 1 人或 2 至 9 人，10 人及以上的出生地用金色脉冲点标出，波纹由内向外扩散。支持按奖项筛选，点选出生地显示获奖者、年份及奖项。"}
+      }
+    },
+    "population": {
+      "source": "WorldPop · 南安普顿大学 · 2024 年人口估算（R2025A v1） / 世界银行 WDI · Natural Earth",
+      "data": "population-grid.json",
+      "extraData": "globe-countries.geojson",
+      "fields": "每个网格内人口加权中心的经度、纬度和网格估算人口。另附国家和地区边界与人口总量。",
+      "summary": "热力柱展示 WorldPop 2024 年人口分布。每格跨度为经纬度各 0.5°，不同纬度的网格面积不同。点选陆地可查世界银行的国家和地区人口总量。",
+      "views": {
+        "globe-countries": {"title": "全球人口分布", "layers": "深蓝卫星地球 · 人口热力柱", "prompt": "在深蓝色地球上展示 2024 年全球人口分布。在各网格的人口加权中心绘制细长的径向热力柱。低值为浅黄色短柱，高值渐变为橙红色长柱，突出人口聚集区的峰值。点选陆地显示所在国家或地区的人口总量。关闭地名标注，隐藏地名切换、回到主视角和暂停动画控件。"}
+      }
+    },
+    "alps": {
+      "source": "swisstopo · SWISSIMAGE / swissALTI3D · Mapterhorn",
+      "data": "mountain-landmarks.geojson",
+      "fields": "地标经纬度、地形、影像、章节时间与镜头参数",
+      "summary": "用四个连续镜头飞越阿尔卑斯山地，在 24 秒内观察高程和地形变化。",
+      "views": {
+        "mountain-flyover": {"title": "飞越阿尔卑斯山", "layers": "三维地形 · 镜头叙事", "prompt": "用这组山地地标制作 24 秒、四章节的阿尔卑斯山地飞越。叠加正射航片和真实高程，以平滑镜头展示山脉起伏，支持暂停和跳章。"}
+      }
+    },
+    "itinerary": {
+      "source": "MapDataFlow · 示范行程",
+      "data": "travel-itinerary-stops.csv",
+      "fields": "日期、时间、经纬度、地点名称、站点说明",
+      "summary": "按日期浏览新加坡六个站点。虚线表示访问顺序，行程仅供演示。",
+      "views": {
+        "travel-itinerary": {"tone": "light", "title": "新加坡两日漫游", "layers": "行程地图 · 按日分组", "prompt": "按日期和时间将六个地点整理为两日行程，提供总览、按日浏览和站点详情。使用顺序编号和虚线连接，标注线路只表示访问顺序。"}
+      }
+    },
+    "strait": {
+      "source": "OpenFlights · MapDataFlow 虚构故事",
+      "data": "story-timeline.json",
+      "fields": "地点经纬度、日期、标题、章节文字",
+      "summary": "跟随六个地点展开一段虚构的海峡故事，时间轴决定镜头和路径的进度。",
+      "views": {
+        "story-timeline": {"tone": "light", "title": "沿着海峡的六个章节", "layers": "故事地图 · 章节时间轴", "prompt": "将六个地点的故事按日期排成可拖动的时间轴。逐章移动镜头、展开连接线，支持前后跳章。标注故事为虚构内容。"}
+      }
+    }
+  }
+}

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent
 CASES = [
     (
         'flights',
-        '新加坡历史航空飞线',
+        '樟宜机场直飞航线',
         ['飞线'],
         [95, 15],
         2,
@@ -32,8 +32,8 @@ CASES = [
     ),
     (
         'taxis',
-        '新加坡出租车快照',
-        ['热力', '位置点'],
+        '新加坡的出租车',
+        ['发光散点', '热力图', '位置点'],
         [103.82, 1.35],
         10,
         '早 / 中 / 晚 · 分别展示可用出租车',
@@ -107,6 +107,18 @@ def build_housing():
     )
 
 
+def build_atlas(key, title, credit):
+    template = (ROOT / 'templates/atlas-map.html').read_text(encoding='utf-8')
+    page = substitute(template, {
+        '__LICENSE__': (ROOT.parent / 'LICENSE').read_text(encoding='utf-8'),
+        '__KEY__': key,
+        '__TITLE__': html.escape(title),
+        '__CREDIT__': html.escape(credit),
+    })
+    (ROOT / 'maps' / f'{key}.html').write_text(page, encoding='utf-8')
+    return key
+
+
 def build():
     build_housing()
     modules = bundle_modules(
@@ -120,4 +132,8 @@ export const createViz = (map, options) => instantiateViz(galleryComponents, map
 """,
         encoding='utf-8',
     )
-    return ['housing', *(build_case(key).stem for key, *_ in CASES)]
+    return [
+        'housing', *(build_case(key).stem for key, *_ in CASES),
+        build_atlas('storms', '西太平洋风暴路径', 'NOAA IBTrACS · JMA'),
+        build_atlas('cities', '百万城市的半个世纪', 'Natural Earth · 城市聚集区'),
+    ]

@@ -1,0 +1,33 @@
+<!doctype html><!--
+__LICENSE__
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>__TITLE__</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="../css/atlas-map.css">
+  <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+</head>
+<body class="__KEY__">
+  <main id="map" aria-label="__TITLE__"></main>
+  <section class="story-key" aria-label="图例与筛选">
+    <div class="eyeline"><span id="edition"></span><button id="fold" aria-expanded="true" aria-controls="readout" title="收起图例">收起</button></div>
+    <h1>__TITLE__</h1>
+    <div id="readout">
+      <p id="intro"></p>
+      <div class="metric"><strong id="total"></strong><span id="unit"></span></div>
+      <div id="filters" role="group"></div>
+      <div class="scale"><div id="bands"></div><div id="ticks"></div></div>
+      <div id="ranking"></div>
+      <p id="detail" aria-live="polite"></p>
+      <a href="../SOURCES.md" target="_blank" rel="noopener">__CREDIT__ ↗</a>
+    </div>
+  </section>
+  <button id="reset" type="button">回到全图</button>
+  <div class="timeline" hidden></div>
+  <p id="status" role="status">正在加载地图…</p>
+  <script type="module" src="../js/__KEY__.js"></script>
+</body>
+</html>

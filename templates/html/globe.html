@@ -180,18 +180,21 @@ try {
     const small = mobile();
     const bounds = panel.getBoundingClientRect();
     const left = small ? 0 : bounds.right + 30;
-    const stageHeight = small ? Math.min(innerHeight * 0.6, bounds.top) : innerHeight;
+    // Leave the host's top inset clear for navigation when embedded in a gallery.
+    const top = host.getBoundingClientRect().top;
+    const available = host.clientHeight;
+    const stageHeight = small ? Math.min(available * 0.64, bounds.top - top) : available;
     const size = small
-      ? Math.min(innerWidth * 0.89, innerHeight * 0.48, stageHeight - 30)
-      : Math.min(innerWidth - left - 40, innerHeight * 0.86);
+      ? Math.min(innerWidth * 0.89, available * 0.5, stageHeight - 30)
+      : Math.min(innerWidth - left - 40, available * 0.90);
     const shift = small
-      ? [0, (stageHeight - innerHeight) / 2]
+      ? [0, (stageHeight - available) / 2]
       : [Math.min(left / 2, innerWidth * 0.22), -8];
     // Fit both the sphere and its tallest rotating marks. Keep the camera still during the rise.
     const halfFov = ((instance?.camera().fov ?? settings.fieldOfView) * Math.PI) / 360;
-    const scale = (span) => innerHeight / (Math.max(1, span) * Math.tan(halfFov));
+    const scale = (span) => available / (Math.max(1, span) * Math.tan(halfFov));
     const width = small ? innerWidth * 0.92 : innerWidth - left - 16;
-    const height = small ? Math.min(innerHeight * 0.51, stageHeight - 24) : innerHeight * 0.94;
+    const height = small ? Math.min(available * 0.58, stageHeight - 24) : available * 0.96;
     let distance = Math.max(
       Math.hypot(1, scale(size)),
       outerRadius * Math.hypot(1, scale(Math.min(width, height)))
@@ -221,11 +224,12 @@ try {
   const resize = new ResizeObserver(() => {
     const { shift, altitude } = layout();
     const zoom = globe.pointOfView().altitude / previousFit;
-    globe.width(innerWidth).height(innerHeight).globeOffset(shift);
+    globe.width(innerWidth).height(host.clientHeight).globeOffset(shift);
     if (Math.abs(previousFit - altitude) > 0.001) globe.pointOfView({ altitude: altitude * zoom }, 0);
     previousFit = altitude;
   });
   resize.observe(host);
+  resize.observe(panel);
   for (const { dataset, ...options } of layers) {
     const layer = globe.addLayer({
       ...options,
@@ -243,9 +247,8 @@ try {
     layerLegend(layer);
   }
   const transition = () => (reduced() ? 0 : 550);
-  document
-    .getElementById('reset')
-    .addEventListener('click', () => globe.pointOfView(initial(), transition()));
+  const resetView = () => globe.pointOfView(initial(), transition());
+  document.getElementById('reset').addEventListener('click', resetView);
   for (const [id, factor] of [
     ['zoom-in', 0.8],
     ['zoom-out', 1.25],
@@ -295,6 +298,7 @@ try {
   await Promise.all([ready, globe.surfaceReady]);
   status.textContent = '';
   document.body.dataset.globeReady = 'true';
+  host.dispatchEvent(new CustomEvent('mapdataflow:ready', { detail: { globe, resetView } }));
 } catch (error) {
   instance?.destroy();
   status.textContent = '地球加载失败 · ' + error.message;

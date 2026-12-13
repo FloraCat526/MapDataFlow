@@ -396,6 +396,7 @@ test(
               '/maps/highways.html',
               '/css/demo-panels.css',
               '/css/map-demo.css',
+              '/js/demo-frame.js',
               '/js/map-demo.js',
               '/js/basemap-picker.js',
               '/js/map-components.js',

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071320">
+  <meta name="description" content="在 MapDataFlow 交互示例中探索全球夜光、热带气旋、城市人口、跨洲航线与地理故事。">
+  <title>MapDataFlow · 场景示例中心</title>
+__BASE__
+  <link rel="icon" href="assets/mapdataflow.png">
+  <link rel="stylesheet" href="css/gallery.css">
+  <script id="catalog" type="application/json">__CATALOG__</script>
+  <script src="js/gallery.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="https://github.com/FloraCat526/MapDataFlow" target="_blank" rel="noopener" title="在 GitHub 查看 MapDataFlow">
+      <img src="assets/mapdataflow.png" width="36" height="36" alt="">MapDataFlow
+    </a>
+    <div class="tabs glass" role="tablist" aria-label="可视化分类">__TABS__</div>
+    <div class="toolbox">
+      <button id="settings" class="glass" aria-expanded="false" aria-controls="tools" aria-label="设置" title="设置">
+        <svg aria-hidden="true"><use href="assets/icons.svg#settings"></use></svg>
+      </button>
+      <div id="tools" class="tools glass" role="group" aria-label="案例工具" hidden>
+        <button id="guide" aria-haspopup="dialog" aria-label="查看制作方法">
+          <svg aria-hidden="true"><use href="assets/icons.svg#guide"></use></svg>制作方法
+        </button>
+        <button id="share" aria-label="复制分享链接">
+          <svg aria-hidden="true"><use href="assets/icons.svg#share"></use></svg>复制分享链接
+        </button>
+        <a id="open-map" target="_blank" rel="noopener" aria-label="单独打开当前案例">
+          <svg aria-hidden="true"><use href="assets/icons.svg#open"></use></svg>单独打开案例
+        </a>
+        <button id="fullscreen">
+          <svg aria-hidden="true"><use href="assets/icons.svg#screen"></use></svg><span>全屏展示</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div id="scrim" hidden></div>
+  <div class="drawer">
+    <button id="drawer-toggle" class="glass" aria-controls="directory" aria-expanded="true" aria-label="收起目录" title="收起目录">
+      <svg aria-hidden="true"><use href="assets/icons.svg#left"></use></svg>
+    </button>
+    <aside id="directory" class="glass" aria-label="案例目录">
+      __PANELS__
+    </aside>
+    <span id="case-hint" class="glass" aria-hidden="true" hidden></span>
+  </div>
+  <main aria-label="案例预览">
+    <iframe name="map-preview" title="交互式可视化" allow="fullscreen"></iframe>
+    <section id="poster" aria-live="polite" hidden>
+      <img id="cover" alt="">
+      <div class="notice glass">
+        <h1 id="preview-title"></h1>
+        <p id="preview-summary"></p>
+        <div class="load-info"><span id="progress">正在加载交互视图…</span><button id="retry" hidden>重新加载</button></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="details" aria-labelledby="guide-title" class="glass">
+    <button id="close-guide" aria-label="关闭制作方法" autofocus><svg aria-hidden="true"><use href="assets/icons.svg#close"></use></svg></button>
+    <span class="kicker">制作方法</span>
+    <h2 id="guide-title"></h2>
+    <p id="guide-summary"></p>
+    <dl>
+      <dt>可视化</dt><dd id="guide-layers"></dd>
+      <dt>数据字段</dt><dd id="guide-fields"></dd>
+      <dt>数据来源</dt><dd><span id="guide-source"></span><div id="downloads"></div></dd>
+    </dl>
+    <div class="prompt">
+      <h3>用 MapDataFlow 复现</h3>
+      <p id="instruction"></p>
+      <button id="copy-prompt"><svg aria-hidden="true"><use href="assets/icons.svg#copy"></use></svg>复制提示词</button>
+    </div>
+    <a href="https://github.com/FloraCat526/MapDataFlow" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/icons.svg#github"></use></svg>在 GitHub 查看 MapDataFlow</a>
+    <p id="guide-status" role="status"></p>
+  </dialog>
+  <div class="toast glass" role="status" hidden></div>
+  <noscript>请开启 JavaScript 以浏览交互示例。</noscript>
+</body>
+</html>

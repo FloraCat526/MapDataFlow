@@ -2,6 +2,26 @@
 
 事件与指标示例数据均为快照，不自动更新；在线底图按各服务提供的版本加载。展示不代表来源机构背书。保留本文件与派生 HTML 一起分发。
 
+## 地球上的星光
+
+- 原始影像来自 [NASA Earth Observatory · Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)，由 Suomi NPP 卫星 VIIRS 观测合成。2026-12-13 读取[全球 3 km 灰度 GeoTIFF](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_3km_gray_geo.tif)，原始文件 SHA-256 为 `3c1bc09978fa6a7f2c65453460fbd290b66441389f1135c111d699816b59b926`。原始影像见 [NASA 媒体使用指引](https://www.nasa.gov/nasa-brand-center/images-and-media/)，采样与可视化由 MapDataFlow 制作。
+- 全球栅格宽 13,500、高 6,750。三个颜色通道相同，取任一通道的灰度。按灰度从高到低遍历 2,070,934 个非零像元，同级按像元索引的固定散列排序。每选一个点就跳过其邻近约 5 个像元半径以内的位置，经度方向按纬度余弦修正间距，跨越 ±180° 时环绕。共保留 100,957 个原始像元中心，无随机补点。
+- `data/night-lights.json` 的 `byGray` 用灰度分组，组内存储自西北角起按行排列、从 0 开始的像元索引。令 `x = index % width`、`y = floor(index / width)`，中心经度为 `(x + 0.5) × 360 / width − 180`，纬度为 `90 − (y + 0.5) × 180 / height`。页面显示全部 100,957 个夜光采样点。灰度为 255 的 8,172 个点内嵌在 HTML 中，可点选查看坐标。浏览器从数据文件加载其余灰度为 1 至 254 的点。
+- 颜色和光晕用于表现影像相对亮度，闪烁为视觉效果。影像灰度没有物理单位，点数不能代替人口、城市或用电量统计。
+
+## 西太平洋风暴路径
+
+- [NOAA NCEI IBTrACS v04r01](https://www.ncei.noaa.gov/products/international-best-track-archive)，[数据 DOI](https://doi.org/10.25921/82ty-9e16)。2026-12-13 从[近三个风季表](https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/ibtracs.last3years.list.v04r01.csv)提取历史最佳路径。下载表滚动更新，页面使用固定快照 `data/storms.json`。
+- 保留 2023 至 2025 年 WP 主轨迹、JMA 原始报告（IFLAG 第二位为 O），使用 TOKYO_LON、TOKYO_LAT、TOKYO_WIND、TOKYO_GRADE 和 ISO_TIME。只取热带风暴、强热带风暴和台风阶段。每个 SID 计一个系统，按 UTC 排序。各年有 17、26 和 27 个系统，与 [JMA 年度统计](https://www.data.jma.go.jp/typhoon/statistics/generation/generation.html)一致。中文名参考香港天文台[2023 年路径](https://www.hko.gov.hk/tc/publica/tc/tc2023/track.html)、[2024 年名录](https://www.hko.gov.hk/sc/informtc/sound/tcname2024e.html)和[2025 年名录](https://www.hko.gov.hk/sc/informtc/sound/tcname2025e.html)。
+- 70 个系统共 1,559 个位置，36 个峰值达到台风级（至少 64 节）。`points` 依次为经度、纬度、最大持续风速（10 分钟平均，节）、UTC 时间。`breaks` 为新段开始下标，从 0 计。路径在降级间隔处断开，孤立点只画位置。各段按起点风速编码。总览流光只指示行进方向，单条回放按时间在线段上插值。数据用于历史回顾。
+
+## 城市聚集区的半个世纪
+
+- [Natural Earth 1∶1000 万 Populated Places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/) v5.1.2，[公有领域条款](https://www.naturalearthdata.com/about/terms-of-use/)。2026-12-13 读取[完整矢量包](https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_populated_places.zip)。`data/urban.geojson` 由地球和地图两个视图共用。
+- 平面点阵底图采用 [Natural Earth 1∶5000 万海洋面](https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-ocean/) 的 [v5.1.2 GeoJSON](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_ocean.geojson)。`data/ocean.geojson` 的经纬度保留四位小数，移除原始包围盒。仅用于区分陆地和海洋，适合全球和区域尺度。
+- 从 7,342 个地点中保留 POP1950、POP1975、POP2000 三期均为正数的 589 个固定样本。字段由千人乘以 1,000 换算为人。使用同一代表点，名称来自 NAME_ZH 与 NAME_EN，同名地点加地区后缀。数据是城市聚集区人口的历史估计，不能直接当作市辖区人口或全球城市总数。
+- 各期达到百万人口的样本依次有 78、181、378 个，达到千万的依次有 2、3、16 个。地图采用跨期固定标尺，点的颜色在千万处饱和，光圈突出千万级地点。球面热力按人口加权，带宽 1.26°，每期按当期最大热度归一化，表示样本空间集聚。跨年人口量级用统一面积标尺的气泡查看。
+
 ## 新加坡私人住宅
 
 - 来源：[URA No of Dwelling Units / data.gov.sg](https://data.gov.sg/datasets/d_be71daeab5930f96b90ad2857454d876/view)。访问日期 2026-09-11，许可：[Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence)。
@@ -82,8 +102,15 @@ The [deck.gl highway example](https://deck.gl/examples/geojson-layer-paths) attr
 ## 地球数据可视化的派生数据
 
 - **球面飞线** `maps/globe-flights.html` 复用 `data/flights.json` 的 125 条从新加坡出发的历史机场连接；来源、2014 年数据时效及 ODbL / DbCL 条件同上。颜色表示目的地洲，弧高与流光不表示实际航迹、航班频次或速度。
-- **球面区域设色** `data/globe-countries.geojson`：177 个国家或地区的边界来自 [Natural Earth 1:110m Admin 0](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/)，公共领域；按 ISO3 关联 [World Bank WDI 2024 年总人口 SP.POP.TOTL](https://data.worldbank.org/indicator/SP.POP.TOTL)。169 个区域有值，8 个保持 `null`，未以零填充或编造。World Bank 指标遵循其[开放数据使用条款](https://www.worldbank.org/ext/en/legal/terms-conditions/datasets)，通常为 CC BY 4.0。边界是小比例尺示意，不用于法定边界或面积测量。颜色采用对数映射，代表人口总量，不是密度；不同国家统计口径差异不由本示例修正。
-- **球面地震热力** `data/globe-quakes.geojson`：数据来自 [USGS 全球月度 GeoJSON 快照](https://earthquake.usgs.gov/earthquakes/feed/)，生成时间为 **2026-09-15 02:05:01 UTC**。从 10,807 条记录中筛选出震级 **M ≥ 4.5** 的 591 条事件。只保留事件 ID、坐标、地名、震级和时间；USGS 数据为[美国政府公共领域资料](https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs)。热力按 591 次事件计数，热力柱表示其中 9 次 M ≥ 6 的事件。震级类型未统一，柱高按视觉比例缩放。此示例使用历史快照。
+- **全球人口热力柱** [population-grid.json](data/population-grid.json) 来自 Bondarenko M. 等（2025），WorldPop，英国南安普顿大学，[全球 2024 年人口估算](https://hub.worldpop.org/geodata/summary?id=80030)，[DOI 10.5258/SOTON/WP00845](https://doi.org/10.5258/SOTON/WP00845)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。数据使用 [R2025A v1 试行版](https://data.worldpop.org/repo/prj/Global_2015_2030/R2025A/doc/Global2_Release_Statement_R2025A_v1.pdf)，后续版本可能调整估算值。
+  - [原始栅格](https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2024/0_Mosaicked/v1/1km_ua/constrained/global_pop_2024_CN_1km_R2025A_UA_v1.tif) 为 WGS84 经纬度坐标，西北角在 180°W、84°N，每像元跨度为 30 角秒。文件 SHA-256 为 `1129c878d2abe9f3a1ef89427a7c74a46d8785c5282c546ee112fd0e41ac4dd4`。
+  - 从西北角开始，每 60 × 60 个像元合并为 0.5° × 0.5° 网格，忽略 NoData，格内人口求和后四舍五入至整数。保留估算人口大于零的 50,723 个网格。`cells` 每项按顺序存储经度、纬度和人口。经纬度取各像元中心按人口加权的平均值，保留三位小数。
+  - 柱高随格内人数线性增长，色阶按人数的平方根映射，900 万人及以上显示红色。网格面积随纬度变化，跨纬度比较时需注意图中展示的是每格人口总量。
+- **全球人口分布的地区查询** [globe-countries.geojson](data/globe-countries.geojson) 中 177 个国家或地区的边界来自 [Natural Earth 1:110m Admin 0](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/)（公共领域）。按 ISO3 关联 [World Bank WDI 2024 年总人口 SP.POP.TOTL](https://data.worldbank.org/indicator/SP.POP.TOTL)。169 个区域有值，其余 8 个保留 `null`。指标遵循世界银行的[开放数据使用条款](https://www.worldbank.org/ext/en/legal/terms-conditions/datasets)。点选陆地显示的统计总量与 WorldPop 的网格估算口径不同，二者可能有差异。边界仅用于小比例尺示意。
+- **全球诺贝尔奖得主分布图** [nobel-birthplaces.geojson](data/nobel-birthplaces.geojson) 来自 Nobel Prize Outreach 的 [Nobel Prize API 2.1](https://api.nobelprize.org/2.1/laureates?limit=2000)，于 2026 年 12 月 13 日获取。[API 使用条款](https://www.nobelprize.org/about/terms-of-use-for-api-nobelprize-org-and-data-nobelprize-org/)说明了 CC0 许可及相关条件。本示例独立制作。
+  - 统计 1901 至 2026 年的个人得主，包括瑞典中央银行纪念阿尔弗雷德·诺贝尔经济学奖。接口共返回 1,028 个不同的获奖者编号。去掉 28 个组织后，保留 1,000 位个人，含 5 位曾两度获奖的得主。按奖项筛选时，同一人在该类别中只计一次。跨类别获奖者分别计入其获得的各类奖项。
+  - 位置取自 `birth.place.cityNow` 字段的经纬度，表示出生地，与国籍、获奖时的任职机构分开。974 位得主的出生地有可用坐标，按相同经纬度合并为 646 个点。26 位缺少坐标的得主保存在 `metadata.unlocated` 中，计入人数并可查看名单。未用国家中心点代替缺失坐标。
+  - 各点的 `properties.city` 保留接口地名，`name` 为展示用名称，部分常用地名译为中文。`people` 保存获奖者编号、姓名及每次获奖的年份和类别。位置为地名代表点，精度随原始记录变化。蓝色点按 1 人、2 至 9 人分组，10 人及以上为金色。符号大小按分组缩放。
 
 ## 新加坡两日漫游
 
@@ -103,4 +130,8 @@ The [deck.gl highway example](https://deck.gl/examples/geojson-layer-paths) attr
 
 ## 地图服务
 
-平面矢量底图使用 MapLibre GL JS 与 OpenFreeMap，页面保留其地图资源所需的归属文字（包含 OpenMapTiles、OpenStreetMap）；地震示例的卫星底图与山地飞越使用上述影像 / DEM 来源。地球示例通过 Globe.GL 和 Three.js 渲染，陆地轮廓与地形纹理的[来源见地球组件](../references/globe-components.md)。仓库示例默认不含商业图商 Key。数据文件的大小与 SHA-256 见 [manifest.json](manifest.json)。
+除上述使用本地海洋面的城市案例外，平面矢量底图使用 MapLibre GL JS 与 OpenFreeMap，页面保留其地图资源所需的归属文字（包含 OpenMapTiles、OpenStreetMap）；地震示例的卫星底图与山地飞越使用上述影像 / DEM 来源。地球示例通过 Globe.GL 和 Three.js 渲染，陆地轮廓与地形纹理的[来源见地球组件](https://github.com/FloraCat526/MapDataFlow/blob/main/references/globe-components.md)。仓库示例默认不含商业图商 Key。数据文件的大小与 SHA-256 见 [manifest.json](manifest.json)。
+
+## 示例中心界面
+
+图标来自 [Phosphor Icons](https://phosphoricons.com/)，以 [MIT 许可](licenses/phosphor-LICENSE)分发。案例缩略图取自相应的交互式可视化，数据、影像和底图来源见上文。

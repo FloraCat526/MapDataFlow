@@ -3,19 +3,28 @@
 import re
 from pathlib import Path
 
-LINK = '<link rel="stylesheet" href="../css/demo-panels.css">'
+LINK = (
+    '<link rel="stylesheet" href="../css/demo-panels.css">'
+    '<script src="../js/demo-frame.js"></script>'
+)
+GLOBE_PANELS = {
+    'globe-flights': 'routes',
+    'globe-lights': 'night',
+    'globe-countries': 'population',
+    'globe-cities': 'urban',
+    'globe-nobel': 'nobel',
+}
 
 
 def apply_demo_styles(root: Path, *, page_names=None):
     for page in (root / 'maps').glob('*.html'):
         name = page.stem
-        # The flyover uses its own full-screen controls and poster.
-        if name == 'mountain-flyover':
-            continue
         if page_names is not None and name not in page_names:
             continue
         kind = (
-            'standard'
+            'mountain'
+            if name == 'mountain-flyover'
+            else 'standard'
             if name == 'housing'
             else 'globe'
             if name.startswith('globe-')
@@ -29,11 +38,17 @@ def apply_demo_styles(root: Path, *, page_names=None):
         # Keep compact styling scoped to bundled pages, rather than export templates.
         document = re.sub(r'(<html\b[^>]*?)\sdata-demo-kind="[^"]*"', r'\1', document, count=1)
         document = re.sub(r'<html\b', f'<html data-demo-kind="{kind}"', document, count=1)
-        if LINK not in document:
+        resources = LINK
+        if kind == 'globe':
+            resources += '<script src="../js/globe-demo.js" defer></script>'
+        if name in GLOBE_PANELS:
+            # Scope the panel before the shared globe finishes loading.
+            document = document.replace('<section class="panel"', f'<section class="panel {GLOBE_PANELS[name]}"', 1)
+        if resources not in document:
             if '</head>' in document:
-                document = document.replace('</head>', LINK + '</head>', 1)
+                document = document.replace('</head>', resources + '</head>', 1)
             else:
-                document = document.replace('</style>', '</style>' + LINK, 1)
+                document = document.replace('</style>', '</style>' + resources, 1)
         page.write_text(document, encoding='utf-8')
 
 

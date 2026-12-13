@@ -1,6 +1,6 @@
 # MapDataFlow 示例
 
-默认示例中心包含 11 个独立地图作品，供快速体验和修改。它们不是 Skill 的运行依赖，也不是上传数据的平台。仓库已包含可运行 HTML，无需 Key、npm install 或构建。示例既有统一组件作品，也有为特定数据制作的页面效果，下面逐项标明。
+示例中心收录 13 个主题、15 个交互视图。顶部悬浮标签栏可切换地图可视化、地球可视化和场景叙事。左侧图册可独立滚动，每张预览图的左下角显示案例标题，点击图片即可切换案例。点击目录右缘中间的箭头可收起或展开图册。桌面默认展开，收起后可直接选择窄栏中的缩略图，悬停或键盘聚焦时显示标题。窄屏默认收起，手机竖屏仅保留左侧展开按钮。仓库包含可运行 HTML，无需地图 Key、npm install 或构建。
 
 ## 运行
 
@@ -30,13 +30,15 @@ SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL
 
 | 示例 | 数据 | 主要交互 |
 | --- | --- | --- |
+| [百万城市的半个世纪](maps/cities.html) | Natural Earth，589 个城市聚集区的历史人口估计 | 蓝色点阵底图，按年份比较百万与千万级城市数量，点选光点或排名查看三期人口 |
+| [西太平洋风暴路径](maps/storms.html) | NOAA IBTrACS / JMA，2023 至 2025 年 70 个气旋 | 流光指示方向，点选路径按观测时刻回放，可暂停和拖动 |
 | [新加坡私人住宅](maps/housing.html) | 1,988 个 250 m 网格，458,975 套私人住宅 | 区域设色 / 3D、类别筛选、点击详情、深浅主题 |
 | [新加坡历史航空飞线](maps/flights.html) | 125 条历史连接 | 飞线与目的地 |
 | [美国公路历史事故](maps/highways.html) | 20,592 个道路要素 | 风险色阶与指标线宽 |
 | [意大利及周边地震事件](maps/quakes.html) | 190 次 2025 年地震 | 呼吸点、位置点、深色地图 / 卫星图切换与点击详情 |
-| [新加坡出租车快照](maps/taxis.html) | 早 / 中 / 晚三个快照 | 热力与位置点 |
+| [新加坡出租车快照](maps/taxis.html) | 早 / 中 / 晚三个快照 | 按 08、14、20 时切换发光散点、热力图和位置点 |
 
-四个专题示例共用地图组件。出租车用 `HeatmapViz` 和 `PointsViz` 切换密度与位置，`snapshotLabels`、`matchesFeature` 保留单一时段。公路用 `LineViz` 固定跨年度色阶和宽度上限。地震在 `PulseViz` 与 `PointsViz` 之间切换，航空使用 `FlightViz`。业务数据关联、图例和筛选控件由各示例组织。住宅和发光散点则通过统一 HTML 入口重建。
+专题示例共用地图组件。风暴路径用 LineViz、FlowViz 与 TrackViz 分开编码风速、方向和位置。城市案例用 PointsViz 与 PulseViz 保持三期标尺一致。出租车用 `HeatmapViz` 和 `PointsViz` 切换密度与位置，`snapshotLabels`、`matchesFeature` 保留单一时段。公路用 `LineViz` 固定跨年度色阶和宽度上限。地震在 `PulseViz` 与 `PointsViz` 之间切换，航空使用 `FlightViz`。业务数据关联、图例和筛选控件由各示例组织。住宅和发光散点则通过统一 HTML 入口重建。
 
 
 ## 地球数据可视化
@@ -44,8 +46,10 @@ SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL
 | 示例 | 数据 | 主要交互 |
 | --- | --- | --- |
 | [球面航空连接](maps/globe-flights.html) | 125 条历史航线 | 点阵球面、洲别颜色、弧线流光、发光端点 |
-| [球面全球人口](maps/globe-countries.html) | 177 个国家或地区，169 个有数值 | 2024 年人口总量对数色阶、缺失区分 |
-| [球面地震热力](maps/globe-earthquakes.html) | 591 次 M 4.5+ 事件 | 热力图展示事件密度，热力柱标出 9 次 M ≥ 6 的地震。两层可独立开关 |
+| [地球上的星光](maps/globe-lights.html) | NASA Black Marble 2016 全球夜光，100,957 个采样点 | 暖金色星光散点与高亮点坐标查询 |
+| [全球人口分布](maps/globe-countries.html) | WorldPop 2024 年人口估算，按 0.5° 网格汇总 | 黄至红的径向热力柱，点选陆地查看世界银行的国家或地区人口总量 |
+| [城市人口的峰峦](maps/globe-cities.html) | 与点阵地图共用 1950、1975、2000 年人口样本 | 切换年份查看人口热度，在地图与地球间保留年份 |
+| [全球诺贝尔奖得主分布图](maps/globe-nobel.html) | 1901 至 2026 年，1,000 位个人获奖者中有 974 位具备出生地坐标 | 按奖项筛选，金色波纹标出至少 10 位得主的出生地，点选可查看名单、年份和奖项 |
 
 ## 场景叙事可视化
 
@@ -55,7 +59,13 @@ SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL
 | [沿着海峡，写下六个章节](maps/story-timeline.html) | 6 个机场点位及虚构故事章节 | 时间轴播放、拖动、跳章、轨迹逐段展开 |
 | [阿尔卑斯山地飞越](maps/mountain-flyover.html) | 24 秒、4 章节、6 个地标；SWISSIMAGE 航片与真实 DEM | 播放 / 暂停、拖动、跳章与三维地形镜头 |
 
-主页内嵌地图默认收起面板，突出地图；点“展开”即可使用筛选与效果切换，“单独打开”可使用完整窗口。
+目录收起后，当前视图会自动调整宽度。在标签栏使用方向键切换分类。点击右上角的设置按钮，可查看制作方法、复制分享链接、单独打开案例或全屏浏览。按 Esc 优先关闭已打开的工具或对话框，再按可收起目录。分享地址保留当前案例及支持的筛选条件。
+
+- `?case=storms&year=2024` 显示 2024 年路径。选择一条路径后，链接会带上该气旋的 SID。
+- `?case=cities&year=1975` 和 `?case=globe-cities&year=1975` 对应同一批 1975 年样本。带 `layer=bubble` 的旧链接仍可直接打开气泡图。
+- `?case=taxis&time=08&layer=heatmap` 显示早间出租车热力图。
+- `?case=globe-flights&region=europe` 筛选飞往欧洲的航线。
+- `?case=globe-nobel&prize=physics` 查看物理学奖得主的出生地。出生地下拉菜单也列出缺少坐标的获奖者。
 
 两日漫游由[手工编排的 CSV 站点表](data/travel-itinerary-stops.csv)生成行程 JSON 和 HTML，用来演示上传表格后的转换流程。漫游的时间和说明不是实际出行建议，虚线不代表道路。住宅高度是数量的视觉映射，不是建筑楼高；热力不代表客流。完整来源、许可与转换说明见 [SOURCES.md](SOURCES.md)，它随 HTML 一起分发。
 
@@ -73,7 +83,7 @@ SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL
 python3 examples/build.py
 ```
 
-以上命令使用 Python 标准库重建 11 个页面和共享脚本。页面输出位置仍为 `maps/`。修改单类示例时，也可以只执行对应命令。
+以上命令使用 Python 标准库重建 15 个页面和共享脚本。页面输出位置仍为 `maps/`。修改单类示例时，也可以只执行对应命令。
 
 ```sh
 npm run examples:build -- --domain map    # 地图数据可视化 · build_map.py
@@ -91,7 +101,19 @@ python3 examples/build_mountain_flyover.py
 
 `js/map-components.js` 由地图构建器从 `src/map/` 生成。修改组件后运行 `npm run examples:build`。山地飞越通过 `js/mountain-playback.mjs` 接入预览和播放控制。
 
-新增示例时，在所属类别的构建模块中接入[对应生成器](../references/architecture.md)，将输出文件名（不含扩展名）加入构建返回值，并在 `index.html` 同类导航中添加链接。执行 `npm test`，核对页面可以独立重建。替换数据时重新核对几何、指标、单位和坐标系。
+新增案例时，在所属类别的构建模块中接入[对应生成器](../references/architecture.md)，将输出文件名（不含扩展名）加入构建返回值。更新 `catalog.json` 中的主题、视图和分类顺序，把对应的 16∶9 预览图放在 `assets/thumbnails/<id>.jpg`。执行 `npm run examples:build` 生成首页和案例，然后运行 `npm test`。`build_gallery.py` 会读取同目录下的 `templates` 子目录中的 `gallery.html` 模板和目录配置，生成首页。替换数据时重新核对几何、指标、单位和坐标系。
+
+## 导出到个人网站
+
+在仓库根目录执行以下命令，向独立的空目录输出静态文件。
+
+```sh
+npm run examples:build -- --export /tmp/mapdataflow-site --base-path /mapdataflow-demos/
+```
+
+将导出的目录内容部署在同源的 `/mapdataflow-demos/` 下，把 `/projects/mapdataflow` 内部重写到 `/mapdataflow-demos/index.html`，并保留查询参数。直接从静态目录提供服务时可以省略 `--base-path`。导出包包含案例、资源、公开数据、来源和许可证，排除构建脚本与开发配置。更新网站前对比新旧文件清单，导出命令会保留目标目录中已有的其他文件。
+
+如果案例页面使用 `sandbox allow-scripts` 隔离，需允许它们读取公开模块、地图数据和图片。个人网站对该目录下的 `js/`、`css/`、`data/`、`assets/` 返回跨源读取响应头。外层页面只接受当前内嵌窗口发来的案例状态和允许的筛选值。
 
 ## 分发范围
 

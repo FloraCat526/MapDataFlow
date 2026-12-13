@@ -42,6 +42,8 @@ async function main() {
     cfg.id === 'highways' ? loadFatalities() : null,
   ]);
   const years = fatalitiesByYear ? [...fatalitiesByYear.keys()].sort() : [];
+  // Apply the mobile map height before MapLibre and deck.gl measure their canvases.
+  if (cfg.id === 'flights') document.body.classList.add('airports');
   const map = new maplibregl.Map({
     container: 'map',
     style: createMapStyle(cfg.basemap),
@@ -50,13 +52,24 @@ async function main() {
     attributionControl: { compact: true },
   });
   bindBasemapResources(map, 'maplibre', cfg.basemap, maplibregl);
-  // Fit overview bounds before the first render; compact panels need extra bottom space.
-  if (cfg.bounds)
-    map.fitBounds(cfg.bounds, {
-      padding: { top: 32, bottom: innerWidth > 700 ? 32 : 120, left: 32, right: 32 },
-      duration: 0,
-      maxZoom: cfg.zoom,
+  const embedded = document.documentElement.hasAttribute('data-embedded');
+  const panel = document.querySelector('.panel');
+  function fitOverview(bounds, maxZoom) {
+    if (!bounds) return;
+    const phone = innerWidth <= 700;
+    const top = embedded ? Math.ceil(document.querySelector('.maplibregl-ctrl-top-right').getBoundingClientRect().top) + 14 : 32;
+    const box = panel.getBoundingClientRect();
+    const height = map.getContainer().clientHeight;
+    const cover = phone ? Math.ceil(height - box.top) : 0;
+    const bottom = Math.max(35, Math.min(height - top - 120, cover + 18));
+    const left = !phone && !document.body.classList.contains('collapsed') ? Math.ceil(box.right) + 14 : 22;
+    const padding = { top, bottom: Math.max(bottom, cfg.id === 'taxis' && !phone ? 112 : 36), left, right: phone ? 22 : 52 };
+    if (padding.top + padding.bottom >= height - 40) padding.bottom = 18;
+    map.fitBounds(bounds, {
+      padding, duration: 0, maxZoom, retainPadding: false,
+      pitch: cfg.id === 'flights' && !phone ? 24 : 0,
     });
+  }
   map.addControl(new maplibregl.NavigationControl());
   const collapseAttribution = () => {
     const attribution = map.getContainer().querySelector('details.maplibregl-ctrl-attrib');
@@ -67,21 +80,29 @@ async function main() {
   };
   collapseAttribution();
   map.on('load', () => requestAnimationFrame(collapseAttribution));
-  let mode = cfg.modes[0],
+  const query = new URLSearchParams(location.search);
+  const taxiLayers = { glow: '发光散点', heatmap: '热力图', points: '位置点' };
+  const publish = (detail) => document.dispatchEvent(new CustomEvent('mapdataflow:filter', { detail }));
+  if (cfg.id === 'taxis') {
+    document.body.classList.add('taxi-scene');
+    cfg.bounds = [[103.60, 1.23], [104.04, 1.48]];
+  }
+  let mode = cfg.id === 'taxis' && Object.hasOwn(taxiLayers, query.get('layer'))
+      ? taxiLayers[query.get('layer')] : cfg.modes[0],
     running = !matchMedia('(prefers-reduced-motion: reduce)').matches,
     ready = false,
-    epoch = '08',
-    year = years.at(-1),
+    epoch = ['08', '14', '20'].includes(query.get('time')) ? query.get('time') : '20',
+    year = years.includes(query.get('year')) ? query.get('year') : years.at(-1),
     basemapMode = 'dark';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  $('collapse').onclick = () => {
-    document.body.classList.toggle('collapsed');
-    $('collapse').textContent = document.body.classList.contains('collapsed') ? '展开' : '收起';
-  };
-  if (self !== top) {
-    document.body.classList.add('collapsed');
-    $('collapse').textContent = '展开';
+  function setCollapsed(collapsed) {
+    document.body.classList.toggle('collapsed', collapsed);
+    $('collapse').textContent = collapsed ? '展开' : '收起';
+    $('collapse').setAttribute('aria-expanded', String(!collapsed));
+    if (cfg.id === 'flights') map.resize();
   }
+  $('collapse').onclick = () => setCollapsed(!document.body.classList.contains('collapsed'));
+  setCollapsed(self !== top && !['flights', 'taxis'].includes(cfg.id));
   // Normalize the known gallery snapshots once and retain original properties for details.
   const taxis =
     cfg.id === 'taxis'
@@ -150,12 +171,12 @@ async function main() {
         : '颜色表示源震级；不同震级类型未统一。波纹仅为强调，不代表影响范围。';
   }
   const flightPalette = {
-    Asia: { label: '亚洲', color: '#38bdf8' },
-    Europe: { label: '欧洲', color: '#c4a0ff' },
-    Oceania: { label: '大洋洲', color: '#fbbf24' },
-    Africa: { label: '非洲', color: '#fb7185' },
+    Asia: { label: '亚洲', color: '#f8c96b' },
+    Europe: { label: '欧洲', color: '#a898ff' },
+    Oceania: { label: '大洋洲', color: '#58c9f5' },
+    Africa: { label: '非洲', color: '#62d9c1' },
   };
-  let flightRegion = 'all',
+  let flightRegion = Object.keys(flightPalette).find((id) => id.toLowerCase() === query.get('region')) || 'all',
     flightEffect,
     pulseEffect;
   const flightRows =
@@ -220,6 +241,7 @@ async function main() {
           ? flightEffect.inspect().count
           : flightEffect.setFilter((r) => flightRegion === 'all' || r.region === flightRegion);
       if (!running) flightEffect.pause();
+      publish({ region: flightRegion.toLowerCase() });
       document
         .querySelectorAll('[data-region]')
         .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.region === flightRegion)));
@@ -252,9 +274,9 @@ async function main() {
     if (cfg.id === 'taxis') {
       const snapshot = epoch;
       showLayer(
-        mode === '热力' ? 'heatmap' : 'points',
+        mode === '热力图' ? 'heatmap' : 'points',
         taxis,
-        mode === '热力'
+        mode === '热力图'
           ? {
               weight: 'count',
               heatRadiusStops: [
@@ -265,9 +287,15 @@ async function main() {
               heatIntensity: 0.16,
               heatOpacity: 0.8,
             }
-          : { color: '#22d3ee', pointRadius: 3 }
+          : mode === '发光散点'
+            ? { color: '#95eaff', pointRadius: innerWidth <= 700 ? 1.35 : 2, glow: true,
+                glowRadius: innerWidth <= 700 ? 4 : 6, glowIntensity: 0.26 }
+            : { color: '#22d3ee', pointRadius: 3 }
       );
       count = standard.setFilter((f) => matchesFeature(f, { snapshot }));
+      for (const button of document.querySelectorAll('[data-time]'))
+        button.setAttribute('aria-pressed', String(button.dataset.time === epoch));
+      publish({ time: epoch, layer: Object.keys(taxiLayers).find((key) => taxiLayers[key] === mode) });
     }
     if (cfg.id === 'highways') {
       const roads = fatalitiesByYear.get(year);
@@ -295,7 +323,8 @@ async function main() {
           : { lineWidth: 1.5 }),
       });
     }
-    $('count').textContent = (count ?? d.features.length).toLocaleString();
+    if (cfg.id === 'highways') publish({ year });
+    $('count').textContent = (count ?? d.features.length).toLocaleString('en-US');
     $('detail').textContent = '点击地图查看详情';
     document
       .querySelectorAll('[data-mode]')
@@ -325,20 +354,35 @@ async function main() {
     };
     $('modes').append(b);
   }
-  if (cfg.id === 'taxis' || cfg.id === 'highways') {
+  if (taxis) {
+    const timeline = document.createElement('div');
+    timeline.className = 'snapshots';
+    timeline.setAttribute('role', 'group');
+    timeline.setAttribute('aria-label', '快照时段');
+    for (const time of snapshotLabels(taxis.features)) {
+      const button = document.createElement('button');
+      button.dataset.time = time;
+      button.textContent = time + ':00';
+      button.onclick = () => {
+        epoch = time;
+        if (ready) render();
+      };
+      timeline.append(button);
+    }
+    document.body.append(timeline);
+  }
+  if (cfg.id === 'highways') {
     const select = document.createElement('select');
-    select.setAttribute('aria-label', cfg.id === 'taxis' ? '快照时段' : '统计年份');
-    const values = taxis ? snapshotLabels(taxis.features) : years;
-    for (const v of values) {
+    select.setAttribute('aria-label', '统计年份');
+    for (const v of years) {
       const o = document.createElement('option');
       o.value = v;
-      o.textContent = cfg.id === 'taxis' ? v + ':00 快照' : v + ' 年';
+      o.textContent = v + ' 年';
       select.append(o);
     }
-    select.value = cfg.id === 'taxis' ? epoch : year;
+    select.value = year;
     select.onchange = () => {
-      if (cfg.id === 'taxis') epoch = select.value;
-      else year = select.value;
+      year = select.value;
       if (ready) render();
     };
     $('modes').append(select);
@@ -364,16 +408,20 @@ async function main() {
         'bottom-left'
       );
     render();
-    const bounds = flightEffect?.inspect().bounds;
-    if (bounds) {
-      map.setPitch(38);
-      map.fitBounds(bounds, {
-        padding: { top: 70, bottom: 100, left: innerWidth > 700 ? 350 : 35, right: 130 },
-        duration: 0,
-        maxZoom: 2.5,
-      });
-    }
     $('status').textContent = '';
+    const bounds = flightEffect?.inspect().bounds || cfg.bounds;
+    const maxZoom = flightEffect ? 2.5 : cfg.id === 'taxis' ? 12 : cfg.zoom;
+    fitOverview(bounds, maxZoom);
+    // Re-fit only an untouched overview. Folding the drawer preserves deliberate pan and zoom.
+    let explored = false, timer;
+    map.on('movestart', (event) => { if (event.originalEvent) explored = true; });
+    map.on('resize', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (!explored) fitOverview(bounds, maxZoom); }, 120);
+    });
+    window.addEventListener('pagehide', () => clearTimeout(timer), { once: true });
+    map.once('render', () => { document.body.dataset.mapReady = 'true'; });
+    map.triggerRepaint();
   }
   map.on('load', initialize);
   if (map.loaded()) initialize();

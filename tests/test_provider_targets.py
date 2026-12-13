@@ -173,7 +173,7 @@ class ProviderTargetTests(unittest.TestCase):
             ('travel-itinerary.json', itinerary.build, {}),
             ('story-timeline.json', story.build, {}),
             ('flights.json', globe_page.build, {'effect': 'flight', 'title': 'Routes'}),
-            ('globe-quakes.geojson', geojson_video.build, {}),
+            ('nobel-birthplaces.geojson', geojson_video.build, {}),
         ):
             data = json.loads((ROOT / 'examples/data' / name).read_text(encoding='utf-8'))
             for embedded in (False, True):

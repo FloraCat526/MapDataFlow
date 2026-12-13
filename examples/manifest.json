@@ -21,11 +21,6 @@
       "sha256": "cc511bd959d465f12927e5b43e22e68e42f9e46520e71812489bea1487ba8b04"
     },
     {
-      "file": "data/globe-quakes.geojson",
-      "bytes": 145581,
-      "sha256": "28a4a4de015d54e3b7b5ecd77d629dbc6548b4509183efb02d3ffa2706a2837f"
-    },
-    {
       "file": "data/highways.json",
       "bytes": 12007623,
       "sha256": "7cc7c9e8c8ece369c0fc6360a9120491c8167ea41cec2059c8867154756daa71"
@@ -41,9 +36,34 @@
       "sha256": "804fa757be980115c4efef4310c1704c454a365299ddb2ccdc0509279a675834"
     },
     {
+      "file": "data/night-lights.json",
+      "bytes": 910455,
+      "sha256": "65cb1e8b2918093f03844c2e2c36e3801535d7248cd7105c23441128646536f2"
+    },
+    {
+      "file": "data/nobel-birthplaces.geojson",
+      "bytes": 176522,
+      "sha256": "900f76d6b366861ef4d3a54bd914879785d417320ac811b3581f35b10e193604"
+    },
+    {
+      "file": "data/ocean.geojson",
+      "bytes": 1142740,
+      "sha256": "385e0a22ba19172f992b591837c750ad5ba544ec0b0e09d57828cd18e64562b2"
+    },
+    {
+      "file": "data/population-grid.json",
+      "bytes": 1096291,
+      "sha256": "8ee3dbb4a6ec49fe7a12c8caa5d212db74cb8c2165466ce757fc82377398bda0"
+    },
+    {
       "file": "data/quakes.json",
       "bytes": 50398,
       "sha256": "0c355cf81a8152a7c919e5dc0d292d27ab54ee2339fd88ade2d0217811d0131f"
+    },
+    {
+      "file": "data/storms.json",
+      "bytes": 67779,
+      "sha256": "574e09d52613e6e114c866d141941f2e4d43da6118a8d9655ed94d7004f944b3"
     },
     {
       "file": "data/story-timeline.json",
@@ -64,6 +84,11 @@
       "file": "data/travel-itinerary.json",
       "bytes": 2185,
       "sha256": "a8b2b1584d14d5ead21059eb0feb144dc3b1c6fb6b165b3610825ae2e70d92af"
+    },
+    {
+      "file": "data/urban.geojson",
+      "bytes": 116626,
+      "sha256": "796847b05eb907fd94f763b52b8982d7963f5a46e787e9787d35887ee41aa832"
     }
   ]
 }

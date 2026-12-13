@@ -10,6 +10,8 @@ export async function checkMountainPlayback(browser, repo) {
   const site = 'https://gallery.test/';
   const files = new Map([
     ['maps/mountain-flyover.html', 'text/html; charset=utf-8'],
+    ['js/demo-frame.js', 'text/javascript'],
+    ['css/demo-panels.css', 'text/css'],
     ['js/mountain-playback.mjs', 'text/javascript'],
     ['assets/mountain-poster.jpg', 'image/jpeg'],
   ]);
