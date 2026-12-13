@@ -187,5 +187,5 @@ class ProviderTargetTests(unittest.TestCase):
     def test_globe_feature_collections_require_resolved_crs(self):
         for metadata in ({}, {'dataCrs': 'wgs84', 'status': 'needs_crs'}):
             with self.assertRaises(BuildError) as caught:
-                prepare_globe({'type': 'FeatureCollection', 'metadata': metadata, 'features': []}, 'spikes')
+                prepare_globe({'type': 'FeatureCollection', 'metadata': metadata, 'features': []}, 'column')
             self.assertEqual(caught.exception.code, 'CRS_UNRESOLVED')

@@ -9,11 +9,10 @@ html,body{background:#070d18}
 .eyebrow{display:flex;align-items:center;gap:7px;color:#9abbd1;font-size:9px;letter-spacing:.15em}
 .eyebrow::before{content:'';width:5px;height:5px;border-radius:50%;background:#7ce0e3;box-shadow:0 0 10px #7ce0e355}
 .panel h1{letter-spacing:-.025em}.description{color:#a8bbcb}.number{font-variant-numeric:tabular-nums;color:#f0f8ff}.measure{color:#87a3ba}
-.legend[data-kind="flight"]{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .legend-item{display:flex;align-items:center;gap:7px;min-width:0;padding:7px 8px;border:1px solid #769bb51c;border-radius:8px;background:#ffffff03}
 .legend-item .swatch{width:7px;height:7px;flex-shrink:0;box-shadow:0 0 8px currentColor}
 .legend-item .legend-count{margin-left:auto;color:#dbeaf4;font-variant-numeric:tabular-nums}
-.legend[data-kind="scale"]{display:block}.legend-caption{display:block;margin-bottom:8px;font-size:10px;color:#9bb1c4}
+.legend-caption{display:block;margin-bottom:8px;font-size:10px;color:#9bb1c4}
 .scale-bar{height:7px;border-radius:6px;box-shadow:inset 0 0 0 1px #ffffff14}
 .scale-labels{display:flex;justify-content:space-between;gap:12px;margin-top:6px;color:#b9cedd;font-size:10px;font-variant-numeric:tabular-nums}
 .missing-key{display:flex;align-items:center;gap:6px;margin-top:9px;color:#8ba2b7;font-size:10px}.missing-key .swatch{width:7px;height:7px;background:#26384f;border:1px solid #8097ab66;border-radius:2px}
@@ -32,50 +31,250 @@ button:focus-visible{outline:2px solid #90d9ec;outline-offset:3px}button:disable
 .credit-body{position:absolute;right:0;bottom:37px;width:max-content;max-width:min(300px,calc(100vw - 36px));padding:10px 12px;border:1px solid #51657c;border-radius:9px;background:#142338f5;color:#d7e6f6;font-size:11px;line-height:1.5;box-shadow:0 8px 22px #0006;overflow-wrap:anywhere}
 .credit-body a{color:#d7e6f6}
 @media(max-width:700px){.panel{bottom:54px}.credit{left:auto;right:18px;bottom:15px;padding:0}.credit-body{right:38px;bottom:0}}
-</style><script src="https://unpkg.com/globe.gl@__GLOBE_VERSION__/dist/globe.gl.min.js"></script></head><body><div id="globe" role="img" aria-label="交互式地球可视化"></div><div class="veil"></div>
+.legend{display:block}.category-list{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.layer-key+.layer-key{margin-top:14px}
+button.legend-caption{font:inherit;font-size:11px;text-align:left;border:0;padding:0;background:none;color:inherit;cursor:pointer}
+button.legend-caption::before{content:'●';color:#8ed4ff;padding-right:7px}
+button.legend-caption[aria-pressed=false]::before{content:'○'}
+button.legend-caption[aria-pressed=false]{opacity:.72}
+body.light{background:#fcf9f4}.light .veil{background:none}
+.light .interaction-hint{color:#223958;text-shadow:none}
+.light .panel{background:#ffffffee;border-color:#aabbd355;color:#173352;box-shadow:0 18px 68px #20365322}
+.light :is(.eyebrow,.description,.number,.measure,.legend-caption,.scale-labels,.missing-key,.note,.detail,.legend-count){color:#284668}
+.light .actions button{color:#214570;background:#e4efff;border-color:#bacee5}
+#status:empty{display:none}
+.panel{max-height:calc(100dvh - 80px);overflow:auto}
+@media(max-width:700px){
+  .panel{max-height:43dvh}
+  .panel .legend-caption{margin-bottom:4px}
+  .panel .layer-key+.layer-key{margin-top:8px}
+  .panel .scale-labels{margin-top:3px}
+  .panel .scale-bar{height:5px}
+  .panel .category-list{gap:4px}
+  .panel .legend-item{padding:4px 6px}
+  .panel .actions{margin-top:8px}
+}
+@media(min-width:701px) and (max-height:500px){
+  .panel .layer-key+.layer-key{margin-top:7px}
+  .panel .legend-caption{margin-bottom:4px}
+  .panel .scale-labels{margin-top:3px}
+  .panel .scale-bar{height:5px}
+  .panel .legend{margin-top:8px}
+}
+</style>__H3__<script type="importmap">__IMPORTS__</script></head><body><div id="globe" role="img" aria-label="交互式地球可视化"></div><div class="veil"></div>
 <section class="panel" aria-label="地球数据说明"><div class="eyebrow">MapDataFlow · GLOBE</div><h1>__TITLE__</h1><p class="description">__DESCRIPTION__</p><strong class="number">__COUNT__</strong><span class="measure">__COUNT_LABEL__</span><div class="legend" id="legend" aria-label="数据图例"></div>__NOTE__<div class="actions"><button id="reset" type="button">回到主视角</button><button id="motion" type="button" aria-pressed="false">暂停旋转</button></div><div class="detail" id="detail" role="status"></div><div id="status" role="status">正在加载地球…</div></section><div class="globe-controls" role="group" aria-label="缩放地球"><button id="zoom-in" type="button" aria-label="放大地球" title="放大">+</button><button id="zoom-out" type="button" aria-label="缩小地球" title="缩小">−</button></div><p class="interaction-hint">拖动旋转 · 滚轮缩放 · 点击数据查看详情</p><details class="credit"><summary aria-label="数据来源">!</summary><div class="credit-body">__CREDIT__</div></details>
 <script id="globe-data" type="application/json">__DATA__</script><script id="globe-config" type="application/json">__CONFIG__</script><script type="module">
 __COMPONENT__
-const input=JSON.parse(document.getElementById('globe-data').textContent),config=JSON.parse(document.getElementById('globe-config').textContent);
-const status=document.getElementById('status'),detail=document.getElementById('detail'),legend=document.getElementById('legend');
-const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');let reduced=motionPreference.matches;
-const fmt=value=>Number(value).toLocaleString(undefined,{maximumFractionDigits:2});
-const valueWithUnit=value=>`${fmt(value)}${config.unit?' '+config.unit:''}`;
-const categoryName=category=>({Asia:'亚洲',Europe:'欧洲',Africa:'非洲',Oceania:'大洋洲',Americas:'美洲',Other:'其他',Origin:'出发机场'})[category]??category;
-const describe=row=>{if(config.effect==='flight')return `${row.label}
-${categoryName(row.category)}`;return `${row.label}
-${row.value===null?'无数据':valueWithUnit(row.value)}`};
-const text=(tag,value,className)=>{const node=document.createElement(tag);node.textContent=value;if(className)node.className=className;return node;};
-function scaleLegend(caption,colors,midpoint,low,high){
- legend.dataset.kind='scale';legend.append(text('span',caption,'legend-caption'));
- const bar=document.createElement('div');bar.className='scale-bar';bar.style.background=`linear-gradient(90deg,${colors[0]} 0%,${colors[1]} ${midpoint}%,${colors[2]} 100%)`;
- const labels=document.createElement('div');labels.className='scale-labels';labels.append(text('span',low),text('span',high));legend.append(bar,labels);
+const input = JSON.parse(document.getElementById('globe-data').textContent);
+const config = JSON.parse(document.getElementById('globe-config').textContent);
+const status = document.getElementById('status'),
+  detail = document.getElementById('detail'),
+  legend = document.getElementById('legend');
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const fmt = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 3 });
+const categoryLabels = {
+  Asia: '亚洲',
+  Europe: '欧洲',
+  Africa: '非洲',
+  Oceania: '大洋洲',
+  Americas: '美洲',
+  Other: '其他',
+};
+const categoryName = (category) =>
+  Object.hasOwn(categoryLabels, category) ? categoryLabels[category] : category;
+const text = (tag, value, className) => {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  if (className) node.className = className;
+  return node;
+};
+
+function layerLegend(layer) {
+  const { style, effect, group, minValue, maxValue, unit } = layer;
+  const box = text('div', '', 'layer-key');
+  const labels = __EFFECT_LABELS__;
+  const aggregations = { count: '计数', sum: '合计', mean: '均值', max: '最大值', min: '最小值' };
+  let caption = labels[effect];
+  if (group === 'hexagon') caption += ' · ' + aggregations[style.aggregation] + ' · ' + fmt(layer.count) + ' 格';
+  if (group === 'heat') caption += ' · ' + (layer.options.weight === 'value' ? '加权热度' : '相对密度');
+  if (effect === 'bubble') caption += ' · 面积';
+  if (effect === 'column') caption += ' · 柱高';
+  if (group === 'flight') caption += Array.isArray(style.width) ? ' · 线宽' : ' · 起点 → 终点';
+  if (layer.options.filter) caption += ' · ' + fmt(layer.count) + ' 条';
+  if (style.scale !== 'linear') caption += style.scale === 'log' ? ' · 对数' : ' · 平方根';
+  if (style.glow) caption += ' · 发光';
+  const toggle = config.layers.length > 1 || !layer.visible;
+  const title = text(toggle ? 'button' : 'span', caption, 'legend-caption');
+  const key = text('div', '', 'key-content');
+  if (toggle) {
+    title.type = 'button';
+    title.setAttribute('aria-pressed', String(layer.visible));
+    title.setAttribute('aria-label', layer.id + ' ' + caption);
+    key.hidden = !layer.visible;
+    title.addEventListener('click', () => {
+      layer.setVisible(!layer.visible);
+      title.setAttribute('aria-pressed', String(layer.visible));
+      key.hidden = !layer.visible;
+      detail.textContent = '';
+    });
+  }
+  box.append(title, key);
+  if (effect === 'flight' && !style.colors) {
+    const categories = text('div', '', 'category-list');
+    for (const [category, color] of layer.categoryColors) {
+      const node = text('div', '', 'legend-item');
+      const swatch = text('span', '', 'swatch');
+      swatch.style.background = color;
+      swatch.style.color = color;
+      node.append(
+        swatch,
+        text('span', categoryName(category)),
+        text('span', fmt(layer.rows.filter((r) => r.category === category).length), 'legend-count')
+      );
+      categories.append(node);
+    }
+    key.append(categories);
+  }
+  if (style.colors) {
+    const bar = text('div', '', 'scale-bar');
+    bar.style.background =
+      style.colors.length === 1 ? style.colors[0] : 'linear-gradient(90deg,' + style.colors.join(',') + ')';
+    key.append(bar);
+  }
+  const ends = text('div', '', 'scale-labels');
+  if (group === 'heat') ends.append(text('span', '低'), text('span', '高'));
+  else if (group === 'flight' && style.colors && !Array.isArray(style.width))
+    ends.append(text('span', '起点'), text('span', '终点'));
+  else if (layer.rows.some((r) => r.value !== null)) {
+    const withUnit = (v) => fmt(v) + (unit ? ' ' + unit : '');
+    ends.append(text('span', withUnit(minValue)), text('span', withUnit(maxValue)));
+  }
+  if (ends.childElementCount) key.append(ends);
+  if (group === 'region' && layer.rows.some((r) => r.value === null)) {
+    const missing = text('span', '', 'missing-key'),
+      square = text('span', '', 'swatch');
+    square.style.background = style.missingColor;
+    missing.append(square, text('span', '数据缺失'));
+    key.append(missing);
+  }
+  legend.append(box);
 }
+
+let instance;
 try {
- const mobile=innerWidth<700;const globe=createGlobe(document.getElementById('globe'),{center:{lat:config.center[0],lng:config.center[1],altitude:config.center[2]+(mobile ? 0.55 : 0)},motion:!reduced});
- const placeGlobe=()=>{globe.width(innerWidth).height(innerHeight).globeOffset(innerWidth<700?[0,-95]:[Math.min(70,innerWidth*.07),-8]);};placeGlobe();
- const layer=createViz(globe,{
-  effect:config.effect,data:input,motion:!reduced,onPick:row=>{detail.textContent=describe(row)},
-  minValue:config.minValue,maxValue:config.maxValue,unit:config.unit
- });
- if(config.effect==='flight'){
-  legend.dataset.kind='flight';
-  for(const [category,color] of layer.categoryColors){const item=document.createElement('div');item.className='legend-item';const swatch=document.createElement('span');swatch.className='swatch';swatch.style.background=color;swatch.style.color=color;item.append(swatch,text('span',categoryName(category)),text('span',fmt(layer.rows.filter(row=>row.category===category).length),'legend-count'));legend.append(item);}
- }else if(config.effect==='choropleth'){
-  const compact=value=>new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1}).format(value)+(config.unit?' '+config.unit:'');
-  scaleLegend(`${config.unit==='人'?'人口总量':'指标值'} · 对数色阶`,GLOBE_POPULATION_COLORS,70,compact(layer.valueRange.min),compact(layer.valueRange.max));
-  const missing=document.createElement('span');missing.className='missing-key';missing.append(text('span','','swatch'),text('span','灰色 · 数据缺失'));legend.append(missing);
- }else scaleLegend(`${config.unit==='M'?'震级':'指标值'} · 柱高与颜色`,GLOBE_SPIKE_COLORS,55,valueWithUnit(config.minValue),valueWithUnit(config.maxValue));
- const transition=()=>reduced?0:600;
- document.getElementById('reset').addEventListener('click',()=>globe.pointOfView({lat:config.center[0],lng:config.center[1],altitude:config.center[2]+(innerWidth<700 ? 0.55 : 0)},transition()));
- for(const [id,factor] of [['zoom-in',.8],['zoom-out',1.25]])document.getElementById(id).addEventListener('click',()=>globe.pointOfView({altitude:Math.max(.65,Math.min(5.5,globe.pointOfView().altitude*factor))},transition()));
- const motion=document.getElementById('motion');
- const syncMotion=()=>{motion.disabled=reduced;motion.textContent=reduced?'减少动态效果':layer.paused?'继续旋转':'暂停旋转';motion.setAttribute('aria-pressed',String(layer.paused));};syncMotion();
- motion.addEventListener('click',()=>{layer.paused?layer.play():layer.pause();syncMotion();});
- const changeMotion=event=>{reduced=event.matches;layer.motion=!reduced;if(reduced)layer.pause();globe.pointsTransitionDuration(reduced?0:650).polygonsTransitionDuration(reduced?0:650);syncMotion();};motionPreference.addEventListener('change',changeMotion);
- const resize=new ResizeObserver(placeGlobe);resize.observe(document.getElementById('globe'));
- const visibility=()=>{if(document.hidden){globe.pauseAnimation()}else{globe.resumeAnimation()}};document.addEventListener('visibilitychange',visibility);
- globe.onGlobeReady(()=>{status.textContent='';document.body.dataset.globeReady='true';});
- window.addEventListener('beforeunload',()=>{resize.disconnect();motionPreference.removeEventListener('change',changeMotion);document.removeEventListener('visibilitychange',visibility);layer.destroy();globe.pauseAnimation();globe.renderer().dispose()},{once:true});
-} catch(error) {status.textContent=`地球加载失败：${error.message}`;console.error(error)}
+  const { layers, center, ...settings } = config;
+  const [three, { default: GlobeCtor }] = await Promise.all([import('three'), import('globe.gl')]);
+  const mobile = () => innerWidth <= 700;
+  const panel = document.querySelector('.panel');
+  let outerRadius = 1;
+  const layout = () => {
+    const small = mobile();
+    const left = small ? 0 : panel.getBoundingClientRect().right + 30;
+    const size = small
+      ? Math.min(innerWidth * 0.89, innerHeight * 0.48)
+      : Math.min(innerWidth - left - 40, innerHeight * 0.86);
+    const shift = small ? [0, -innerHeight * 0.2] : [Math.min(left / 2, innerWidth * 0.22), -8];
+    // Fit both the sphere and its tallest rotating marks. Keep the camera still during the rise.
+    const halfFov = ((instance?.camera().fov ?? 50) * Math.PI) / 360;
+    const distance = (diameter) => Math.hypot(1, innerHeight / (Math.max(1, diameter) * Math.tan(halfFov)));
+    const room = small
+      ? Math.min(innerWidth * 0.92, innerHeight * 0.51)
+      : Math.min(innerWidth - left - 16, innerHeight * 0.94);
+    const fit = Math.max(distance(size), outerRadius * distance(room)) - 1;
+    return { shift, altitude: Math.max(center[2], fit) };
+  };
+  const initial = () => ({ lat: center[0], lng: center[1], altitude: layout().altitude });
+  const host = document.getElementById('globe');
+  if (settings.style === 'atlas-light') document.body.classList.add('light');
+  const reduced = () => !settings.motion || motionPreference.matches;
+  const globe = (instance = createGlobe(host, {
+    ...settings,
+    three,
+    GlobeCtor,
+    center: initial(),
+    motion: !reduced(),
+  }));
+  const ready = new Promise((resolve) => globe.onGlobeReady(resolve));
+  let previousFit = initial().altitude;
+  const resize = new ResizeObserver(() => {
+    const { shift, altitude } = layout();
+    const zoom = globe.pointOfView().altitude / previousFit;
+    globe.width(innerWidth).height(innerHeight).globeOffset(shift);
+    if (Math.abs(previousFit - altitude) > 0.001) globe.pointOfView({ altitude: altitude * zoom }, 0);
+    previousFit = altitude;
+  });
+  resize.observe(host);
+  for (const { dataset, ...options } of layers) {
+    const layer = globe.addLayer({
+      ...options,
+      data: input[dataset],
+      onPick: (row) => {
+        detail.textContent = layer.describe(row);
+      },
+    });
+    const { height, altitude = 0 } = layer.style;
+    if (height != null) {
+      const top = Array.isArray(height) ? Math.max(...height) : height;
+      outerRadius = Math.max(outerRadius, 1 + altitude + top);
+    }
+    layerLegend(layer);
+  }
+  const transition = () => (reduced() ? 0 : 550);
+  document
+    .getElementById('reset')
+    .addEventListener('click', () => globe.pointOfView(initial(), transition()));
+  for (const [id, factor] of [
+    ['zoom-in', 0.8],
+    ['zoom-out', 1.25],
+  ]) {
+    document
+      .getElementById(id)
+      .addEventListener('click', () =>
+        globe.pointOfView(
+          {
+            altitude: Math.max(
+              0.65,
+              Math.min(Math.max(5.5, initial().altitude * 1.6), globe.pointOfView().altitude * factor)
+            ),
+          },
+          transition()
+        )
+      );
+  }
+  const motion = document.getElementById('motion');
+  let paused = false;
+  function updateMotion() {
+    const stopped = paused || reduced();
+    if (stopped) globe.pause({ finishRise: reduced() });
+    else globe.play();
+    motion.disabled = reduced();
+    motion.textContent = reduced() ? '静态模式' : paused ? '继续动画' : '暂停动画';
+    motion.setAttribute('aria-pressed', String(stopped));
+  }
+  updateMotion();
+  motion.addEventListener('click', () => {
+    paused = !paused;
+    updateMotion();
+  });
+  motionPreference.addEventListener('change', updateMotion);
+  const visibility = () => (document.hidden ? globe.pauseAnimation() : globe.resumeAnimation());
+  document.addEventListener('visibilitychange', visibility);
+  window.addEventListener(
+    'beforeunload',
+    () => {
+      resize.disconnect();
+      motionPreference.removeEventListener('change', updateMotion);
+      document.removeEventListener('visibilitychange', visibility);
+      globe.destroy();
+    },
+    { once: true }
+  );
+  await Promise.all([ready, globe.surfaceReady]);
+  status.textContent = '';
+  document.body.dataset.globeReady = 'true';
+} catch (error) {
+  instance?.destroy();
+  status.textContent = '地球加载失败 · ' + error.message;
+  console.error(error);
+}
 </script></body></html>

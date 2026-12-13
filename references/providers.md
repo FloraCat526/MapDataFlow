@@ -62,7 +62,7 @@ MapLibre 和 Mapbox 支持 `weight: "count"` 及 `weight: "value"`。高德和�
 
 地图底图可按[影像/地形配置](basemaps.md)为 MapLibre/Mapbox 加载 raster 与 DEM；默认 OpenFreeMap 是矢量背景。场景叙事另提供[MapTiler SDK](capabilities/maptiler.md)、[CesiumJS](capabilities/cesium.md)和具有地理范围的静态地图目标。在 `build_visual_html.py` 的请求中设置 `{"domain":"scene","effect":"narrative"}` 即可使用这些镜头目标。各目标适用的效果和地图图层仍由[图商清单](../src/providers/capabilities.json)分别约束。
 
-地球数据可视化的 HTML 使用 Globe.GL。旅游行程和故事时间轴 HTML、原生 Remotion 视频模板使用 MapLibre。选择输出格式时核对 `outputsByEffect`。`videoTemplates` 列出图商可用的视频模板。`scene` 接受镜头计划，`geojson` 接受 GeoJSON 数据，后者仅支持 MapLibre。
+[地球数据可视化](globe-components.md)的 HTML 使用 Globe.GL 2.46.2 和 Three.js 0.185.0，蜂窝热力柱按需加载 h3-js 4.3.0。旅游行程和故事时间轴 HTML、原生 Remotion 视频模板使用 MapLibre。选择输出格式时核对 `outputsByEffect`。`videoTemplates` 列出图商可用的视频模板。`scene` 接受镜头计划，`geojson` 接受 GeoJSON 数据，后者仅支持 MapLibre。
 
 ## 近期变更与坐标限制
 

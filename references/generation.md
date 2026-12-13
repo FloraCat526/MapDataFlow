@@ -66,7 +66,7 @@ python3 SKILL_DIR/scripts/build_visual_html.py WORK/profile/normalized.geojson -
 
 ### 其他 HTML 类别
 
-- `{"domain":"globe","effect":"flight","title":"跨洲航线"}` 配合已核实的 OD 数据使用 Globe.GL。区域设色和指标柱需要对应几何与数值字段，详见[地球组件](globe-components.md)。
+- `{"domain":"globe","effect":"flight","title":"跨洲航线"}` 配合已核实的 OD 数据使用 Globe.GL。球面由 `style` 选择，单层通过 `layerStyle` 调整。多层用 `layers` 数组，各层独立配置 `effect` 和 `style`。发光点、线宽映射与热力叠加示例见[地球组件](globe-components.md)。
 - `{"domain":"scene","effect":"story"}` 配合[故事数据](story-timeline.md)生成时间轴，`itinerary` 使用[行程数据](travel-itinerary.md)。两者可在 spec 中设置 `basemap`，也可以传 `--basemap FILE`，二选一。
 - `{"domain":"scene","effect":"narrative"}` 配合 `scene.json` 生成镜头叙事。可在 spec 中指定 `theme`。镜头、路线和媒体引用保留在场景文件内。可用 `--media-root DIR` 指定本地素材目录。视频使用下方的工程生成器。
 

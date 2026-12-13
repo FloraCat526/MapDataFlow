@@ -5,14 +5,17 @@ import math
 from mapdataflow.coordinates import display_geometry, require_wgs84
 from mapdataflow.providers import CATALOG, resolve_provider
 
-GLOBE_EFFECTS = tuple(CATALOG['globe']['providers']['globe.gl']['effects'])
+GLOBE_PROVIDER = CATALOG['globe']['providers']['globe.gl']
+GLOBE_EFFECTS = tuple(GLOBE_PROVIDER['effects'])
 
 
 def coordinate(value):
     return (
         isinstance(value, (list, tuple))
         and len(value) >= 2
-        and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value[:2])
+        and all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value[:2]
+        )
         and abs(value[0]) <= 180
         and abs(value[1]) <= 90
     )
@@ -24,17 +27,25 @@ def scalar(value):
 
 def polygon_coordinates(geometry):
     polygons = [geometry['coordinates']] if geometry.get('type') == 'Polygon' else geometry['coordinates']
-    return bool(polygons) and all(
-        rings
+    return (
+        isinstance(polygons, list)
+        and bool(polygons)
         and all(
-            len(ring) >= 4 and all(coordinate(point) for point in ring) and ring[0][:2] == ring[-1][:2]
-            for ring in rings
+            isinstance(rings, list)
+            and bool(rings)
+            and all(
+                isinstance(ring, list)
+                and len(ring) >= 4
+                and all(coordinate(point) for point in ring)
+                and ring[0][:2] == ring[-1][:2]
+                for ring in rings
+            )
+            for rings in polygons
         )
-        for rings in polygons
     )
 
 
-def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
+def prepare(data, effect, value_field=None, label_field=None, *, provider=None, metric=None):
     if effect not in GLOBE_EFFECTS:
         raise ValueError(f'Unknown globe effect: {effect}')
     requested = data.get('provider') if isinstance(data, dict) else None
@@ -57,9 +68,14 @@ def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
             dst = row.get('target', airport.get('position'))
             item_id = row.get('id', index)
             label = (
-                row.get(label_field) if label_field else row.get('label', row.get('name', airport.get('name')))
+                row.get(label_field)
+                if label_field
+                else row.get('label', row.get('name', airport.get('name')))
             )
             category = row.get('category', row.get('region'))
+            value = row.get(value_field or 'value')
+            if (value_field or value is not None) and (not scalar(value) or value < 0):
+                raise ValueError(f'invalid flight weight at row {index + 1}')
             if (
                 not coordinate(src)
                 or not coordinate(dst)
@@ -73,6 +89,7 @@ def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
                 {
                     'id': str(item_id),
                     'source': src[:2],
+                    'value': value,
                     'target': dst[:2],
                     'label': label if label is not None else str(item_id),
                     'category': category if category is not None else 'Other',
@@ -84,7 +101,7 @@ def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
         or data.get('type') != 'FeatureCollection'
         or not isinstance(data.get('features'), list)
     ):
-        raise ValueError('choropleth and spikes require a GeoJSON FeatureCollection')
+        raise ValueError('Globe layers require a GeoJSON FeatureCollection')
     require_wgs84(data)
     result = []
     found_value_field = False
@@ -102,8 +119,8 @@ def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
             found_value_field = found_value_field or value_field in props
             value = props.get(value_field)
         else:
-            fallback = 'population' if effect == 'choropleth' else 'mag'
-            value = viz.get('value', props.get('value', props.get(fallback)))
+            fallback = props.get('population') if effect == 'choropleth' else None
+            value = viz.get('value', props.get('value', fallback))
         label = (
             props.get(label_field)
             if label_field
@@ -122,13 +139,16 @@ def prepare(data, effect, value_field=None, label_field=None, *, provider=None):
                 raise ValueError(f'country row {index + 1} needs Polygon/MultiPolygon')
             if value is not None and (not scalar(value) or value < 0):
                 raise ValueError(f'country row {index + 1} has invalid value')
-        elif effect == 'spikes':
-            if (
-                geometry.get('type') != 'Point'
-                or not coordinate(geometry.get('coordinates'))
-                or not scalar(value)
-            ):
-                raise ValueError(f'spike row {index + 1} needs valid Point and numeric value')
+        else:
+            if metric == 'count':
+                value = 1
+            optional = effect in ('points', 'pulse') and value_field is None
+            if geometry.get('type') != 'Point' or not coordinate(geometry.get('coordinates')):
+                raise ValueError(f'{effect} row {index + 1} needs a valid Point')
+            if not (optional and value is None) and not scalar(value):
+                raise ValueError(f'{effect} row {index + 1} needs a numeric metric')
+            if effect in ('bubble', 'heatmap', 'heat-surface') and value < 0:
+                raise ValueError(f'{effect} requires nonnegative values')
             geometry = {'type': 'Point', 'coordinates': geometry['coordinates'][:2]}
         result.append(
             {

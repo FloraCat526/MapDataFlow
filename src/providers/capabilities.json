@@ -40,7 +40,15 @@
   "globe": {
     "default": "globe.gl",
     "providers": {
-      "globe.gl": {"effects": ["flight", "choropleth", "spikes"], "outputs": ["html"], "renderer": "globe.gl"}
+      "globe.gl": {
+        "styles": ["dots", "atlas-dark", "atlas-light", "satellite-dark", "satellite-day"],
+        "effects": ["points", "bubble", "pulse", "flight", "column", "heatmap", "heat-surface", "hexagon", "choropleth"],
+        "effectLabels": {
+          "points": "散点图", "bubble": "气泡图", "pulse": "呼吸点", "flight": "飞线图", "column": "热力柱",
+          "heatmap": "热力图", "heat-surface": "三维起伏热力图", "hexagon": "蜂窝热力柱", "choropleth": "区域设色"
+        },
+        "outputs": ["html"], "renderer": "globe.gl"
+      }
     }
   },
   "scene": {

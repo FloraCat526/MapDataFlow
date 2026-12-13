@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGlobe, createViz, normalizeGlobeSpikes } from '../src/globe/index.mjs';
+import { createGlobe, createViz, normalizeGlobePoints } from '../src/globe/index.mjs';
 import {
   createSceneTarget,
   normalizeScene,
@@ -44,6 +44,6 @@ test('globe GeoJSON requires a resolved WGS84 datum', () => {
     type: 'FeatureCollection',
     features: [{ geometry: { type: 'Point', coordinates: [12, 34] }, properties: { value: 7 } }],
   };
-  assert.throws(() => normalizeGlobeSpikes(data), /WGS84/);
-  assert.equal(normalizeGlobeSpikes({ ...data, metadata: { dataCrs: 'wgs84' } })[0].value, 7);
+  assert.throws(() => normalizeGlobePoints(data), /WGS84/);
+  assert.equal(normalizeGlobePoints({ ...data, metadata: { dataCrs: 'wgs84' } })[0].value, 7);
 });

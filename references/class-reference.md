@@ -1,6 +1,6 @@
 # MapDataFlow 类参考手册
 
-本文按项目公开的三类能力列出**19 个实际导出的类、参数和方法**：地图数据可视化 13 个、地球数据可视化 3 个、场景叙事可视化 3 个。类签名以当前源码为准；这里的 `spec` 指 JavaScript 组件构造参数，不等同于 HTML 生成器使用的完整页面配置 JSON。选择效果前先按[选型表](selection.md)确认字段和聚合含义；生成单文件 HTML 则使用[生成指南](generation.md)。
+本文按项目公开的三类能力列出**25 个实际导出的类、参数和方法**：地图数据可视化 13 个、地球数据可视化 9 个、场景叙事可视化 3 个。类签名以当前源码为准；这里的 `spec` 指 JavaScript 组件构造参数，不等同于 HTML 生成器使用的完整页面配置 JSON。选择效果前先按[选型表](selection.md)确认字段和聚合含义；生成单文件 HTML 则使用[生成指南](generation.md)。
 
 三个类别都提供 `COMPONENTS` 注册表和 `createViz(target, {effect, data, ...options})` 工厂。类名与效果标识对应，用类别限定同名的类。例如 `map.FlightViz` 和 `globe.FlightViz` 分别绘制平面和球面飞线。
 
@@ -130,27 +130,21 @@ switcher.destroy();
 
 ## 2. 地球数据可视化
 
-公开入口为 [globe/index.mjs](../src/globe/index.mjs)。这一组使用独立的 **Globe.GL** 渲染器，不是 MapLibre 球面图层，也不需要地图 Key。先 `createGlobe(host, options)` 获取球体，再按 `COMPONENTS` 中的效果创建图层。`destroy()` 仅清除当前图层仍持有的数据。飞线端点与指标柱共用点通道，后写入的数据会替换先前的点。
+从 [globe/index.mjs](../src/globe/index.mjs) 导入 `createGlobe` 与 `createViz`。`createGlobe(host, { GlobeCtor, three, h3, style, surface, center })` 接收 Globe.GL 构造器和 Three.js 模块。蜂窝热力柱需要传入 H3 模块。`globe.addLayer({id, effect, data, style})` 与 `createViz(globe, {id, effect, data, style})` 使用同一工厂。
 
-```js
-import {createGlobe, createViz} from './src/globe/index.mjs';
-const globe = createGlobe(document.getElementById('globe'), {
-  // GlobeCtor 默认 globalThis.Globe；texture 默认项目固定的夜间纹理 URL
-  center: {lat: 16, lng: 12, altitude: 2.1},
-  motion: true
-});
-const layer = createViz(globe, {
-  effect: 'flight', data: odRows, onPick: row => console.log(row), motion: true
-});
-```
-
-| 类 | 构造参数与数据 | 方法与拾取 |
+| 公开类 | `effect` | 数据与拾取 |
 | --- | --- | --- |
-| `FlightViz` | `new FlightViz(globe, {onPick, motion:true})`；`setData()` 接受 OD 数组或 `{origin:{position}, routes:[...]}`。每条有 WGS84 `source/target`（或 `airport.position`），建议提供唯一 `id`；缺失时按数组索引生成，重复 ID 会报错。可有 `label/name`、`category/region`。 | 球面弧线、类别色与目的地点；`onPick` 收到规范化 OD 行。 |
-| `ChoroplethViz` | `new ChoroplethViz(globe, {onPick, motion:true})`；`setData()` 接受 Polygon/MultiPolygon FeatureCollection，数值取 `properties.__viz.value`、`value` 或 `population`；允许 `null`，不允许负数。 | 球面区域设色；缺失灰色，零值保留；`onPick` 收到 `{id,label,value,geometry}`。当前颜色按 `log10(1+value)` 映射。 |
-| `SpikesViz` | `new SpikesViz(globe, {onPick, motion:true, minValue?, maxValue?, unit?})`；`setData()` 接受 Point FeatureCollection，有限指标取 `properties.__viz.value`、`value` 或 `mag`。若同时指定 min/max，必须递增。 | 球面指标柱；`onPick` 收到 `{id,lng,lat,value,label}`。高度和颜色是指标的视觉映射，不是海拔；`unit` 用于标签。 |
+| `PointsViz` | `points` | 散点图。可按数值映射半径、颜色与发光强度 |
+| `BubbleViz` | `bubble` | 气泡图。非负指标映射至面积，动态高光保留数值面积 |
+| `PulseViz` | `pulse` | 呼吸点。点芯大小保持稳定，光晕和波纹提示位置 |
+| `FlightViz` | `flight` | 飞线图。拾取返回起点、终点、类别和可选流量 |
+| `ColumnViz` | `column` | 热力柱。一点一柱，拾取返回单点指标。支持顶端发光 |
+| `HeatmapViz` | `heatmap` | 热力图。球面密度以颜色表示，可拾取相对热度 |
+| `HeatSurfaceViz` | `heat-surface` | 三维起伏热力图。按相对热度调节高度和峰形 |
+| `HexagonViz` | `hexagon` | 蜂窝热力柱。按 H3 单元聚合，可拾取单元 ID、中心、记录数和统计值 |
+| `ChoroplethViz` | `choropleth` | 区域设色。拾取返回区域 ID、标签、指标和几何，缺失值与零分开显示 |
 
-三个类均提供 `setData(data): this`、`pause()`、`play()`、`inspect()`、`destroy()`。`pause()/play()` 控制球体自动旋转；飞线同时控制流光。`motion:false` 时 `play()` 不启用动画。`inspect()` 返回 `rendererOwner:'third-party'`、`provider:'globe.gl'`、类名、数据量和暂停状态。`createGlobe()` 的 `texture` 与 Globe.GL SDK 默认需联网；可自行提供并托管资源。[地球输入示例与生成命令](globe-components.md)。
+直接构造时用 `new PointsViz(globe, options).setData(data)`。图层均支持 `setData`、`setStyle`、`setVisible`、`pause`、`play`、`inspect`、`destroy`。`onPick(row, event, layer)` 可定位到具体图层。用 `syncGlobeCameras(left, right)` 同步两个实例的视角。完整可运行示例、样式单位、字段和方法见[地球组件](globe-components.md)。
 
 ## 3. 场景叙事可视化
 
@@ -177,4 +171,4 @@ story.destroy();
 
 ## 使用边界
 
-本手册记录**已封装的公开类**。仓库有少数为特定数据制作的页面效果，例如公路事故的指标线宽与出租车快照切换；它们尚无对应通用类，不能算入上述类清单。高德、百度、腾讯和 Google 的渲染适配器由工厂调度，不重复计入上述 19 个类。各平台的其他扩展方案见[能力文档](capabilities/index.md)。
+本手册记录**已封装的公开类**。仓库有少数为特定数据制作的页面效果，例如公路事故的指标线宽与出租车快照切换；它们尚无对应通用类，不能算入上述类清单。高德、百度、腾讯和 Google 的渲染适配器由工厂调度，不重复计入上述 25 个类。各平台的其他扩展方案见[能力文档](capabilities/index.md)。

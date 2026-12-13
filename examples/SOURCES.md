@@ -83,7 +83,7 @@ The [deck.gl highway example](https://deck.gl/examples/geojson-layer-paths) attr
 
 - **球面飞线** `maps/globe-flights.html` 复用 `data/flights.json` 的 125 条从新加坡出发的历史机场连接；来源、2014 年数据时效及 ODbL / DbCL 条件同上。颜色表示目的地洲，弧高与流光不表示实际航迹、航班频次或速度。
 - **球面区域设色** `data/globe-countries.geojson`：177 个国家或地区的边界来自 [Natural Earth 1:110m Admin 0](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/)，公共领域；按 ISO3 关联 [World Bank WDI 2024 年总人口 SP.POP.TOTL](https://data.worldbank.org/indicator/SP.POP.TOTL)。169 个区域有值，8 个保持 `null`，未以零填充或编造。World Bank 指标遵循其[开放数据使用条款](https://www.worldbank.org/ext/en/legal/terms-conditions/datasets)，通常为 CC BY 4.0。边界是小比例尺示意，不用于法定边界或面积测量。颜色采用对数映射，代表人口总量，不是密度；不同国家统计口径差异不由本示例修正。
-- **球面棱柱** `data/globe-quakes.geojson`：数据来自 [USGS 全球月度 GeoJSON 快照](https://earthquake.usgs.gov/earthquakes/feed/)，生成时间为 **2026-09-15 02:05:01 UTC**。从 10,807 条记录中筛选出震级 **M ≥ 4.5** 的 591 条事件。只保留事件 ID、坐标、地名、震级和时间；USGS 数据为[美国政府公共领域资料](https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs)。不同震级类型未统一；柱高按视觉比例缩放，不是震源深度、海拔或影响范围。示例不是实时监测。
+- **球面地震热力** `data/globe-quakes.geojson`：数据来自 [USGS 全球月度 GeoJSON 快照](https://earthquake.usgs.gov/earthquakes/feed/)，生成时间为 **2026-09-15 02:05:01 UTC**。从 10,807 条记录中筛选出震级 **M ≥ 4.5** 的 591 条事件。只保留事件 ID、坐标、地名、震级和时间；USGS 数据为[美国政府公共领域资料](https://www.usgs.gov/information-policies-and-instructions/acknowledging-or-crediting-usgs)。热力按 591 次事件计数，热力柱表示其中 9 次 M ≥ 6 的事件。震级类型未统一，柱高按视觉比例缩放。此示例使用历史快照。
 
 ## 新加坡两日漫游
 
@@ -103,4 +103,4 @@ The [deck.gl highway example](https://deck.gl/examples/geojson-layer-paths) attr
 
 ## 地图服务
 
-平面矢量底图使用 MapLibre GL JS 与 OpenFreeMap，页面保留其地图资源所需的归属文字（包含 OpenMapTiles、OpenStreetMap）；地震示例的卫星底图与山地飞越使用上述影像 / DEM 来源。地球示例使用独立 Globe.GL 渲染器与示例纹理。仓库示例默认不含商业图商 Key。数据文件的大小与 SHA-256 见 [manifest.json](manifest.json)。
+平面矢量底图使用 MapLibre GL JS 与 OpenFreeMap，页面保留其地图资源所需的归属文字（包含 OpenMapTiles、OpenStreetMap）；地震示例的卫星底图与山地飞越使用上述影像 / DEM 来源。地球示例通过 Globe.GL 和 Three.js 渲染，陆地轮廓与地形纹理的[来源见地球组件](../references/globe-components.md)。仓库示例默认不含商业图商 Key。数据文件的大小与 SHA-256 见 [manifest.json](manifest.json)。

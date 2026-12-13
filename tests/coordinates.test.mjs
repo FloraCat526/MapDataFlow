@@ -54,7 +54,7 @@ test('conflicting coordinate declarations fail at the public map, globe and scen
       () => map.projectMapData(data, { provider: 'maplibre' }),
       () => map.prepareGlLayer(data, { effect: 'points' }),
       () => aggregateHexagons(data),
-      () => globe.normalizeGlobeSpikes(data),
+      () => globe.normalizeGlobePoints(data),
       () => globe.normalizeGlobeFlights({ ...problem, routes: [] }),
       () => scene.normalizeItinerary({ ...problem, days: [{}] }),
       () => scene.normalizeStory({ ...problem, events: [{}] }),

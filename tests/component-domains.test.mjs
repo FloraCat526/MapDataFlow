@@ -49,6 +49,34 @@ test('catalog entries refer to real components and preserve class names', async 
   }
 });
 
+test('the globe API and provider list expose exactly nine named effects in display order', async () => {
+  const labels = {
+    points: '散点图',
+    bubble: '气泡图',
+    pulse: '呼吸点',
+    flight: '飞线图',
+    column: '热力柱',
+    heatmap: '热力图',
+    'heat-surface': '三维起伏热力图',
+    hexagon: '蜂窝热力柱',
+    choropleth: '区域设色',
+  };
+  const { effects, effectLabels } = (await getCapabilities()).globe.providers['globe.gl'];
+  assert.deepEqual(effectLabels, labels);
+  assert.deepEqual(effects, Object.keys(labels));
+  assert.deepEqual(Object.keys(globe.COMPONENTS), effects);
+  assert.deepEqual(
+    Object.keys(globe)
+      .filter((k) => /^[A-Z].*Viz$/.test(k))
+      .sort(),
+    Object.values(globe.COMPONENTS)
+      .map((Type) => Type.name)
+      .sort()
+  );
+  for (const effect of effects) assert.equal(globe.COMPONENTS[effect].effect, effect);
+  assert.notEqual(globe.HexagonViz, map.HexagonViz);
+});
+
 test('a provider cannot be silently ignored inside a layer spec', async () => {
   const spec = { effect: 'points', provider: 'amap' };
   assert.throws(() => map.createViz({}, { effect: 'points', spec, data: {} }), /provider/);

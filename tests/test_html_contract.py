@@ -62,7 +62,7 @@ class HtmlContractTests(unittest.TestCase):
             ('scene', 'narrative', {'basemap_path': self.root / 'absent.json'}, 'BASEMAP_CONFIG'),
             ('scene', 'story', {'media_root': self.root}, 'MEDIA_ROOT'),
             ('map', 'points', {'media_root': self.root}, 'MEDIA_ROOT'),
-            ('globe', 'spikes', {'media_root': self.root}, 'MEDIA_ROOT'),
+            ('globe', 'column', {'media_root': self.root}, 'MEDIA_ROOT'),
         ]:
             with self.subTest(effect=effect):
                 self.spec.write_text(json.dumps({'domain': domain, 'effect': effect}))
@@ -179,7 +179,7 @@ class HtmlContractTests(unittest.TestCase):
         self.out.write_text('keep')
         for data, spec in [
             ([None], {'domain': 'globe', 'effect': 'flight'}),
-            ({**fixture('points'), 'features': [None]}, {'domain': 'globe', 'effect': 'spikes'}),
+            ({**fixture('points'), 'features': [None]}, {'domain': 'globe', 'effect': 'column'}),
             (fixture('points'), {'effect': 'pulse', 'title': None}),
         ]:
             self.data.write_text(json.dumps(data))

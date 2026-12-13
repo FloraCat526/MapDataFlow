@@ -1,63 +1,227 @@
 # 地球数据可视化
 
-用户明确需要全球球面视角、跨洲连接或球面上的三维指标时使用。本模式使用独立的 [Globe.GL](https://globe.gl/) WebGL 渲染器，`rendererOwner: third-party`；不是 MapLibre 图层，也不把 Globe.GL 效果冒充指定图商的能力。默认的区域/城市平面地图仍为 MapLibre + OpenFreeMap。用户指定 Mapbox 等图商时，先核查其球面/自定义层能力与已授权 Key；只有确认目标效果缺口后才按 [渲染归属](provider-rendering.md) 加第三方效果，并清楚说明实际底图与渲染来源。
+用 `style` 选择球面，用 `surface` 调整陆地、海洋和光照。数据效果通过 `addLayer` 独立叠加。更换球面时，现有数据、筛选和相机保持不变。
 
-| 效果 | 适合的问题 | 必需输入 | 实际编码 | 不适用 |
-|---|---|---|---|---|
-| `flight` · `FlightViz` | 全球 OD 网络连接与方向 | 唯一 ID、WGS84 起终点、可选类别 | 球面弧线和流动亮段；目的地同色点 | 只有位置点、需要真实道路或航迹、需要准确航班量但无流量字段 |
-| `choropleth` · `ChoroplethViz` | 全球行政区非负指标对比 | Polygon/MultiPolygon、区域关联键、非负数值及单位 | 球面区域对数颜色；缺失灰色，零值保留 | 负值/发散指标、无真实边界、分母不一致的比例、区域内细节比较 |
-| `spikes` · `SpikesViz` | 全球位置事件的强度对比 | Point、非负或明确域的数值、单位 | 柱高与颜色共同编码；位置落在球面 | 点过密而需要精确逐条比较、把柱高误认成物理海拔或影响范围 |
+运行 `python3 scripts/list_providers.py --domain globe` 可查询球面、图层 ID 及对应的中文名 `effectLabels`。五种球面和九种图层使用同一套 [JavaScript 入口](../src/globe/index.mjs)。[Globe.GL](https://globe.gl/) 负责球体、相机和原生图层，Three.js 渲染自定义几何和着色器，蜂窝热力柱使用 [H3](https://h3geo.org/docs/api/indexing/)。渲染归属为 `third-party`，图商标识为 `globe.gl`。指定其他图商时先核对[图商能力](providers.md)，生成器会拒绝不匹配的指定。
 
-球体只能同时看到一个半球；若要精确比较数值或研究一个城市，配套平面图与明细通常更合适。飞线弧高、流光速度与柱高是视觉参数，不能写成真实轨迹、速度、震源深度。区域设色须区分总量与密度、缺失与零；样例人口使用对数色阶，不是按面积标准化的人口密度。
+## 1. 初始化与切换球面
 
-使用 `scripts/build_visual_html.py` 生成 HTML，在配置中指定 `"domain":"globe"`。组件入口为 `src/globe/index.mjs`。输入为分析后、已确认 WGS84 的 OD JSON 或 GeoJSON；对于原始数据，先按 [数据契约](data-contract.md) 与 [转换](transforms.md) 核实坐标、ID、指标，不能仅凭坐标范围猜 CRS。仓库的 `examples/` 有完整演示数据，但不随 Skill 安装；下面的输入格式可在独立安装后直接使用。
+| `style` | 外观 | 适用场景 |
+| --- | --- | --- |
+| `dots`（默认） | 疏朗点阵勾勒大陆，无国界 | 呼吸点、跨洲飞线、对比节点 |
+| `atlas-dark` | 深蓝海陆与地形明暗 | 地震密度、带发光顶端的热力柱 |
+| `atlas-light` | 浅蓝海洋、浅色浮雕陆地 | 蜂窝热力柱、逐点热力柱 |
+| `satellite-dark` | 调暗的自然色影像 | 发光散点、消费或人口分布 |
+| `satellite-day` | 自然色影像 | 三维起伏热力图和事件分布 |
 
-### 输入格式
+直接集成时，在使用 ES 模块的应用中提供 `globe.gl@2.46.2` 和 `three@0.185.0`。使用蜂窝热力柱时另传入 `h3-js@4.3.0`。以下示例假设容器 ID 为 `earth`，使用两条演示记录。包路径指当前源码构建的包，也可在仓库根目录导入 `./src/globe/index.mjs`。
 
-坐标统一为 `[经度, 纬度]`。飞线接受 OD 数组；每条连接的 `id` 必须唯一。`category` 可用于按目的地分色，但不表示连接流量。
+```js
+import Globe from 'globe.gl';
+import * as three from 'three';
+import { createGlobe } from '@floracat/geo-data-viz/globe';
 
-```json
-[{"id":"SIN-ROM","source":[103.994,1.350],"target":[12.251,41.800],"label":"Rome","category":"Europe"}]
+const globe = createGlobe(document.getElementById('earth'), {
+  GlobeCtor: Globe, three,
+  style: 'satellite-dark',
+  surface: { backgroundColor: '#060d19', rimIntensity: 0.32 },
+  center: { lat: 30, lng: 112, altitude: 1.9 },
+  autoRotate: false
+});
+await globe.surfaceReady;
+
+const cities = {
+  type: 'FeatureCollection',
+  metadata: { dataCrs: 'wgs84' },
+  features: [
+    { type: 'Feature', id: 'a', geometry: { type: 'Point', coordinates: [121.47, 31.23] },
+      properties: { name: '上海', weight: 82 } },
+    { type: 'Feature', id: 'b', geometry: { type: 'Point', coordinates: [103.82, 1.35] },
+      properties: { name: '新加坡', weight: 28 } }
+  ]
+};
+const lights = globe.addLayer({
+  id: 'cities', effect: 'points', data: cities,
+  valueField: 'weight', minValue: 0, maxValue: 100,
+  style: {
+    colors: ['#ffac59', '#fff2c1'], scale: 'sqrt',
+    radius: [0.6, 3.5], intensity: [0.25, 1.4],
+    glow: true, glowColor: '#ffa453', glowRadius: 9,
+    glowIntensity: 0.55, falloff: 3.6, blend: 'additive'
+  },
+  onPick: row => console.log(row.label, row.value)
+});
 ```
 
-区域设色和指标柱接受 GeoJSON FeatureCollection。区域用 Polygon/MultiPolygon 和 `properties.__viz.value`；指标柱用 Point 和数值。`__viz.label` 用于拾取详情，数值缺失的区域保留 `null`；已绑定的 `__viz.value` 或显式 `value` 为 `null` 时，不回退到其他源列。可用 `valueField` 和 `labelField` 指向源属性。只有区域设色允许缺失指标。
+夜光效果由散点的点芯与光晕共同绘制。`radius` 控制点芯，`intensity` 控制每个点的亮度，`glowIntensity` 控制光晕相对强度。密集区用 `additive` 叠加，更容易形成连续灯带。底图不会预先画入灯光。按人口或权重发光时，图例要标注真实指标。卫星辐亮度栅格需先按地理参考采样、处理无效值并保留单位，组件不直接解析 GeoTIFF。
 
-```json
-{"type":"FeatureCollection","metadata":{"dataCrs":"wgs84"},"features":[{"type":"Feature","id":"AAA","geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]},"properties":{"__viz":{"label":"Area A","value":1200}}}]}
+| 初始化参数 | 说明 |
+| --- | --- |
+| `center` | JS 使用 `{lat,lng,altitude}`，高度以地球半径为单位。HTML 配置使用 `[纬度,经度,高度]`。数据坐标始终用 `[经度,纬度]` |
+| `autoRotate`、`rotationSpeed`、`motion`、`pixelRatio` | 默认自转、速度 0.16、开启动画，像素比上限 1.75。关闭自转可保留呼吸和飞线动画 |
+| `surface.backgroundColor`、`landColor`、`oceanColor` | 六位十六进制颜色。卫星影像自带海陆颜色 |
+| `surface.dotSpacing`、`dotRadius`、`dotOpacity` | 仅点阵。间距、半径以球面角度表示，默认 1.55°、0.18°、0.75。点阵不参与数据统计和拾取 |
+| `surface.atmosphere`、`atmosphereColor`、`atmosphereAltitude` | 球外大气开关、颜色、相对高度 |
+| `surface.rimColor`、`rimIntensity`、`rimPower` | 球缘高光的颜色、强度和收束程度。强度为零可关闭 |
+| `surface.ambientLight`、`directionalLight`、`bumpScale`、`graticules` | 环境光、方向光、地形明暗、经纬网。`bumpScale: 0` 跳过地形纹理加载 |
+| `texture` | 仅 JS，卫星风格可传允许跨域的 HTTP(S) 等距圆柱投影影像 URL |
+
+## 2. 选择图层
+
+| 图层 | `effect` 与公开类 | 数据与编码 | 主要样式参数 |
+| --- | --- | --- | --- |
+| 散点图 | `points` · `PointsViz` | 一个点对应一个位置，可按指标映射发光强度 | `radius`、`intensity`、`strokeWidth`、`strokeColor`、`glow` |
+| 气泡图 | `bubble` · `BubbleViz` | 按非负指标插值气泡面积，默认下界为 0 | `radius`、`duration`、`breathIntensity`、`pulse`、`glow` |
+| 呼吸点 | `pulse` · `PulseViz` | 点芯表示位置和规模，光晕和扩散环提示关注 | `pulseRadius`、`rings`、`duration`、`breathIntensity` |
+| 飞线图 | `flight` · `FlightViz` | 以有向起终点连接两地，支持流量线宽和流光 | `width`、`altitude` 或 `arcScale`、`trail`、`trailLength`、`trailWidth`、`trailColor`、`duration`、`trailGlow`、`lineOpacity`、`endpoints`、`endpointRadius`、`originRadius`、`originColor` |
+| 热力柱 | `column` · `ColumnViz` | 每个点沿球面法线升起一根柱，柱高表示单点指标 | `radius`、`height`、`sides`、`altitude`、`tipRadius`、`glow`、`riseDuration`、`riseDelay` |
+| 热力图 | `heatmap` · `HeatmapViz` | 贴地显示球面高斯核密度 | `bandwidth`、`intensity`、`altitude`、`colors` |
+| 三维起伏热力图 | `heat-surface` · `HeatSurfaceViz` | 连续热区按相对热度隆起，可调整峰形 | 热力图参数及 `height`、`heightScale`、`threshold`、`sharpness`、`riseDuration`、`riseDelay` |
+| 蜂窝热力柱 | `hexagon` · `HexagonViz` | 按 H3 单元聚合，每个非空单元用一根柱表示统计值 | `resolution`、`aggregation`、`gap`、`height`、`strokeColor`、`sideColor`、`riseDuration`、`riseDelay` |
+| 区域设色 | `choropleth` · `ChoroplethViz` | 按 Polygon 或 MultiPolygon 的非负区域指标设色。默认对数色阶，区分缺失值和零 | `missingColor`、`height`、`strokeColor`、`sideColor` |
+
+**字段和统计口径**
+
+- 先按[数据契约](data-contract.md)确认 WGS84。GeoJSON FeatureCollection 要声明 `metadata.dataCrs`，JS 也接受已核实的 Feature 数组。`valueField`、`labelField` 指向 properties 中的字段。省略数值字段时优先用 `__viz.value`、`value`，区域还识别 `population`。以震级为指标时显式指定 `valueField: 'mag'`。
+- 飞线输入为 `[{id,source:[lng,lat],target:[lng,lat],category,value}]`。也接受 `{origin:{position},routes:[...]}` 与 `airport.position`。ID 可省略，显式 ID 必须唯一。`valueField` 读取每条记录的非负流量。设定区间线宽时每条路线都要有权重。弧高、方向动画和速度只表示视觉效果。
+- 热力图和三维起伏热力图默认按记录计数。指定 `valueField` 后按值加权，也可用 `weight: 'value'` 读取默认指标。权重需非负。两者共用球面高斯核密度计算，`bandwidth` 默认 3.4°。两张图仅在数据、筛选、带宽、权重和色阶一致时可按相同口径解读。拾取值是本层相对热度。
+- 热力柱适合比较逐点指标。设置较小的 `radius` 并开启 `glow` 可以突出少量事件，`tipRadius` 控制顶端光点。
+- 蜂窝热力柱适合比较单元统计值。`resolution` 取 0–15，默认 2。`aggregation` 支持 `count`、`sum`、`mean`、`min`、`max`。计数时省略 `valueField`。`gap` 控制单元间距比例。拾取返回单元 ID、中心、统计值和记录数。H3 在部分位置会出现五边形。
+
+### 三维起伏热力图的峰形与颜色
+
+默认高度按相对热度线性变化。相邻点会共同形成峰，峰顶可能位于观测点之间。绘制其中一个位置的精确数值时请选择热力柱。
+
+下面使用初始化示例中的 `cities` 和 `globe`。先用 `bandwidth` 选定热区范围，再单独调节高度和色带。人口、订单量等非负权重用 `valueField` 绑定。若每个点代表一次事件，省略 `valueField` 并选用 `weight: 'count'`。
+
+```js
+lights.setVisible(false);
+const peaks = globe.addLayer({
+  id: 'city-density', effect: 'heat-surface', data: cities, valueField: 'weight',
+  style: {
+    bandwidth: 1.55, height: 0.2, heightScale: 'sqrt', threshold: 0.045, sharpness: 1.65,
+    scale: 'sqrt', intensity: 1.16, opacity: 0.95, pickable: true,
+    colors: ['#0b1b64', '#2358ff', '#0ddafa', '#ffed51', '#ff972a', '#fa142b']
+  },
+  onPick: ({ lat, lng, value }) => console.log(lat, lng, value)
+});
+peaks.setStyle({ sharpness: 2, height: 0.22 });
 ```
 
-```json
-{"type":"FeatureCollection","metadata":{"dataCrs":"wgs84"},"features":[{"type":"Feature","id":"quake-1","geometry":{"type":"Point","coordinates":[142.5,38.2]},"properties":{"__viz":{"label":"Event 1","value":5.4}}}]}
+| 参数 | 用法 |
+| --- | --- |
+| `bandwidth` | 三维起伏热力图取 0.9°–45°。贴地热力图取 1.5°–45°。增大时邻近热点更容易连成片，减小时能分辨更近的峰 |
+| `height`、`altitude` | 峰高上限为地球半径的 0.001–2 倍，取单值，默认 0.12。`altitude` 抬升整张热面，默认 0.002 |
+| `threshold` | 按原始相对热度取 0–0.95，默认 0。低于该值的热区仍有颜色，保持贴地 |
+| `heightScale` | 取 `linear`、`sqrt` 或 `log`，默认 `linear`。一个峰特别突出时可用 `log` 抬高其余峰 |
+| `sharpness` | 取 1–6，默认 1。数值越大，坡面越窄。设为 2 可让峰顶更尖。改变峰形不会改变热度读数 |
+| `scale`、`intensity`、`colors` | 分别调节颜色映射、色带强度和由低至高的颜色。单独改变这些参数会保留峰高 |
+| `pickable` | 默认关闭。开启后返回交点的经纬度与 0–1 的相对热度。全零权重不显示热区 |
+
+### 蜂窝热力柱
+
+JS 初始化时先导入 `import * as h3 from 'h3-js'`，将 `h3` 传给 `createGlobe`。以下示例以每个单元内的指标总和决定柱高和颜色。最后一行演示切换到均值。生成独立 HTML 时会按需加载 H3。
+
+```js
+const cells = globe.addLayer({
+  effect: 'hexagon', data: cities, valueField: 'weight',
+  style: {
+    resolution: 2, aggregation: 'sum', height: [0.012, 0.16],
+    gap: 0.06, strokeColor: '#bcf1ff', riseDuration: 1500
+  },
+  onPick: ({ id, count, value }) => console.log(id, count, value)
+});
+cells.setStyle({ aggregation: 'mean' });
 ```
 
-### 生成 HTML
+### 循环动效与首次抬升
 
-每个请求使用独立的配置文件，数据文件只包含航线或地理要素。
+| 效果 | 默认表现 | 图层 `style` 参数 |
+| --- | --- | --- |
+| `bubble` | 高光缓慢移动，外缘随亮度起伏。气泡面积始终对应同一个值 | `duration: 3100`、`breathIntensity: 0.78` |
+| `pulse` | 点芯明暗交替，光晕和两道波纹依次向外扩散 | `duration: 2200`、`breathIntensity: 0.88`、`rings: 2`、`pulseRadius: 16` |
+| `column` | 底部固定，柱顶和顶端光点沿球面法线升至目标高度 | `riseDuration: 1500`、`riseDelay: 0` |
+| `hexagon` | 蜂窝柱和顶面描边一同升高，拾取值始终对应整个单元 | `riseDuration: 1500`、`riseDelay: 0` |
+| `heat-surface` | 先铺开热区，再按相对热度抬升。色带和热度读数保持稳定 | `riseDuration: 1500`、`riseDelay: 0` |
+
+- 时间单位为毫秒。`duration` 是循环周期，范围 100–120000。`breathIntensity` 取 0–1，设为 0 关闭明暗起伏。扩散环由 `pulse` 独立开关。各点错开相位，坐标和点击范围保持稳定。
+- `riseDelay` 和 `riseDuration` 各取 0–120000。底图就绪且图层首次可见后开始计时。`riseDuration: 0` 会跳过等待，直接显示完整高度。完成后再更新数据、改样式、隐藏或显示图层都不会重播。贴地热力 `heatmap` 始终贴合球面。
+- `autoRotate: false` 只关闭自转。关闭整球或单层动画用相应层级的 `motion: false`。`globe.pause()` 和 `layer.pause()` 暂停进度，`play()` 从原处继续。`globe.pause({ finishRise: true })` 可直接完成所有抬升。生成的 HTML 会响应系统的“减少动态效果”设置并展示最终高度。
+
+下面两种写法任选其一，沿用初始化示例中的 `cities` 和 `globe`。
+
+```js
+globe.addLayer({
+  effect: 'bubble', data: cities, valueField: 'weight',
+  style: { duration: 3000, breathIntensity: 0.92 }
+});
+```
+
+```js
+globe.addLayer({
+  effect: 'heat-surface', data: cities, valueField: 'weight',
+  style: { height: 0.16, riseDelay: 120, riseDuration: 1620 }
+});
+```
+
+## 3. 自定义参数和更新
+
+- 图层通用参数有 `id`、`visible`、`motion`、`unit`。同一地球上的 ID 必须唯一，默认使用效果名。同类图层可用不同 ID 多次添加。
+- `style.color` 为单色，`style.colors` 为含 1–16 个 `#RRGGBB` 的色带，二选一。`opacity` 为 0–1。`pickable` 控制拾取，热力层默认关闭，避免挡住其他数据。
+- `style.scale` 可选 `linear`、`sqrt`、`log`。后两种要求非负数。非热力图层可用 `minValue`、`maxValue` 固定数值范围。`filter: {min,max}` 在绘制前按原始数值筛选，范围包含端点，不适用于 H3 和计数热力。
+- 点半径、点亮度、热力柱的半径与高度、蜂窝热力柱和区域高度、飞线宽度可给常量或 `[低值对应样式, 高值对应样式]`。点芯、描边、光晕、脉冲、柱顶光点半径、飞线宽度和端点半径以 CSS 像素计。热力柱的半径用角度。高度用地球半径的比例。动画周期 `duration` 用毫秒。
+- 点类支持 `pulse` 开关。`rings` 取 1–6。飞线的 `trailLength` 是弧长比例，`trailWidth` 是线宽倍数。`trailGlow` 控制尾迹的柔光范围，`lineOpacity` 单独设置流光下的底线透明度。`glow` 可用于点类、飞线端点和热力柱的顶端。`glowColor` 默认跟随点色，`falloff` 越大光晕收束越快。`blend` 支持 `normal`、`additive`。
+- JS 可传取值函数覆盖对应映射。点类支持 `getColor`、`getRadius`、`getIntensity`，飞线支持 `getColor`、`getWidth`，热力柱支持 `getColor`、`getRadius`、`getHeight`，蜂窝热力柱与区域支持 `getColor`、`getHeight`。参数依次为规范化记录、筛选后的索引、原始 Feature 或 OD 行。蜂窝热力柱传聚合记录，第三项为空。取值函数返回单个合法样式值。JSON 只接受声明式配置。详见[共用参数规则](../src/globe/options.json)。
+
+```js
+// 可直接接在初始化示例后
+await globe.setStyle('dots', { dotSpacing: 2.1, dotOpacity: 0.55 });
+lights.setStyle({ glowRadius: 12, pulse: true, rings: 2 });
+const flows = globe.addLayer({
+  id: 'routes', effect: 'flight', valueField: 'flow',
+  data: [
+    { id: 'ab', source: [121.47, 31.23], target: [103.82, 1.35], flow: 64 },
+    { id: 'ac', source: [121.47, 31.23], target: [139.69, 35.69], flow: 25 }
+  ],
+  style: { colors: ['#ffbb86', '#78baff'], width: [0.65, 2.4],
+    arcScale: 0.35, trailLength: 0.16, trailColor: '#ffffff', duration: 2600 }
+});
+flows.setVisible(false);
+globe.setLayerVisibility('routes', true);
+```
+
+| 操作 | 接口 |
+| --- | --- |
+| 管理球面 | `await globe.surfaceReady`、`await globe.setStyle(name, surface, texture)`、`globe.getStyle()` |
+| 管理图层 | `addLayer(spec)`、`getLayer(id)`、`getLayers()`、`setData(id, data)`、`setLayerStyle(id, patch)`、`setLayerVisibility(id, visible)`、`removeLayer(id)` |
+| 直接操作图层 | `setData(data)`、`setStyle(patch)`、`setVisible(visible)`、`pause()`、`play()`、`inspect()`、`destroy()` |
+| 交互 | `onPick(row, event, layer)` 返回对应图层的记录。地球支持 `pause()`、`play()`、`setAutoRotate(enabled, speed)`、`resetView(duration)`，退出时调用 `destroy()` |
+| 双球对照 | 导出的 `const unlink = syncGlobeCameras(left, right)` 同步两个实例的镜头，调用 `unlink()` 解除。两侧数据独立。做年度散点比较时固定指标单位、色带、半径、亮度和上下界 |
+
+## 4. 用 Skill 或命令行生成
+
+把球面样式放在顶层 `style`。单层效果的样式用 `layerStyle`，例如 `{"domain":"globe","style":"satellite-dark","effect":"points","valueField":"weight","layerStyle":{"glow":true,"blend":"additive"}}`。多层时把效果放入 `layers`，每层各自指定 `style`。以下配置使用带有 `mag` 字段的 WGS84 地震点。
+
+```json
+{
+  "domain": "globe",
+  "style": "atlas-dark",
+  "center": [13, 157, 1.85],
+  "title": "全球地震事件",
+  "layers": [
+    {"id":"density","effect":"heatmap","weight":"count","style":{"bandwidth":1.75}},
+    {"id":"major","effect":"column","valueField":"mag","filter":{"min":6},
+     "style":{"glow":true,"radius":0.24,"tipRadius":2.25,"color":"#ffbb88","height":[0.04,0.19]}}
+  ]
+}
+```
+
+保存配置至 `WORK/spec.json`，将数据放在 `WORK/events.geojson`，在仓库或已安装 Skill 的根目录运行以下命令。
 
 ```bash
-printf '%s\n' '{"domain":"globe","effect":"flight","title":"全球连接"}' > WORK/flight-spec.json
-printf '%s\n' '{"domain":"globe","effect":"choropleth","title":"区域人口","unit":"人"}' > WORK/regions-spec.json
-printf '%s\n' '{"domain":"globe","effect":"spikes","title":"全球事件","unit":"M"}' > WORK/events-spec.json
-
-python3 SKILL_DIR/scripts/build_visual_html.py WORK/routes.json \
-  --spec WORK/flight-spec.json --out WORK/flights.html
-python3 SKILL_DIR/scripts/build_visual_html.py WORK/regions.geojson \
-  --spec WORK/regions-spec.json --out WORK/regions.html
-python3 SKILL_DIR/scripts/build_visual_html.py WORK/events.geojson \
-  --spec WORK/events-spec.json --out WORK/events.html
+python3 scripts/build_visual_html.py WORK/events.geojson --spec WORK/spec.json --out WORK/events.html
 ```
 
-| 配置字段 | 用法 |
-| --- | --- |
-| `valueField`、`labelField` | 直接使用源字段。已绑定 `properties.__viz` 时可以省略 |
-| `center` | 初始视角，按 `[纬度, 经度, 正数高度]` 排列。数据坐标仍用 `[经度, 纬度]` |
-| `unit`、`countLabel` | 指标单位与数量说明 |
-| `minValue`、`maxValue` | 固定 `spikes` 的指标范围，省略时从数据计算 |
-| `title`、`description`、`note` | 页面标题、简介和注释 |
-| `credit`、`sourceUrl` | 数据来源和链接 |
+不同图层使用各自的数据时，输入文件可写成 `{"sources":{"cities":...,"routes":...}}`，各层用 `source` 引用名称。图层只嵌入展示所需字段和通过筛选的记录。热力图和蜂窝热力柱仍会嵌入点坐标与权重，涉及敏感位置时要在生成前做空间聚合或脱敏。已有输出需显式传 `--overwrite`。HTML 支持多层切换、旋转、缩放、复位和减少动态效果偏好。打开 HTML 需要支持 WebGL2 和 import map 的浏览器，联网加载 esm.sh、jsDelivr 上的依赖和选定纹理。
 
-已有输出需显式传 `--overwrite`。HTML 内嵌数据与组件代码，Globe.GL 和地球纹理仍需联网。图例和色阶由数据决定。
-
-自定义页面可调用 `createGlobe(host)`，再用 `createViz(globe, {effect: 'flight', data: rows, onPick})` 创建图层。`effect` 取自 `COMPONENTS`。组件支持 `inspect()`、`pause()`、`play()` 和 `destroy()`。暂停控制自动旋转与飞线流光。球面飞线端点与指标柱共享点通道，后写入的数据会替换前一组点。图层销毁时只清空自己仍持有的通道。从 `src/globe/index.mjs` 导入地球组件。
-
-浏览器验收应覆盖地球纹理、弧线/面/柱的实际可见性、另一半球旋转、拾取、暂停、复位、窄屏布局与 GPU 负载。全球数据量大时先按已说明的业务规则聚合或抽样，不静默丢点。
+点阵和图集使用 [Natural Earth 公共领域陆地轮廓](https://www.naturalearthdata.com/about/terms-of-use/)，由 [world-atlas](https://github.com/topojson/world-atlas) 的 1:110m 陆地数据转换得到，不含国界。自然色和地形纹理来自 [three-globe](https://github.com/vasturiano/three-globe/tree/master/example/img)。发布前应核对数据与纹理来源，并检查另一半球、交互拾取、窄屏可见性及目标设备帧率。

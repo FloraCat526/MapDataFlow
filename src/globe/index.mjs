@@ -1,12 +1,17 @@
-// Public globe components and the Globe.GL host.
-export { createGlobe, GLOBE_VERSION, GLOBE_TEXTURE } from './view.mjs';
-export { normalizeGlobeFlights, normalizeGlobeCountries, normalizeGlobeSpikes } from './data.mjs';
+export { createGlobe, syncGlobeCameras } from './view.mjs';
+export { GLOBE_VERSION, GLOBE_STYLES, GLOBE_POPULATION_COLORS } from './options.mjs';
+export { GLOBE_TEXTURE } from './surface.mjs';
+export { normalizeGlobeFlights, normalizeGlobeCountries, normalizeGlobePoints } from './data.mjs';
 export {
   COMPONENTS,
   createViz,
+  PointsViz,
+  BubbleViz,
+  PulseViz,
   FlightViz,
+  ColumnViz,
+  HeatmapViz,
+  HeatSurfaceViz,
+  HexagonViz,
   ChoroplethViz,
-  SpikesViz,
-  GLOBE_POPULATION_COLORS,
-  GLOBE_SPIKE_COLORS,
 } from './components.mjs';

@@ -1,4 +1,4 @@
-"""Generate one keyless Globe.GL HTML from analyzed WGS84 data."""
+"""Build a Globe.GL page from validated, display-only layer data."""
 
 import html
 import json
@@ -6,26 +6,39 @@ from pathlib import Path
 
 from mapdataflow.bundle import bundle_modules
 from mapdataflow.errors import BuildError
-from mapdataflow.globe.inputs import coordinate, prepare, scalar
+from mapdataflow.globe.inputs import GLOBE_PROVIDER, prepare
+from mapdataflow.globe.options import LAYER_KEYS, validate_layer, validate_view
 from mapdataflow.html import check_output, inline_json, read_template, substitute, write_html
 from mapdataflow.paths import ROOT
-from mapdataflow.providers import resolve_keyless
+from mapdataflow.providers import resolve_keyless, resolve_provider
 
 GLOBE_VERSION = '2.46.2'
-
+THREE_VERSION = '0.185.0'
+H3_VERSION = '4.3.0'
 
 OPTION_NAMES = {
-    'valueField': 'value_field',
-    'labelField': 'label_field',
     'sourceUrl': 'source_url',
     'countLabel': 'count_label',
-    'minValue': 'min_value',
-    'maxValue': 'max_value',
+    'autoRotate': 'auto_rotate',
+    'rotationSpeed': 'rotation_speed',
+    'pixelRatio': 'pixel_ratio',
 }
 
 
 def build_from_spec(data_path, spec, out, *, provider, token_env, config_path, overwrite):
-    effect = spec.pop('effect', None)
+    effect = spec.get('effect')
+    if 'layers' in spec:
+        if (
+            not isinstance(spec['layers'], list)
+            or not spec['layers']
+            or not isinstance(spec['layers'][0], dict)
+        ):
+            raise ValueError('Globe layers must be a nonempty list of objects')
+        if set(spec).intersection((set(LAYER_KEYS) - {'style', 'motion'}) | {'layerStyle'}):
+            raise ValueError('Put layer settings inside layers when combining globe effects')
+        effect = spec['layers'][0].get('effect')
+    if 'surface' in spec and not isinstance(spec['surface'], dict):
+        raise ValueError('Expected a surface object')
     selected = resolve_keyless(
         'globe',
         effect,
@@ -34,26 +47,102 @@ def build_from_spec(data_path, spec, out, *, provider, token_env, config_path, o
         config_path=config_path,
         token_env=token_env,
     )
-    if set(spec) - {'title', 'description', 'note', 'credit', 'center', 'unit', *OPTION_NAMES}:
+    if 'layers' not in spec:
+        single = {k: spec.pop(k) for k in LAYER_KEYS if k not in ('style', 'motion') and k in spec}
+        if 'layerStyle' in spec:
+            single['style'] = spec.pop('layerStyle')
+        spec['layers'] = [single]
+    if set(spec) - {
+        'title',
+        'description',
+        'note',
+        'credit',
+        'center',
+        'style',
+        'surface',
+        'motion',
+        'layers',
+        *OPTION_NAMES,
+    }:
         raise BuildError('UNSUPPORTED_VISUAL_OPTIONS', 'Unknown globe option.', 'Use globe options only.')
-    options = {OPTION_NAMES.get(key, key): value for key, value in spec.items()}
-    options.setdefault('title', '地球数据可视化')
-    result = build(data_path, out, effect=effect, provider=selected, overwrite=overwrite, **options)
-    return {
-        **result,
-        'html': str(out.resolve()),
-        'provider': selected,
-        'effects': [effect],
-        'verification': 'pending-browser',
-    }
+    options = {OPTION_NAMES.get(k, k): v for k, v in spec.items()}
+    result = build(data_path, out, provider=selected, overwrite=overwrite, **options)
+    return {**result, 'html': str(out.resolve()), 'provider': selected, 'verification': 'pending-browser'}
+
+
+def _read_layer(data, settings, provider):
+    request = dict(settings)
+    metric = validate_layer(request)
+    effect = request['effect']
+    source = request.pop('source', None)
+    if source is not None:
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get('sources'), dict)
+            or source not in data['sources']
+        ):
+            raise ValueError(f'Unknown globe data source: {source}')
+        data = data['sources'][source]
+    cleaned = prepare(
+        data,
+        effect,
+        request.pop('valueField', None),
+        request.pop('labelField', None),
+        provider=provider,
+        metric=metric,
+    )
+    values = (
+        [r['value'] for r in cleaned]
+        if effect == 'flight'
+        else [f['properties']['__viz']['value'] for f in cleaned['features']]
+    )
+    if effect == 'flight' and isinstance(request.get('style', {}).get('width'), list) and None in values:
+        raise ValueError('Variable route widths require flight weights')
+    observed = [v for v in values if v is not None]
+    if 'filter' in request:
+        bounds = request['filter']
+        records = cleaned if effect == 'flight' else cleaned['features']
+        selected = [
+            (record, v)
+            for record, v in zip(records, values)
+            if v is not None and bounds.get('min', v) <= v <= bounds.get('max', v)
+        ]
+        if not selected:
+            raise ValueError('No records match the globe filter')
+        records[:] = [record for record, _ in selected]
+        observed = [v for _, v in selected]
+    if effect in ('heatmap', 'heat-surface', 'hexagon'):
+        # Only the rendered density or H3 cell can be picked. Drop source identifiers and labels.
+        for feature in cleaned['features']:
+            feature.pop('id', None)
+            feature['properties']['__viz'].pop('label', None)
+    if effect == 'hexagon' and request.get('style', {}).get('scale', 'sqrt') != 'linear':
+        if min([request.get('minValue', 0), *observed]) < 0:
+            raise ValueError('Nonlinear hexagon scales require nonnegative weights')
+    if effect != 'hexagon' and observed:
+        low = request.get('minValue', 0 if effect == 'bubble' else min(observed))
+        high = request.get('maxValue', max(observed))
+        if high < low:
+            raise ValueError('Layer bounds do not overlap the observed domain')
+        if (
+            request.get('style', {}).get('scale', 'log' if effect == 'choropleth' else 'linear') != 'linear'
+            and min(low, min(observed)) < 0
+        ):
+            raise ValueError('Nonlinear globe scales require nonnegative metrics')
+    label = {
+        'flight': '条连接',
+        'choropleth': f'个区域 · {len(observed)} 个有数值',
+        'hexagon': '个原始点',
+    }.get(effect, '个数据点')
+    return request, cleaned, len(observed) if 'filter' in request else len(values), label
 
 
 def build(
     data_path,
     out_path,
     *,
-    effect,
-    title,
+    effect=None,
+    title='地球数据可视化',
     description='',
     note='',
     credit='',
@@ -67,85 +156,123 @@ def build(
     count_label=None,
     provider=None,
     overwrite=False,
+    style='dots',
+    surface=None,
+    auto_rotate=True,
+    rotation_speed=0.16,
+    motion=True,
+    pixel_ratio=1.75,
+    layers=None,
+    layer_style=None,
+    weight=None,
 ):
     data_path, out_path = Path(data_path), Path(out_path)
     check_output(out_path, data_path, overwrite=overwrite)
-    if not all(isinstance(text, str) for text in (title, description, note, credit, source_url, unit)):
-        raise ValueError('Globe titles, descriptions, credit, source URL and units must be text')
-    if any(
-        value is not None and not isinstance(value, str) for value in (label_field, value_field, count_label)
+    if not all(isinstance(t, str) for t in (title, description, note, credit, source_url, unit)) or (
+        count_label is not None and not isinstance(count_label, str)
     ):
-        raise ValueError('Globe field names and count labels must be text')
+        raise ValueError('Globe titles, description, credits and units must be text')
     if source_url and not source_url.startswith(('https://', 'http://')):
         raise ValueError('source URL must use https:// or http://')
-    data = prepare(
-        json.loads(data_path.read_text(encoding='utf-8')), effect, value_field, label_field, provider=provider
+    single = {
+        'effect': effect,
+        'valueField': value_field,
+        'labelField': label_field,
+        'minValue': min_value,
+        'maxValue': max_value,
+        'unit': unit or None,
+        'style': layer_style,
+        'weight': weight,
+    }
+    if layers is None:
+        layers = [{k: v for k, v in single.items() if v is not None}]
+    elif any(v is not None for v in single.values()):
+        raise ValueError('Choose one effect or supply layers')
+    if not isinstance(layers, list) or not layers or not all(isinstance(item, dict) for item in layers):
+        raise ValueError('Expected at least one globe layer')
+    data = json.loads(data_path.read_text(encoding='utf-8'))
+    primary = layers[0].get('effect')
+    resolve_provider(
+        domain='globe',
+        effect=primary,
+        provider=provider,
+        requested=data.get('provider') if isinstance(data, dict) else None,
     )
     if center is None:
-        center = {'flight': [25, 103, 2.2], 'choropleth': [22, 15, 2.1], 'spikes': [15, 145, 2.2]}[effect]
-    if (
-        not isinstance(center, (list, tuple))
-        or len(center) != 3
-        or not coordinate([center[1], center[0]])
-        or not scalar(center[2])
-        or center[2] <= 0
-    ):
-        raise ValueError('center must be latitude longitude positive-altitude')
-    values = [f['properties']['__viz']['value'] for f in data['features']] if effect != 'flight' else []
-    if effect == 'spikes':
-        observed_min, observed_max = min(values), max(values)
-        explicit_min, explicit_max = min_value is not None, max_value is not None
-        min_value = observed_min if min_value is None else min_value
-        max_value = observed_max if max_value is None else max_value
-        if not scalar(min_value) or not scalar(max_value):
-            raise ValueError('spike metric range must be numeric')
-        if min_value == max_value and not (explicit_min and explicit_max):
-            margin = max(1, abs(observed_min) * 0.1)
-            if not explicit_min:
-                min_value -= margin
-            if not explicit_max:
-                max_value += margin
-        if min_value >= max_value:
-            raise ValueError('spike metric range must increase')
-    count = len(data if effect == 'flight' else data['features'])
-    populated = (
-        sum(feature['properties']['__viz']['value'] is not None for feature in data['features'])
-        if effect == 'choropleth'
-        else count
-    )
+        center = {'flight': [25, 103, 2.2], 'choropleth': [22, 15, 2.1]}.get(primary, [20, 20, 2.1])
+    config = {
+        'center': center,
+        'style': style,
+        'surface': surface if surface is not None else {},
+        'autoRotate': auto_rotate,
+        'rotationSpeed': rotation_speed,
+        'motion': motion,
+        'pixelRatio': pixel_ratio,
+    }
+    validate_view(config)
+    specs = []
+    datasets = []
+    ids = set()
+    for layer in layers:
+        spec, cleaned, n, caption = _read_layer(data, layer, provider)
+        name = spec.setdefault('id', spec['effect'])
+        if name in ids:
+            raise ValueError(f'Duplicate globe layer ID: {name}')
+        ids.add(name)
+        if not specs:
+            count = n
+            count_label = count_label or caption
+        if cleaned not in datasets:
+            datasets.append(cleaned)
+        spec['dataset'] = datasets.index(cleaned)
+        specs.append(spec)
+    config['layers'] = specs
+    # Keep one Three.js module graph for Globe.GL, its examples and our custom layers.
+    three = f'https://cdn.jsdelivr.net/npm/three@{THREE_VERSION}'
+    imports = {
+        'globe.gl': f'https://esm.sh/globe.gl@{GLOBE_VERSION}?bundle&external=three&target=es2022',
+        'three': f'{three}/build/three.module.min.js',
+        'three/webgpu': f'{three}/build/three.webgpu.min.js',
+        'three/tsl': f'{three}/build/three.tsl.min.js',
+        'three/examples/jsm/': f'{three}/examples/jsm/',
+    }
+    effects = [spec['effect'] for spec in specs]
     source = (
         f'<a href="{html.escape(source_url, quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(credit or "数据来源")}</a>'
         if source_url
         else html.escape(credit)
     )
-    config = {'effect': effect, 'center': center, 'minValue': min_value, 'maxValue': max_value, 'unit': unit}
-    component = bundle_modules(ROOT, ('globe/components.mjs',))
-    page = read_template('globe')
-    replacements = {
-        '__TITLE__': html.escape(title),
-        '__DESCRIPTION__': html.escape(description),
-        '__NOTE__': f'<div class="rule"></div><p class="note">{html.escape(note)}</p>' if note else '',
-        '__COUNT__': f'{count:,}',
-        '__COUNT_LABEL__': html.escape(
-            count_label
-            or {'flight': '条连接', 'choropleth': f'个区域 · {populated} 个有数值', 'spikes': '个事件点'}[
-                effect
-            ]
-        ),
-        '__CREDIT__': source,
-        '__DATA__': inline_json(data),
-        '__CONFIG__': inline_json(config),
-        '__COMPONENT__': component,
-        '__GLOBE_VERSION__': GLOBE_VERSION,
-    }
-    page = substitute(page, replacements)
-    license_text = (ROOT / 'LICENSE').read_text()
+    h3_loader = (
+        f'<script src="https://cdn.jsdelivr.net/npm/h3-js@{H3_VERSION}/dist/h3-js.umd.js"></script>'
+        if 'hexagon' in effects
+        else ''
+    )
+    page = substitute(
+        read_template('globe'),
+        {
+            '__TITLE__': html.escape(title),
+            '__DESCRIPTION__': html.escape(description),
+            '__NOTE__': f'<div class="rule"></div><p class="note">{html.escape(note)}</p>' if note else '',
+            '__COUNT__': f'{count:,}',
+            '__COUNT_LABEL__': html.escape(count_label),
+            '__CREDIT__': source,
+            '__DATA__': inline_json(datasets),
+            '__CONFIG__': inline_json(config),
+            '__EFFECT_LABELS__': inline_json({e: GLOBE_PROVIDER['effectLabels'][e] for e in effects}),
+            '__COMPONENT__': bundle_modules(ROOT, ('globe/view.mjs',)),
+            '__IMPORTS__': inline_json({'imports': imports}),
+            '__H3__': h3_loader,
+        },
+    )
+    license_text = (ROOT / 'LICENSE').read_text(encoding='utf-8')
     page = page.replace('<!doctype html>', f'<!doctype html><!--\n{license_text}\n-->', 1)
     write_html(out_path, page, overwrite=overwrite)
     return {
-        'effect': effect,
+        'effect': primary,
+        'effects': effects,
         'count': count,
         'output': str(out_path),
+        'style': style,
         'provider': 'globe.gl',
         'rendererOwner': 'third-party',
         'library': f'globe.gl@{GLOBE_VERSION}',

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Expose nine globe layers on five globe styles. Use `effectLabels` in the globe provider catalog for display names. Counts, sums, means and extrema in H3 cells use `hexagon` (蜂窝热力柱).
+- Use `column` with an explicit `valueField` for narrow event markers. Configure peaks on `heat-surface` with `threshold`, `heightScale` and `sharpness`. See the [globe guide](references/globe-components.md).
+- Animate bubbles and pulse points continuously. Columns, raised heat surfaces and H3 columns rise once and honor pause, resume and reduced motion in generated pages.
+
 - Provider catalog v2 lists only component IDs under `effects`. See `videoTemplates` for `scene` and `geojson` support. Generated projects use `SceneComposition` and `GeoJSONComposition` as their Remotion IDs.
 - Organize the JavaScript runtime under `src/`, Python generators under `scripts/mapdataflow/` and HTML and video templates under `templates/`. Keep static gallery images and the shared logo in `examples/assets/`.
 - Each domain exports `COMPONENTS` and `createViz`. Public classes follow the effect ID, for example `map.FlightViz`, `globe.FlightViz` and `scene.NarrativeViz`.

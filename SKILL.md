@@ -12,7 +12,7 @@ description: Analyze geographic CSV, Excel, JSON, or GeoJSON and generate runnab
 | 类别 | 当前可复用能力 |
 | --- | --- |
 | 地图数据可视化 | 散点、分类点、数值着色点、气泡、点聚合、热力、线、区域设色、3D 拉伸，以及飞线、呼吸点、雷达扫描、平面／3D 蜂窝；可配置矢量、影像或地形底图 |
-| 地球数据可视化 | 球面飞线、全球区域设色、事件指标柱 |
+| 地球数据可视化 | 点阵、图集与卫星球面，可叠加散点图、气泡图、呼吸点、飞线图、热力柱、热力图、三维起伏热力图、蜂窝热力柱和区域设色 |
 | 场景叙事可视化 | 旅游规划、故事时间轴、场景镜头叙事；章节、镜头、路线揭示、地点讲解、图片、字幕与已有旁白；可选静态地图、MapTiler、Cesium 或 Remotion 视频输出 |
 
 默认使用用户提供的数据。用户明确要求自行找数据时，可在授权范围内检索并保存公开源数据，同时保留来源、获取时间、许可、筛选口径与原始快照。地图 SDK/底图加载不等于业务数据获取；不擅自调用算路、地理编码或补造缺失轨迹。缺少坐标、路径或区域边界时，先完成现有数据支持的部分。
@@ -20,7 +20,7 @@ description: Analyze geographic CSV, Excel, JSON, or GeoJSON and generate runnab
 ## 运行条件
 
 - 数据分析和 HTML 生成需要 **Python 3.10+**。CSV、TSV、JSON、GeoJSON 使用标准库；Excel 仅支持 XLSX/XLSM，需要 `requirements-excel.txt` 中的 openpyxl。旧 XLS 先转换。
-- 生成的 HTML 需要支持 WebGL 的浏览器及网络，以加载 SDK、字体和底图。默认 MapLibre 可视化无需安装 Node.js 或申请 Key；飞线和显式启用的散点加法叠加另从固定 CDN 加载 deck.gl（加法散点需 WebGL2）。地球数据可视化使用独立 Globe.GL 与地球纹理，也需联网。
+- 生成的 HTML 需要支持 WebGL 的浏览器及网络，以加载 SDK、字体和底图。默认 MapLibre 可视化无需安装 Node.js 或申请 Key；飞线和显式启用的散点加法叠加另从固定 CDN 加载 deck.gl（加法散点需 WebGL2）。地球使用 Globe.GL 与 Three.js，蜂窝热力柱按需加载 H3。独立 HTML 需支持 WebGL2 和 import map，并联网加载模块与所选纹理。
 - 影像和地形是底图选项：只有任务需要时加载用户提供或已授权的影像瓦片、DEM 与对应 Key；默认 OpenFreeMap 矢量样式不自带卫星影像或高程。视频导出另需可选 Node.js/Remotion 工程与 Chromium，按[视频输出](references/video-export.md)准备，普通 HTML 不依赖它们。
 - `SKILL_DIR` 指当前已安装 Skill 的实际路径，`WORK` 指本次任务工作目录。路径含空格时加引号。不要将用户数据或作品写回 Skill 安装目录。
 
@@ -68,10 +68,16 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 | 任务 | `domain` | `effect` | 输入与准备 |
 | --- | --- | --- | --- |
 | 地图上的点、线、面、热力及动效 | `map` | 从 [13 种地图组件](references/map-components.md)中选择 | 规范化 GeoJSON 或已核实的起终点数据 |
-| 全球连接、区域设色或指标柱 | `globe` | `flight`、`choropleth`、`spikes` | [地球组件与输入](references/globe-components.md) |
+| 全球点位、连接、密度、区域与立体指标 | `globe` | `points`、`bubble`、`pulse`、`flight`、`column`、`heatmap`、`heat-surface`、`hexagon`、`choropleth` | [地球组件与输入](references/globe-components.md) |
 | 多日旅游与站点讲解 | `scene` | `itinerary` | 用 `scripts/prepare_itinerary.py` 将站点表整理成[行程数据](references/travel-itinerary.md) |
 | 历史事件与故事时间轴 | `scene` | `story` | 用 `scripts/prepare_story.py` 将有序事件整理成[故事数据](references/story-timeline.md) |
 | 镜头、路线和媒体同步 | `scene` | `narrative` | 使用已有镜头计划，或用 `scripts/prepare_scene.py` 转换行程或故事。用 `scripts/validate_scene.py` 核对[镜头计划](references/scene-narrative.md) |
+
+球面配置用 `style` 选择 `dots`、`atlas-dark`、`atlas-light`、`satellite-dark` 或 `satellite-day`。单层用 `effect` 和 `layerStyle`，多层用 `layers` 数组及各自的 `style`。夜光点使用 `points` 加 `glow: true`，并标明亮度的实际数据来源。已知起终点才生成飞线，只有流量字段可用于映射线宽。
+
+地球气泡图 `bubble` 和呼吸点 `pulse` 默认循环，用 `duration` 和 `breathIntensity` 调节周期和强度。热力柱 `column`、三维起伏热力图 `heat-surface` 和蜂窝热力柱 `hexagon` 首次展示时抬升一次，支持 `riseDuration` 和 `riseDelay`。固定视角保留动效用 `autoRotate: false`，静态展示用 `motion: false`。
+
+比较逐点指标用 `column`。按 H3 单元计数、求和或比较均值用 `hexagon`，标明 `resolution` 和 `aggregation`。查看连续分布用 `heatmap` 或 `heat-surface`，图例标明相对热度。三维起伏热力图用 `bandwidth` 控制热区范围、`height` 限定最高峰、`sharpness` 调节峰形。
 
 将 `WORK/visual-spec.json` 写成所选类别的配置。例如，球面航线用 `{"domain":"globe","effect":"flight","title":"全球航线"}`，故事时间轴用 `{"domain":"scene","effect":"story"}`。把 `DATA` 换成本次任务的数据路径。
 

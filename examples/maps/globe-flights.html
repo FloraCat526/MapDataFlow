@@ -32,11 +32,10 @@ html,body{background:#070d18}
 .eyebrow{display:flex;align-items:center;gap:7px;color:#9abbd1;font-size:9px;letter-spacing:.15em}
 .eyebrow::before{content:'';width:5px;height:5px;border-radius:50%;background:#7ce0e3;box-shadow:0 0 10px #7ce0e355}
 .panel h1{letter-spacing:-.025em}.description{color:#a8bbcb}.number{font-variant-numeric:tabular-nums;color:#f0f8ff}.measure{color:#87a3ba}
-.legend[data-kind="flight"]{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .legend-item{display:flex;align-items:center;gap:7px;min-width:0;padding:7px 8px;border:1px solid #769bb51c;border-radius:8px;background:#ffffff03}
 .legend-item .swatch{width:7px;height:7px;flex-shrink:0;box-shadow:0 0 8px currentColor}
 .legend-item .legend-count{margin-left:auto;color:#dbeaf4;font-variant-numeric:tabular-nums}
-.legend[data-kind="scale"]{display:block}.legend-caption{display:block;margin-bottom:8px;font-size:10px;color:#9bb1c4}
+.legend-caption{display:block;margin-bottom:8px;font-size:10px;color:#9bb1c4}
 .scale-bar{height:7px;border-radius:6px;box-shadow:inset 0 0 0 1px #ffffff14}
 .scale-labels{display:flex;justify-content:space-between;gap:12px;margin-top:6px;color:#b9cedd;font-size:10px;font-variant-numeric:tabular-nums}
 .missing-key{display:flex;align-items:center;gap:6px;margin-top:9px;color:#8ba2b7;font-size:10px}.missing-key .swatch{width:7px;height:7px;background:#26384f;border:1px solid #8097ab66;border-radius:2px}
@@ -55,9 +54,39 @@ button:focus-visible{outline:2px solid #90d9ec;outline-offset:3px}button:disable
 .credit-body{position:absolute;right:0;bottom:37px;width:max-content;max-width:min(300px,calc(100vw - 36px));padding:10px 12px;border:1px solid #51657c;border-radius:9px;background:#142338f5;color:#d7e6f6;font-size:11px;line-height:1.5;box-shadow:0 8px 22px #0006;overflow-wrap:anywhere}
 .credit-body a{color:#d7e6f6}
 @media(max-width:700px){.panel{bottom:54px}.credit{left:auto;right:18px;bottom:15px;padding:0}.credit-body{right:38px;bottom:0}}
-</style><script src="https://unpkg.com/globe.gl@2.46.2/dist/globe.gl.min.js"></script><link rel="stylesheet" href="../css/demo-panels.css"></head><body><div id="globe" role="img" aria-label="交互式地球可视化"></div><div class="veil"></div>
+.legend{display:block}.category-list{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.layer-key+.layer-key{margin-top:14px}
+button.legend-caption{font:inherit;font-size:11px;text-align:left;border:0;padding:0;background:none;color:inherit;cursor:pointer}
+button.legend-caption::before{content:'●';color:#8ed4ff;padding-right:7px}
+button.legend-caption[aria-pressed=false]::before{content:'○'}
+button.legend-caption[aria-pressed=false]{opacity:.72}
+body.light{background:#fcf9f4}.light .veil{background:none}
+.light .interaction-hint{color:#223958;text-shadow:none}
+.light .panel{background:#ffffffee;border-color:#aabbd355;color:#173352;box-shadow:0 18px 68px #20365322}
+.light :is(.eyebrow,.description,.number,.measure,.legend-caption,.scale-labels,.missing-key,.note,.detail,.legend-count){color:#284668}
+.light .actions button{color:#214570;background:#e4efff;border-color:#bacee5}
+#status:empty{display:none}
+.panel{max-height:calc(100dvh - 80px);overflow:auto}
+@media(max-width:700px){
+  .panel{max-height:43dvh}
+  .panel .legend-caption{margin-bottom:4px}
+  .panel .layer-key+.layer-key{margin-top:8px}
+  .panel .scale-labels{margin-top:3px}
+  .panel .scale-bar{height:5px}
+  .panel .category-list{gap:4px}
+  .panel .legend-item{padding:4px 6px}
+  .panel .actions{margin-top:8px}
+}
+@media(min-width:701px) and (max-height:500px){
+  .panel .layer-key+.layer-key{margin-top:7px}
+  .panel .legend-caption{margin-bottom:4px}
+  .panel .scale-labels{margin-top:3px}
+  .panel .scale-bar{height:5px}
+  .panel .legend{margin-top:8px}
+}
+</style><script type="importmap">{"imports":{"globe.gl":"https://esm.sh/globe.gl@2.46.2?bundle\u0026external=three\u0026target=es2022","three":"https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.min.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.webgpu.min.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.tsl.min.js","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/"}}</script><link rel="stylesheet" href="../css/demo-panels.css"></head><body><div id="globe" role="img" aria-label="交互式地球可视化"></div><div class="veil"></div>
 <section class="panel" aria-label="地球数据说明"><div class="eyebrow">MapDataFlow · GLOBE</div><h1>全球航空连接</h1><p class="description">从新加坡出发的历史航线，按目的地洲着色。</p><strong class="number">125</strong><span class="measure">条历史连接</span><div class="legend" id="legend" aria-label="数据图例"></div><div class="rule"></div><p class="note">弧线表示机场连接关系，飞行高度与动效均为视觉示意。</p><div class="actions"><button id="reset" type="button">回到主视角</button><button id="motion" type="button" aria-pressed="false">暂停旋转</button></div><div class="detail" id="detail" role="status"></div><div id="status" role="status">正在加载地球…</div></section><div class="globe-controls" role="group" aria-label="缩放地球"><button id="zoom-in" type="button" aria-label="放大地球" title="放大">+</button><button id="zoom-out" type="button" aria-label="缩小地球" title="缩小">−</button></div><p class="interaction-hint">拖动旋转 · 滚轮缩放 · 点击数据查看详情</p><details class="credit"><summary aria-label="数据来源">!</summary><div class="credit-body"><a href="https://openflights.org/data.php" target="_blank" rel="noopener noreferrer">OpenFlights · 2014</a></div></details>
-<script id="globe-data" type="application/json">[{"id":"ADL","source":[103.994003,1.35019],"target":[138.531006,-34.945],"label":"Adelaide International Airport","category":"Oceania"},{"id":"AKL","source":[103.994003,1.35019],"target":[174.792007446,-37.008098602299995],"label":"Auckland International Airport","category":"Oceania"},{"id":"AMD","source":[103.994003,1.35019],"target":[72.63469696039999,23.0771999359],"label":"Sardar Vallabhbhai Patel International Airport","category":"Asia"},{"id":"AMS","source":[103.994003,1.35019],"target":[4.76389,52.308601],"label":"Amsterdam Airport Schiphol","category":"Europe"},{"id":"AUH","source":[103.994003,1.35019],"target":[54.651100158691406,24.433000564575195],"label":"Abu Dhabi International Airport","category":"Asia"},{"id":"BCN","source":[103.994003,1.35019],"target":[2.07846,41.2971],"label":"Barcelona International Airport","category":"Europe"},{"id":"BDO","source":[103.994003,1.35019],"target":[107.57599639892578,-6.900629997253418],"label":"Husein Sastranegara International Airport","category":"Asia"},{"id":"BKI","source":[103.994003,1.35019],"target":[116.0510025024414,5.9372100830078125],"label":"Kota Kinabalu International Airport","category":"Asia"},{"id":"BKK","source":[103.994003,1.35019],"target":[100.74700164794922,13.681099891662598],"label":"Suvarnabhumi Airport","category":"Asia"},{"id":"BLR","source":[103.994003,1.35019],"target":[77.706299,13.1979],"label":"Kempegowda International Airport","category":"Asia"},{"id":"BNE","source":[103.994003,1.35019],"target":[153.11700439453125,-27.384199142456055],"label":"Brisbane International Airport","category":"Oceania"},{"id":"BOM","source":[103.994003,1.35019],"target":[72.8678970337,19.0886993408],"label":"Chhatrapati Shivaji International Airport","category":"Asia"},{"id":"BPN","source":[103.994003,1.35019],"target":[116.893997192,-1.26827001572],"label":"Sultan Aji Muhamad Sulaiman Airport","category":"Asia"},{"id":"BWN","source":[103.994003,1.35019],"target":[114.9280014038086,4.944200038909912],"label":"Brunei International Airport","category":"Asia"},{"id":"CAN","source":[103.994003,1.35019],"target":[113.29900360107422,23.39240074157715],"label":"Guangzhou Baiyun International Airport","category":"Asia"},{"id":"CCU","source":[103.994003,1.35019],"target":[88.44670104980469,22.654699325561523],"label":"Netaji Subhash Chandra Bose International Airport","category":"Asia"},{"id":"CDG","source":[103.994003,1.35019],"target":[2.55,49.012798],"label":"Charles de Gaulle International Airport","category":"Europe"},{"id":"CEB","source":[103.994003,1.35019],"target":[123.97899627686,10.307499885559],"label":"Mactan Cebu International Airport","category":"Asia"},{"id":"CGK","source":[103.994003,1.35019],"target":[106.65599823,-6.1255698204],"label":"Soekarno-Hatta International Airport","category":"Asia"},{"id":"CHC","source":[103.994003,1.35019],"target":[172.53199768066406,-43.48939895629883],"label":"Christchurch International Airport","category":"Oceania"},{"id":"CJB","source":[103.994003,1.35019],"target":[77.0434036255,11.029999733],"label":"Coimbatore International Airport","category":"Asia"},{"id":"CKG","source":[103.994003,1.35019],"target":[106.64199829101562,29.719200134277344],"label":"Chongqing Jiangbei International Airport","category":"Asia"},{"id":"CMB","source":[103.994003,1.35019],"target":[79.88410186767578,7.180759906768799],"label":"Bandaranaike International Colombo Airport","category":"Asia"},{"id":"CNX","source":[103.994003,1.35019],"target":[98.962600708,18.766799926799997],"label":"Chiang Mai International Airport","category":"Asia"},{"id":"COK","source":[103.994003,1.35019],"target":[76.401901,10.152],"label":"Cochin International Airport","category":"Asia"},{"id":"CPH","source":[103.994003,1.35019],"target":[12.656000137329,55.617900848389],"label":"Copenhagen Kastrup Airport","category":"Europe"},{"id":"CRK","source":[103.994003,1.35019],"target":[120.559998,15.186],"label":"Diosdado Macapagal International Airport","category":"Asia"},{"id":"CSX","source":[103.994003,1.35019],"target":[113.220001221,28.189199447599997],"label":"Changsha Huanghua International Airport","category":"Asia"},{"id":"CTU","source":[103.994003,1.35019],"target":[103.9469985961914,30.578500747680664],"label":"Chengdu Shuangliu International Airport","category":"Asia"},{"id":"DAC","source":[103.994003,1.35019],"target":[90.397783,23.843347],"label":"Hazrat Shahjalal International Airport","category":"Asia"},{"id":"DAD","source":[103.994003,1.35019],"target":[108.1989974975586,16.043899536132812],"label":"Da Nang International Airport","category":"Asia"},{"id":"DEL","source":[103.994003,1.35019],"target":[77.103104,28.5665],"label":"Indira Gandhi International Airport","category":"Asia"},{"id":"DIL","source":[103.994003,1.35019],"target":[125.526000977,-8.54640007019],"label":"Presidente Nicolau Lobato International Airport","category":"Asia"},{"id":"DME","source":[103.994003,1.35019],"target":[37.90629959106445,55.40879821777344],"label":"Domodedovo International Airport","category":"Europe"},{"id":"DMK","source":[103.994003,1.35019],"target":[100.607002258,13.9125995636],"label":"Don Mueang International Airport","category":"Asia"},{"id":"DOH","source":[103.994003,1.35019],"target":[51.608056,25.273056],"label":"Hamad International Airport","category":"Asia"},{"id":"DPS","source":[103.994003,1.35019],"target":[115.16699981689,-8.7481698989868],"label":"Ngurah Rai (Bali) International Airport","category":"Asia"},{"id":"DRW","source":[103.994003,1.35019],"target":[130.8769989013672,-12.41469955444336],"label":"Darwin International Airport","category":"Oceania"},{"id":"DVO","source":[103.994003,1.35019],"target":[125.64600372314453,7.1255202293396],"label":"Francisco Bangoy International Airport","category":"Asia"},{"id":"DXB","source":[103.994003,1.35019],"target":[55.3643989563,25.2527999878],"label":"Dubai International Airport","category":"Asia"},{"id":"FCO","source":[103.994003,1.35019],"target":[12.2388889,41.8002778],"label":"Leonardo da Vinci–Fiumicino Airport","category":"Europe"},{"id":"FOC","source":[103.994003,1.35019],"target":[119.66300201416016,25.935100555419922],"label":"Fuzhou Changle International Airport","category":"Asia"},{"id":"FRA","source":[103.994003,1.35019],"target":[8.570556,50.033333],"label":"Frankfurt am Main Airport","category":"Europe"},{"id":"FUK","source":[103.994003,1.35019],"target":[130.4510040283203,33.585899353027344],"label":"Fukuoka Airport","category":"Asia"},{"id":"HAK","source":[103.994003,1.35019],"target":[110.45899963378906,19.934900283813477],"label":"Haikou Meilan International Airport","category":"Asia"},{"id":"HAN","source":[103.994003,1.35019],"target":[105.80699920654297,21.221200942993164],"label":"Noi Bai International Airport","category":"Asia"},{"id":"HDY","source":[103.994003,1.35019],"target":[100.392997742,6.93320989609],"label":"Hat Yai International Airport","category":"Asia"},{"id":"HEL","source":[103.994003,1.35019],"target":[24.963300704956,60.317199707031],"label":"Helsinki Vantaa Airport","category":"Europe"},{"id":"HGH","source":[103.994003,1.35019],"target":[120.43399810791016,30.22949981689453],"label":"Hangzhou Xiaoshan International Airport","category":"Asia"},{"id":"HKG","source":[103.994003,1.35019],"target":[113.915001,22.308901],"label":"Hong Kong International Airport","category":"Asia"},{"id":"HKT","source":[103.994003,1.35019],"target":[98.316902,8.1132],"label":"Phuket International Airport","category":"Asia"},{"id":"HND","source":[103.994003,1.35019],"target":[139.779999,35.552299],"label":"Tokyo Haneda International Airport","category":"Asia"},{"id":"HYD","source":[103.994003,1.35019],"target":[78.4298553467,17.2313175201],"label":"Rajiv Gandhi International Airport","category":"Asia"},{"id":"ICN","source":[103.994003,1.35019],"target":[126.45099639892578,37.46910095214844],"label":"Incheon International Airport","category":"Asia"},{"id":"ILO","source":[103.994003,1.35019],"target":[122.493358,10.833017],"label":"Iloilo International Airport","category":"Asia"},{"id":"IPH","source":[103.994003,1.35019],"target":[101.09200286865234,4.567969799041748],"label":"Sultan Azlan Shah Airport","category":"Asia"},{"id":"IST","source":[103.994003,1.35019],"target":[28.8146,40.976898],"label":"Atatürk International Airport","category":"Asia"},{"id":"JED","source":[103.994003,1.35019],"target":[39.156502,21.6796],"label":"King Abdulaziz International Airport","category":"Asia"},{"id":"JNB","source":[103.994003,1.35019],"target":[28.246,-26.1392],"label":"OR Tambo International Airport","category":"Africa"},{"id":"JOG","source":[103.994003,1.35019],"target":[110.43199920654297,-7.788179874420166],"label":"Adi Sutjipto International Airport","category":"Asia"},{"id":"KBR","source":[103.994003,1.35019],"target":[102.29299926757812,6.1668500900268555],"label":"Sultan Ismail Petra Airport","category":"Asia"},{"id":"KBV","source":[103.994003,1.35019],"target":[98.9861984253,8.09912014008],"label":"Krabi Airport","category":"Asia"},{"id":"KCH","source":[103.994003,1.35019],"target":[110.34700012207031,1.4846999645233154],"label":"Kuching International Airport","category":"Asia"},{"id":"KHH","source":[103.994003,1.35019],"target":[120.3499984741211,22.57710075378418],"label":"Kaohsiung International Airport","category":"Asia"},{"id":"KIX","source":[103.994003,1.35019],"target":[135.24400329589844,34.42729949951172],"label":"Kansai International Airport","category":"Asia"},{"id":"KLO","source":[103.994003,1.35019],"target":[122.375999451,11.679400444],"label":"Kalibo International Airport","category":"Asia"},{"id":"KMG","source":[103.994003,1.35019],"target":[102.9291667,25.1019444],"label":"Kunming Changshui International Airport","category":"Asia"},{"id":"KTM","source":[103.994003,1.35019],"target":[85.3591,27.6966],"label":"Tribhuvan International Airport","category":"Asia"},{"id":"KUA","source":[103.994003,1.35019],"target":[103.20899963378906,3.7753899097442627],"label":"Kuantan Airport","category":"Asia"},{"id":"KUL","source":[103.994003,1.35019],"target":[101.70999908447,2.745579957962],"label":"Kuala Lumpur International Airport","category":"Asia"},{"id":"KWE","source":[103.994003,1.35019],"target":[106.8010025024414,26.53849983215332],"label":"Longdongbao Airport","category":"Asia"},{"id":"LGK","source":[103.994003,1.35019],"target":[99.72869873046875,6.329730033874512],"label":"Langkawi International Airport","category":"Asia"},{"id":"LHR","source":[103.994003,1.35019],"target":[-0.461941,51.4706],"label":"London Heathrow Airport","category":"Europe"},{"id":"LJG","source":[103.994003,1.35019],"target":[100.246002197,26.6800003052],"label":"Lijiang Airport","category":"Asia"},{"id":"LOP","source":[103.994003,1.35019],"target":[116.276675,-8.757322],"label":"Lombok International Airport","category":"Asia"},{"id":"MAA","source":[103.994003,1.35019],"target":[80.16929626464844,12.990005493164062],"label":"Chennai International Airport","category":"Asia"},{"id":"MDC","source":[103.994003,1.35019],"target":[124.9260025024414,1.5492600202560425],"label":"Sam Ratulangi Airport","category":"Asia"},{"id":"MEL","source":[103.994003,1.35019],"target":[144.843002,-37.673302],"label":"Melbourne International Airport","category":"Oceania"},{"id":"MFM","source":[103.994003,1.35019],"target":[113.592003,22.149599],"label":"Macau International Airport","category":"Asia"},{"id":"MLE","source":[103.994003,1.35019],"target":[73.52909851074219,4.191830158233643],"label":"Malé International Airport","category":"Asia"},{"id":"MNL","source":[103.994003,1.35019],"target":[121.019997,14.5086],"label":"Ninoy Aquino International Airport","category":"Asia"},{"id":"MUC","source":[103.994003,1.35019],"target":[11.7861,48.353802],"label":"Munich Airport","category":"Europe"},{"id":"MXP","source":[103.994003,1.35019],"target":[8.72811,45.6306],"label":"Malpensa International Airport","category":"Europe"},{"id":"MYY","source":[103.994003,1.35019],"target":[113.98699951171875,4.322010040283203],"label":"Miri Airport","category":"Asia"},{"id":"NGB","source":[103.994003,1.35019],"target":[121.46199798583984,29.82670021057129],"label":"Ningbo Lishe International Airport","category":"Asia"},{"id":"NGO","source":[103.994003,1.35019],"target":[136.80499267578125,34.8583984375],"label":"Chubu Centrair International Airport","category":"Asia"},{"id":"NKG","source":[103.994003,1.35019],"target":[118.86199951171875,31.742000579833984],"label":"Nanjing Lukou Airport","category":"Asia"},{"id":"NNG","source":[103.994003,1.35019],"target":[108.1719970703125,22.608299255371094],"label":"Nanning Wuxu Airport","category":"Asia"},{"id":"NRT","source":[103.994003,1.35019],"target":[140.386001587,35.7647018433],"label":"Narita International Airport","category":"Asia"},{"id":"OOL","source":[103.994003,1.35019],"target":[153.505004883,-28.1644001007],"label":"Gold Coast Airport","category":"Oceania"},{"id":"PEK","source":[103.994003,1.35019],"target":[116.58499908447266,40.080101013183594],"label":"Beijing Capital International Airport","category":"Asia"},{"id":"PEN","source":[103.994003,1.35019],"target":[100.2770004272461,5.297140121459961],"label":"Penang International Airport","category":"Asia"},{"id":"PER","source":[103.994003,1.35019],"target":[115.96700286865234,-31.94029998779297],"label":"Perth International Airport","category":"Oceania"},{"id":"PKU","source":[103.994003,1.35019],"target":[101.44499969482422,0.46078601479530334],"label":"Sultan Syarif Kasim Ii (Simpang Tiga) Airport","category":"Asia"},{"id":"PLM","source":[103.994003,1.35019],"target":[104.69999694824,-2.8982501029968],"label":"Sultan Mahmud Badaruddin II Airport","category":"Asia"},{"id":"PNH","source":[103.994003,1.35019],"target":[104.84400177001953,11.546600341796875],"label":"Phnom Penh International Airport","category":"Asia"},{"id":"POM","source":[103.994003,1.35019],"target":[147.22000122070312,-9.443380355834961],"label":"Port Moresby Jacksons International Airport","category":"Oceania"},{"id":"PVG","source":[103.994003,1.35019],"target":[121.80500030517578,31.143400192260742],"label":"Shanghai Pudong International Airport","category":"Asia"},{"id":"RDN","source":[103.994003,1.35019],"target":[103.00700378417969,5.765279769897461],"label":"LTS Pulau Redang Airport","category":"Asia"},{"id":"REP","source":[103.994003,1.35019],"target":[103.81300354,13.410699844400002],"label":"Siem Reap International Airport","category":"Asia"},{"id":"RGN","source":[103.994003,1.35019],"target":[96.1332015991,16.907300949099998],"label":"Yangon International Airport","category":"Asia"},{"id":"RUH","source":[103.994003,1.35019],"target":[46.69879913330078,24.957599639892578],"label":"King Khaled International Airport","category":"Asia"},{"id":"SGN","source":[103.994003,1.35019],"target":[106.652000427,10.8187999725],"label":"Tan Son Nhat International Airport","category":"Asia"},{"id":"SOC","source":[103.994003,1.35019],"target":[110.75700378417969,-7.516089916229248],"label":"Adi Sumarmo Wiryokusumo Airport","category":"Asia"},{"id":"SRG","source":[103.994003,1.35019],"target":[110.375,-6.97273],"label":"Achmad Yani Airport","category":"Asia"},{"id":"SUB","source":[103.994003,1.35019],"target":[112.78700256347656,-7.3798298835754395],"label":"Juanda International Airport","category":"Asia"},{"id":"SWA","source":[103.994003,1.35019],"target":[116.5033,23.552],"label":"Jieyang Chaoshan International Airport","category":"Asia"},{"id":"SYD","source":[103.994003,1.35019],"target":[151.177001953125,-33.94609832763672],"label":"Sydney Kingsford Smith International Airport","category":"Oceania"},{"id":"SZB","source":[103.994003,1.35019],"target":[101.54900360107422,3.130579948425293],"label":"Sultan Abdul Aziz Shah International Airport","category":"Asia"},{"id":"SZX","source":[103.994003,1.35019],"target":[113.81099700927734,22.639299392700195],"label":"Shenzhen Bao'an International Airport","category":"Asia"},{"id":"TAO","source":[103.994003,1.35019],"target":[120.374000549,36.2661018372],"label":"Liuting Airport","category":"Asia"},{"id":"TAS","source":[103.994003,1.35019],"target":[69.2811965942,41.257900238],"label":"Tashkent International Airport","category":"Asia"},{"id":"TGG","source":[103.994003,1.35019],"target":[103.10299682617188,5.3826398849487305],"label":"Sultan Mahmud Airport","category":"Asia"},{"id":"TPE","source":[103.994003,1.35019],"target":[121.233002,25.0777],"label":"Taiwan Taoyuan International Airport","category":"Asia"},{"id":"TRV","source":[103.994003,1.35019],"target":[76.9200973511,8.48211956024],"label":"Trivandrum International Airport","category":"Asia"},{"id":"TRZ","source":[103.994003,1.35019],"target":[78.70970153808594,10.765399932861328],"label":"Tiruchirapally Civil Airport Airport","category":"Asia"},{"id":"TSN","source":[103.994003,1.35019],"target":[117.346000671,39.124401092499994],"label":"Tianjin Binhai International Airport","category":"Asia"},{"id":"UPG","source":[103.994003,1.35019],"target":[119.55400085449219,-5.061629772186279],"label":"Hasanuddin International Airport","category":"Asia"},{"id":"USM","source":[103.994003,1.35019],"target":[100.06199646,9.547789573669998],"label":"Samui Airport","category":"Asia"},{"id":"VTE","source":[103.994003,1.35019],"target":[102.56300354,17.988300323500003],"label":"Wattay International Airport","category":"Asia"},{"id":"VTZ","source":[103.994003,1.35019],"target":[83.2245025635,17.721200943],"label":"Vishakhapatnam Airport","category":"Asia"},{"id":"WUH","source":[103.994003,1.35019],"target":[114.208,30.7838],"label":"Wuhan Tianhe International Airport","category":"Asia"},{"id":"WUX","source":[103.994003,1.35019],"target":[120.429000854,31.494400024399997],"label":"Sunan Shuofang International Airport","category":"Asia"},{"id":"XMN","source":[103.994003,1.35019],"target":[118.12799835205078,24.54400062561035],"label":"Xiamen Gaoqi International Airport","category":"Asia"},{"id":"ZRH","source":[103.994003,1.35019],"target":[8.54917,47.464699],"label":"Zürich Airport","category":"Europe"}]</script><script id="globe-config" type="application/json">{"effect":"flight","center":[16,103,1.9],"minValue":null,"maxValue":null,"unit":""}</script><script type="module">
+<script id="globe-data" type="application/json">[[{"id":"ADL","source":[103.994003,1.35019],"value":null,"target":[138.531006,-34.945],"label":"Adelaide International Airport","category":"Oceania"},{"id":"AKL","source":[103.994003,1.35019],"value":null,"target":[174.792007446,-37.008098602299995],"label":"Auckland International Airport","category":"Oceania"},{"id":"AMD","source":[103.994003,1.35019],"value":null,"target":[72.63469696039999,23.0771999359],"label":"Sardar Vallabhbhai Patel International Airport","category":"Asia"},{"id":"AMS","source":[103.994003,1.35019],"value":null,"target":[4.76389,52.308601],"label":"Amsterdam Airport Schiphol","category":"Europe"},{"id":"AUH","source":[103.994003,1.35019],"value":null,"target":[54.651100158691406,24.433000564575195],"label":"Abu Dhabi International Airport","category":"Asia"},{"id":"BCN","source":[103.994003,1.35019],"value":null,"target":[2.07846,41.2971],"label":"Barcelona International Airport","category":"Europe"},{"id":"BDO","source":[103.994003,1.35019],"value":null,"target":[107.57599639892578,-6.900629997253418],"label":"Husein Sastranegara International Airport","category":"Asia"},{"id":"BKI","source":[103.994003,1.35019],"value":null,"target":[116.0510025024414,5.9372100830078125],"label":"Kota Kinabalu International Airport","category":"Asia"},{"id":"BKK","source":[103.994003,1.35019],"value":null,"target":[100.74700164794922,13.681099891662598],"label":"Suvarnabhumi Airport","category":"Asia"},{"id":"BLR","source":[103.994003,1.35019],"value":null,"target":[77.706299,13.1979],"label":"Kempegowda International Airport","category":"Asia"},{"id":"BNE","source":[103.994003,1.35019],"value":null,"target":[153.11700439453125,-27.384199142456055],"label":"Brisbane International Airport","category":"Oceania"},{"id":"BOM","source":[103.994003,1.35019],"value":null,"target":[72.8678970337,19.0886993408],"label":"Chhatrapati Shivaji International Airport","category":"Asia"},{"id":"BPN","source":[103.994003,1.35019],"value":null,"target":[116.893997192,-1.26827001572],"label":"Sultan Aji Muhamad Sulaiman Airport","category":"Asia"},{"id":"BWN","source":[103.994003,1.35019],"value":null,"target":[114.9280014038086,4.944200038909912],"label":"Brunei International Airport","category":"Asia"},{"id":"CAN","source":[103.994003,1.35019],"value":null,"target":[113.29900360107422,23.39240074157715],"label":"Guangzhou Baiyun International Airport","category":"Asia"},{"id":"CCU","source":[103.994003,1.35019],"value":null,"target":[88.44670104980469,22.654699325561523],"label":"Netaji Subhash Chandra Bose International Airport","category":"Asia"},{"id":"CDG","source":[103.994003,1.35019],"value":null,"target":[2.55,49.012798],"label":"Charles de Gaulle International Airport","category":"Europe"},{"id":"CEB","source":[103.994003,1.35019],"value":null,"target":[123.97899627686,10.307499885559],"label":"Mactan Cebu International Airport","category":"Asia"},{"id":"CGK","source":[103.994003,1.35019],"value":null,"target":[106.65599823,-6.1255698204],"label":"Soekarno-Hatta International Airport","category":"Asia"},{"id":"CHC","source":[103.994003,1.35019],"value":null,"target":[172.53199768066406,-43.48939895629883],"label":"Christchurch International Airport","category":"Oceania"},{"id":"CJB","source":[103.994003,1.35019],"value":null,"target":[77.0434036255,11.029999733],"label":"Coimbatore International Airport","category":"Asia"},{"id":"CKG","source":[103.994003,1.35019],"value":null,"target":[106.64199829101562,29.719200134277344],"label":"Chongqing Jiangbei International Airport","category":"Asia"},{"id":"CMB","source":[103.994003,1.35019],"value":null,"target":[79.88410186767578,7.180759906768799],"label":"Bandaranaike International Colombo Airport","category":"Asia"},{"id":"CNX","source":[103.994003,1.35019],"value":null,"target":[98.962600708,18.766799926799997],"label":"Chiang Mai International Airport","category":"Asia"},{"id":"COK","source":[103.994003,1.35019],"value":null,"target":[76.401901,10.152],"label":"Cochin International Airport","category":"Asia"},{"id":"CPH","source":[103.994003,1.35019],"value":null,"target":[12.656000137329,55.617900848389],"label":"Copenhagen Kastrup Airport","category":"Europe"},{"id":"CRK","source":[103.994003,1.35019],"value":null,"target":[120.559998,15.186],"label":"Diosdado Macapagal International Airport","category":"Asia"},{"id":"CSX","source":[103.994003,1.35019],"value":null,"target":[113.220001221,28.189199447599997],"label":"Changsha Huanghua International Airport","category":"Asia"},{"id":"CTU","source":[103.994003,1.35019],"value":null,"target":[103.9469985961914,30.578500747680664],"label":"Chengdu Shuangliu International Airport","category":"Asia"},{"id":"DAC","source":[103.994003,1.35019],"value":null,"target":[90.397783,23.843347],"label":"Hazrat Shahjalal International Airport","category":"Asia"},{"id":"DAD","source":[103.994003,1.35019],"value":null,"target":[108.1989974975586,16.043899536132812],"label":"Da Nang International Airport","category":"Asia"},{"id":"DEL","source":[103.994003,1.35019],"value":null,"target":[77.103104,28.5665],"label":"Indira Gandhi International Airport","category":"Asia"},{"id":"DIL","source":[103.994003,1.35019],"value":null,"target":[125.526000977,-8.54640007019],"label":"Presidente Nicolau Lobato International Airport","category":"Asia"},{"id":"DME","source":[103.994003,1.35019],"value":null,"target":[37.90629959106445,55.40879821777344],"label":"Domodedovo International Airport","category":"Europe"},{"id":"DMK","source":[103.994003,1.35019],"value":null,"target":[100.607002258,13.9125995636],"label":"Don Mueang International Airport","category":"Asia"},{"id":"DOH","source":[103.994003,1.35019],"value":null,"target":[51.608056,25.273056],"label":"Hamad International Airport","category":"Asia"},{"id":"DPS","source":[103.994003,1.35019],"value":null,"target":[115.16699981689,-8.7481698989868],"label":"Ngurah Rai (Bali) International Airport","category":"Asia"},{"id":"DRW","source":[103.994003,1.35019],"value":null,"target":[130.8769989013672,-12.41469955444336],"label":"Darwin International Airport","category":"Oceania"},{"id":"DVO","source":[103.994003,1.35019],"value":null,"target":[125.64600372314453,7.1255202293396],"label":"Francisco Bangoy International Airport","category":"Asia"},{"id":"DXB","source":[103.994003,1.35019],"value":null,"target":[55.3643989563,25.2527999878],"label":"Dubai International Airport","category":"Asia"},{"id":"FCO","source":[103.994003,1.35019],"value":null,"target":[12.2388889,41.8002778],"label":"Leonardo da Vinci–Fiumicino Airport","category":"Europe"},{"id":"FOC","source":[103.994003,1.35019],"value":null,"target":[119.66300201416016,25.935100555419922],"label":"Fuzhou Changle International Airport","category":"Asia"},{"id":"FRA","source":[103.994003,1.35019],"value":null,"target":[8.570556,50.033333],"label":"Frankfurt am Main Airport","category":"Europe"},{"id":"FUK","source":[103.994003,1.35019],"value":null,"target":[130.4510040283203,33.585899353027344],"label":"Fukuoka Airport","category":"Asia"},{"id":"HAK","source":[103.994003,1.35019],"value":null,"target":[110.45899963378906,19.934900283813477],"label":"Haikou Meilan International Airport","category":"Asia"},{"id":"HAN","source":[103.994003,1.35019],"value":null,"target":[105.80699920654297,21.221200942993164],"label":"Noi Bai International Airport","category":"Asia"},{"id":"HDY","source":[103.994003,1.35019],"value":null,"target":[100.392997742,6.93320989609],"label":"Hat Yai International Airport","category":"Asia"},{"id":"HEL","source":[103.994003,1.35019],"value":null,"target":[24.963300704956,60.317199707031],"label":"Helsinki Vantaa Airport","category":"Europe"},{"id":"HGH","source":[103.994003,1.35019],"value":null,"target":[120.43399810791016,30.22949981689453],"label":"Hangzhou Xiaoshan International Airport","category":"Asia"},{"id":"HKG","source":[103.994003,1.35019],"value":null,"target":[113.915001,22.308901],"label":"Hong Kong International Airport","category":"Asia"},{"id":"HKT","source":[103.994003,1.35019],"value":null,"target":[98.316902,8.1132],"label":"Phuket International Airport","category":"Asia"},{"id":"HND","source":[103.994003,1.35019],"value":null,"target":[139.779999,35.552299],"label":"Tokyo Haneda International Airport","category":"Asia"},{"id":"HYD","source":[103.994003,1.35019],"value":null,"target":[78.4298553467,17.2313175201],"label":"Rajiv Gandhi International Airport","category":"Asia"},{"id":"ICN","source":[103.994003,1.35019],"value":null,"target":[126.45099639892578,37.46910095214844],"label":"Incheon International Airport","category":"Asia"},{"id":"ILO","source":[103.994003,1.35019],"value":null,"target":[122.493358,10.833017],"label":"Iloilo International Airport","category":"Asia"},{"id":"IPH","source":[103.994003,1.35019],"value":null,"target":[101.09200286865234,4.567969799041748],"label":"Sultan Azlan Shah Airport","category":"Asia"},{"id":"IST","source":[103.994003,1.35019],"value":null,"target":[28.8146,40.976898],"label":"Atatürk International Airport","category":"Asia"},{"id":"JED","source":[103.994003,1.35019],"value":null,"target":[39.156502,21.6796],"label":"King Abdulaziz International Airport","category":"Asia"},{"id":"JNB","source":[103.994003,1.35019],"value":null,"target":[28.246,-26.1392],"label":"OR Tambo International Airport","category":"Africa"},{"id":"JOG","source":[103.994003,1.35019],"value":null,"target":[110.43199920654297,-7.788179874420166],"label":"Adi Sutjipto International Airport","category":"Asia"},{"id":"KBR","source":[103.994003,1.35019],"value":null,"target":[102.29299926757812,6.1668500900268555],"label":"Sultan Ismail Petra Airport","category":"Asia"},{"id":"KBV","source":[103.994003,1.35019],"value":null,"target":[98.9861984253,8.09912014008],"label":"Krabi Airport","category":"Asia"},{"id":"KCH","source":[103.994003,1.35019],"value":null,"target":[110.34700012207031,1.4846999645233154],"label":"Kuching International Airport","category":"Asia"},{"id":"KHH","source":[103.994003,1.35019],"value":null,"target":[120.3499984741211,22.57710075378418],"label":"Kaohsiung International Airport","category":"Asia"},{"id":"KIX","source":[103.994003,1.35019],"value":null,"target":[135.24400329589844,34.42729949951172],"label":"Kansai International Airport","category":"Asia"},{"id":"KLO","source":[103.994003,1.35019],"value":null,"target":[122.375999451,11.679400444],"label":"Kalibo International Airport","category":"Asia"},{"id":"KMG","source":[103.994003,1.35019],"value":null,"target":[102.9291667,25.1019444],"label":"Kunming Changshui International Airport","category":"Asia"},{"id":"KTM","source":[103.994003,1.35019],"value":null,"target":[85.3591,27.6966],"label":"Tribhuvan International Airport","category":"Asia"},{"id":"KUA","source":[103.994003,1.35019],"value":null,"target":[103.20899963378906,3.7753899097442627],"label":"Kuantan Airport","category":"Asia"},{"id":"KUL","source":[103.994003,1.35019],"value":null,"target":[101.70999908447,2.745579957962],"label":"Kuala Lumpur International Airport","category":"Asia"},{"id":"KWE","source":[103.994003,1.35019],"value":null,"target":[106.8010025024414,26.53849983215332],"label":"Longdongbao Airport","category":"Asia"},{"id":"LGK","source":[103.994003,1.35019],"value":null,"target":[99.72869873046875,6.329730033874512],"label":"Langkawi International Airport","category":"Asia"},{"id":"LHR","source":[103.994003,1.35019],"value":null,"target":[-0.461941,51.4706],"label":"London Heathrow Airport","category":"Europe"},{"id":"LJG","source":[103.994003,1.35019],"value":null,"target":[100.246002197,26.6800003052],"label":"Lijiang Airport","category":"Asia"},{"id":"LOP","source":[103.994003,1.35019],"value":null,"target":[116.276675,-8.757322],"label":"Lombok International Airport","category":"Asia"},{"id":"MAA","source":[103.994003,1.35019],"value":null,"target":[80.16929626464844,12.990005493164062],"label":"Chennai International Airport","category":"Asia"},{"id":"MDC","source":[103.994003,1.35019],"value":null,"target":[124.9260025024414,1.5492600202560425],"label":"Sam Ratulangi Airport","category":"Asia"},{"id":"MEL","source":[103.994003,1.35019],"value":null,"target":[144.843002,-37.673302],"label":"Melbourne International Airport","category":"Oceania"},{"id":"MFM","source":[103.994003,1.35019],"value":null,"target":[113.592003,22.149599],"label":"Macau International Airport","category":"Asia"},{"id":"MLE","source":[103.994003,1.35019],"value":null,"target":[73.52909851074219,4.191830158233643],"label":"Malé International Airport","category":"Asia"},{"id":"MNL","source":[103.994003,1.35019],"value":null,"target":[121.019997,14.5086],"label":"Ninoy Aquino International Airport","category":"Asia"},{"id":"MUC","source":[103.994003,1.35019],"value":null,"target":[11.7861,48.353802],"label":"Munich Airport","category":"Europe"},{"id":"MXP","source":[103.994003,1.35019],"value":null,"target":[8.72811,45.6306],"label":"Malpensa International Airport","category":"Europe"},{"id":"MYY","source":[103.994003,1.35019],"value":null,"target":[113.98699951171875,4.322010040283203],"label":"Miri Airport","category":"Asia"},{"id":"NGB","source":[103.994003,1.35019],"value":null,"target":[121.46199798583984,29.82670021057129],"label":"Ningbo Lishe International Airport","category":"Asia"},{"id":"NGO","source":[103.994003,1.35019],"value":null,"target":[136.80499267578125,34.8583984375],"label":"Chubu Centrair International Airport","category":"Asia"},{"id":"NKG","source":[103.994003,1.35019],"value":null,"target":[118.86199951171875,31.742000579833984],"label":"Nanjing Lukou Airport","category":"Asia"},{"id":"NNG","source":[103.994003,1.35019],"value":null,"target":[108.1719970703125,22.608299255371094],"label":"Nanning Wuxu Airport","category":"Asia"},{"id":"NRT","source":[103.994003,1.35019],"value":null,"target":[140.386001587,35.7647018433],"label":"Narita International Airport","category":"Asia"},{"id":"OOL","source":[103.994003,1.35019],"value":null,"target":[153.505004883,-28.1644001007],"label":"Gold Coast Airport","category":"Oceania"},{"id":"PEK","source":[103.994003,1.35019],"value":null,"target":[116.58499908447266,40.080101013183594],"label":"Beijing Capital International Airport","category":"Asia"},{"id":"PEN","source":[103.994003,1.35019],"value":null,"target":[100.2770004272461,5.297140121459961],"label":"Penang International Airport","category":"Asia"},{"id":"PER","source":[103.994003,1.35019],"value":null,"target":[115.96700286865234,-31.94029998779297],"label":"Perth International Airport","category":"Oceania"},{"id":"PKU","source":[103.994003,1.35019],"value":null,"target":[101.44499969482422,0.46078601479530334],"label":"Sultan Syarif Kasim Ii (Simpang Tiga) Airport","category":"Asia"},{"id":"PLM","source":[103.994003,1.35019],"value":null,"target":[104.69999694824,-2.8982501029968],"label":"Sultan Mahmud Badaruddin II Airport","category":"Asia"},{"id":"PNH","source":[103.994003,1.35019],"value":null,"target":[104.84400177001953,11.546600341796875],"label":"Phnom Penh International Airport","category":"Asia"},{"id":"POM","source":[103.994003,1.35019],"value":null,"target":[147.22000122070312,-9.443380355834961],"label":"Port Moresby Jacksons International Airport","category":"Oceania"},{"id":"PVG","source":[103.994003,1.35019],"value":null,"target":[121.80500030517578,31.143400192260742],"label":"Shanghai Pudong International Airport","category":"Asia"},{"id":"RDN","source":[103.994003,1.35019],"value":null,"target":[103.00700378417969,5.765279769897461],"label":"LTS Pulau Redang Airport","category":"Asia"},{"id":"REP","source":[103.994003,1.35019],"value":null,"target":[103.81300354,13.410699844400002],"label":"Siem Reap International Airport","category":"Asia"},{"id":"RGN","source":[103.994003,1.35019],"value":null,"target":[96.1332015991,16.907300949099998],"label":"Yangon International Airport","category":"Asia"},{"id":"RUH","source":[103.994003,1.35019],"value":null,"target":[46.69879913330078,24.957599639892578],"label":"King Khaled International Airport","category":"Asia"},{"id":"SGN","source":[103.994003,1.35019],"value":null,"target":[106.652000427,10.8187999725],"label":"Tan Son Nhat International Airport","category":"Asia"},{"id":"SOC","source":[103.994003,1.35019],"value":null,"target":[110.75700378417969,-7.516089916229248],"label":"Adi Sumarmo Wiryokusumo Airport","category":"Asia"},{"id":"SRG","source":[103.994003,1.35019],"value":null,"target":[110.375,-6.97273],"label":"Achmad Yani Airport","category":"Asia"},{"id":"SUB","source":[103.994003,1.35019],"value":null,"target":[112.78700256347656,-7.3798298835754395],"label":"Juanda International Airport","category":"Asia"},{"id":"SWA","source":[103.994003,1.35019],"value":null,"target":[116.5033,23.552],"label":"Jieyang Chaoshan International Airport","category":"Asia"},{"id":"SYD","source":[103.994003,1.35019],"value":null,"target":[151.177001953125,-33.94609832763672],"label":"Sydney Kingsford Smith International Airport","category":"Oceania"},{"id":"SZB","source":[103.994003,1.35019],"value":null,"target":[101.54900360107422,3.130579948425293],"label":"Sultan Abdul Aziz Shah International Airport","category":"Asia"},{"id":"SZX","source":[103.994003,1.35019],"value":null,"target":[113.81099700927734,22.639299392700195],"label":"Shenzhen Bao'an International Airport","category":"Asia"},{"id":"TAO","source":[103.994003,1.35019],"value":null,"target":[120.374000549,36.2661018372],"label":"Liuting Airport","category":"Asia"},{"id":"TAS","source":[103.994003,1.35019],"value":null,"target":[69.2811965942,41.257900238],"label":"Tashkent International Airport","category":"Asia"},{"id":"TGG","source":[103.994003,1.35019],"value":null,"target":[103.10299682617188,5.3826398849487305],"label":"Sultan Mahmud Airport","category":"Asia"},{"id":"TPE","source":[103.994003,1.35019],"value":null,"target":[121.233002,25.0777],"label":"Taiwan Taoyuan International Airport","category":"Asia"},{"id":"TRV","source":[103.994003,1.35019],"value":null,"target":[76.9200973511,8.48211956024],"label":"Trivandrum International Airport","category":"Asia"},{"id":"TRZ","source":[103.994003,1.35019],"value":null,"target":[78.70970153808594,10.765399932861328],"label":"Tiruchirapally Civil Airport Airport","category":"Asia"},{"id":"TSN","source":[103.994003,1.35019],"value":null,"target":[117.346000671,39.124401092499994],"label":"Tianjin Binhai International Airport","category":"Asia"},{"id":"UPG","source":[103.994003,1.35019],"value":null,"target":[119.55400085449219,-5.061629772186279],"label":"Hasanuddin International Airport","category":"Asia"},{"id":"USM","source":[103.994003,1.35019],"value":null,"target":[100.06199646,9.547789573669998],"label":"Samui Airport","category":"Asia"},{"id":"VTE","source":[103.994003,1.35019],"value":null,"target":[102.56300354,17.988300323500003],"label":"Wattay International Airport","category":"Asia"},{"id":"VTZ","source":[103.994003,1.35019],"value":null,"target":[83.2245025635,17.721200943],"label":"Vishakhapatnam Airport","category":"Asia"},{"id":"WUH","source":[103.994003,1.35019],"value":null,"target":[114.208,30.7838],"label":"Wuhan Tianhe International Airport","category":"Asia"},{"id":"WUX","source":[103.994003,1.35019],"value":null,"target":[120.429000854,31.494400024399997],"label":"Sunan Shuofang International Airport","category":"Asia"},{"id":"XMN","source":[103.994003,1.35019],"value":null,"target":[118.12799835205078,24.54400062561035],"label":"Xiamen Gaoqi International Airport","category":"Asia"},{"id":"ZRH","source":[103.994003,1.35019],"value":null,"target":[8.54917,47.464699],"label":"Zürich Airport","category":"Europe"}]]</script><script id="globe-config" type="application/json">{"center":[16,103,1.9],"style":"dots","surface":{},"autoRotate":true,"rotationSpeed":0.16,"motion":true,"pixelRatio":1.75,"layers":[{"effect":"flight","style":{"glow":true,"glowRadius":6,"glowIntensity":0.55,"width":0.9,"trailColor":"#fff7ee","originRadius":3.2,"trailWidth":2.1,"trailGlow":3.5,"originColor":"#ffca95","trailLength":0.13,"duration":3600},"id":"flight","dataset":0}]}</script><script type="module">
 // Match the WGS84 declarations recognized by profile_geo.normalize_crs.
 function declaresWgs84(crs) {
   if (crs == null) return true;
@@ -95,236 +124,906 @@ export function requireWgs84(input, { optional = false } = {}) {
 }
 
 
-const finite = Number.isFinite;
-const coordinate = (pair) =>
+const validGlobeCoordinate = (pair) =>
   Array.isArray(pair) &&
   pair.length >= 2 &&
-  finite(pair[0]) &&
-  finite(pair[1]) &&
+  Number.isFinite(pair[0]) &&
+  Number.isFinite(pair[1]) &&
   Math.abs(pair[0]) <= 180 &&
   Math.abs(pair[1]) <= 90;
 
 export function checkGlobeProvider(provider) {
-  if (provider !== undefined && provider !== 'globe.gl') {
-    throw new Error('These globe components require the globe.gl provider');
-  }
+  if (provider !== undefined && provider !== 'globe.gl')
+    throw Error('These globe components require the globe.gl provider');
 }
 
-function features(input) {
+function globeFeatures(input) {
   checkGlobeProvider(input?.provider);
-  // Prevalidated feature arrays remain supported. GeoJSON needs an explicit CRS declaration.
   if (Array.isArray(input)) return input;
-  if (input?.type !== 'FeatureCollection' || !Array.isArray(input.features)) return [];
   requireWgs84(input);
+  if (input?.type !== 'FeatureCollection' || !Array.isArray(input.features))
+    throw Error('Globe layers require a GeoJSON FeatureCollection');
   return input.features;
 }
 
-// An explicitly bound missing metric must not fall back to a different raw field.
-function globeMetric(properties, fallback) {
-  if (properties?.__viz && Object.hasOwn(properties.__viz, 'value')) return properties.__viz.value;
-  if (properties && Object.hasOwn(properties, 'value')) return properties.value;
-  return properties?.[fallback];
+// Preserve an explicitly bound null, even if another raw property happens to contain a number.
+function readGlobeMetric(properties, field, fallback) {
+  if (field) return properties[field];
+  if (properties.__viz && Object.hasOwn(properties.__viz, 'value')) return properties.__viz.value;
+  if (Object.hasOwn(properties, 'value')) return properties.value;
+  return fallback ? properties[fallback] : undefined;
 }
 
-export function normalizeGlobeFlights(input) {
+export function normalizeGlobeFlights(input, { valueField, labelField } = {}) {
   checkGlobeProvider(input?.provider);
   requireWgs84(input, { optional: true });
   const rows = Array.isArray(input) ? input : input?.routes;
   if (!Array.isArray(rows)) throw Error('Flight globe requires an OD array');
   const ids = new Set();
   return rows.map((row, index) => {
-    const source = row.source ?? input?.origin?.position;
-    const target = row.target ?? row.airport?.position;
-    const id = String(row.id ?? index);
-    if (!coordinate(source) || !coordinate(target) || ids.has(id))
+    const source = row?.source ?? input?.origin?.position,
+      target = row?.target ?? row?.airport?.position;
+    const id = String(row?.id ?? index);
+    if (!validGlobeCoordinate(source) || !validGlobeCoordinate(target) || row.id === null || ids.has(id))
       throw Error(`Invalid or duplicate flight at row ${index + 1}`);
+    const value = valueField ? row[valueField] : row.value;
+    if ((valueField || value != null) && (!Number.isFinite(value) || value < 0))
+      throw Error(`Invalid flight weight at row ${index + 1}`);
     ids.add(id);
+    const label = labelField ? row[labelField] : (row.label ?? row.name ?? row.airport?.name);
     return {
       id,
-      source: [...source.slice(0, 2)],
-      target: [...target.slice(0, 2)],
-      label: String(row.label ?? row.name ?? row.airport?.name ?? id),
+      source: source.slice(0, 2),
+      target: target.slice(0, 2),
+      label: String(label ?? id),
       category: String(row.category ?? row.region ?? 'Other'),
+      value: value ?? null,
     };
   });
 }
 
-export function normalizeGlobeCountries(input) {
-  const rows = features(input);
-  if (!rows.length) throw Error('Country globe requires polygon features');
-  return rows.map((feature, index) => {
-    const geometry = feature.geometry,
-      value = globeMetric(feature.properties, 'population');
+export function normalizeGlobeCountries(input, { valueField, labelField } = {}) {
+  const features = globeFeatures(input);
+  if (!features.length) throw Error('Country globe requires polygon features');
+  let found = false;
+  const rows = features.map((feature, index) => {
+    const geometry = feature?.geometry,
+      props = feature?.properties ?? {};
+    const value = readGlobeMetric(props, valueField, 'population');
+    found ||= Object.hasOwn(props, valueField);
+    const polys =
+      geometry?.type === 'Polygon'
+        ? [geometry.coordinates]
+        : geometry?.type === 'MultiPolygon'
+          ? geometry.coordinates
+          : null;
     if (
-      !['Polygon', 'MultiPolygon'].includes(geometry?.type) ||
-      !Array.isArray(geometry.coordinates) ||
-      !geometry.coordinates.length
+      !Array.isArray(polys) ||
+      !polys.length ||
+      !polys.every(
+        (p) =>
+          Array.isArray(p) &&
+          p.length &&
+          p.every(
+            (r) =>
+              Array.isArray(r) &&
+              r.length >= 4 &&
+              r.every(validGlobeCoordinate) &&
+              r[0][0] === r.at(-1)[0] &&
+              r[0][1] === r.at(-1)[1]
+          )
+      )
     )
       throw Error(`Invalid country polygon at row ${index + 1}`);
-    if (value !== null && value !== undefined && (!finite(value) || value < 0))
+    if (value != null && (!Number.isFinite(value) || value < 0))
       throw Error(`Invalid country value at row ${index + 1}`);
+    const label = labelField ? props[labelField] : (props.__viz?.label ?? props.name ?? props.ADMIN);
     return {
-      id: String(feature.id ?? feature.properties?.iso3 ?? index),
-      label: String(
-        feature.properties?.__viz?.label ?? feature.properties?.name ?? feature.properties?.ADMIN ?? 'Region'
-      ),
+      id: String(feature.id ?? props.iso3 ?? index),
+      label: String(label ?? 'Region'),
       value: value ?? null,
       geometry,
     };
   });
+  if (valueField && !found) throw Error('Unknown region valueField: ' + valueField);
+  return rows;
 }
 
-export function normalizeGlobeSpikes(input) {
-  const rows = features(input);
-  if (!rows.length) throw Error('Spike globe requires point features');
+export function normalizeGlobePoints(input, { valueField, labelField, metric = 'required' } = {}) {
+  const rows = globeFeatures(input);
+  if (!rows.length) throw Error('Globe layer requires point features');
   return rows.map((feature, index) => {
-    const coordinates = feature.geometry?.coordinates,
-      value = globeMetric(feature.properties, 'mag');
-    if (feature.geometry?.type !== 'Point' || !coordinate(coordinates) || !finite(value))
-      throw Error(`Invalid spike at row ${index + 1}`);
+    const position = feature?.geometry?.coordinates,
+      props = feature?.properties ?? {};
+    const raw = readGlobeMetric(props, valueField);
+    const value = metric === 'count' ? 1 : (raw ?? null);
+    if (
+      feature?.geometry?.type !== 'Point' ||
+      !validGlobeCoordinate(position) ||
+      (value === null ? metric === 'required' || valueField : !Number.isFinite(value))
+    ) {
+      throw Error(`Invalid globe point or metric at row ${index + 1}`);
+    }
+    const label = labelField ? props[labelField] : (props.__viz?.label ?? props.place ?? props.name);
     return {
       id: String(feature.id ?? index),
-      lng: coordinates[0],
-      lat: coordinates[1],
+      lng: position[0],
+      lat: position[1],
       value,
-      label: String(
-        feature.properties?.__viz?.label ??
-          feature.properties?.place ??
-          feature.properties?.name ??
-          `Event ${index + 1}`
-      ),
+      label: String(label ?? `Record ${index + 1}`),
     };
   });
 }
 
+const globeRules = {"surfaces":["dots","atlas-dark","atlas-light","satellite-dark","satellite-day"],"surface":{"backgroundColor":"color","landColor":"color","oceanColor":"color","dotRadius":[0.15,2],"dotSpacing":[0.7,5],"dotOpacity":[0,1],"atmosphere":"boolean","atmosphereColor":"color","atmosphereAltitude":[0,0.5],"ambientLight":[0,5],"directionalLight":[0,5],"bumpScale":[0,8],"rimColor":"color","rimIntensity":[0,2],"rimPower":[1,24],"graticules":"boolean"},"groups":{"points":"point","bubble":"point","pulse":"point","flight":"flight","column":"column","heatmap":"heat","heat-surface":"heat","hexagon":"hexagon","choropleth":"region"},"riseEffects":["column","heat-surface","hexagon"],"common":{"color":"color","opacity":[0,1],"colors":"palette","pickable":"boolean"},"metric":{"scale":["linear","sqrt","log"]},"glow":{"glow":"boolean","glowColor":"color","glowRadius":[0,96],"glowIntensity":[0,4],"falloff":[0.2,8],"blend":["normal","additive"]},"point":{"radius":["range",0.1,96],"intensity":["range",0,2],"altitude":[0,2],"strokeColor":"color","strokeWidth":[0,16],"pulse":"boolean","breathIntensity":[0,1],"duration":[100,120000],"rings":["integer",1,6],"pulseRadius":[1,96]},"flight":{"width":["range",0.05,48],"altitude":[0,3],"arcScale":[0,3],"trail":"boolean","trailLength":[0.01,1],"trailColor":"color","trailWidth":[0.1,6],"duration":[100,120000],"endpoints":"boolean","endpointRadius":[0.1,64],"originRadius":[0.1,64],"originColor":"color","lineOpacity":[0,1],"trailGlow":[0,32]},"rise":{"riseDuration":[0,120000],"riseDelay":[0,120000]},"column":{"radius":["range",0.001,8],"height":["range",0,3],"tipRadius":[0,24],"altitude":[0,2],"sides":["integer",3,64]},"hexagon":{"resolution":["integer",0,15],"aggregation":["count","sum","mean","min","max"],"gap":[0,0.95],"height":["range",0,3],"strokeColor":"color","sideColor":"color"},"region":{"missingColor":"color","height":["range",0,3],"strokeColor":"color","sideColor":"color"},"heat":{"bandwidth":[1.5,45],"intensity":[0.01,20],"altitude":[0,1]},"heat-surface":{"bandwidth":[0.9,45],"height":[0.001,2],"heightScale":["linear","sqrt","log"],"sharpness":[1,6],"threshold":[0,0.95]}};
 
 export const GLOBE_VERSION = '2.46.2';
-export const GLOBE_TEXTURE = 'https://cdn.jsdelivr.net/npm/three-globe@2.45.2/example/img/earth-night.jpg';
+export const GLOBE_STYLES = Object.freeze([...globeRules.surfaces]);
+export const globeGroup = (effect) =>
+  Object.hasOwn(globeRules.groups, effect) ? globeRules.groups[effect] : null;
+const globeHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const within = (v, lo, hi) => Number.isFinite(v) && lo <= v && v <= hi;
 
-export function createGlobe(
-  host,
-  {
-    provider,
-    GlobeCtor = globalThis.Globe,
-    texture = GLOBE_TEXTURE,
-    center = { lat: 16, lng: 12, altitude: 2.1 },
-    motion = true,
-  } = {}
-) {
-  checkGlobeProvider(provider);
-  if (!host || typeof GlobeCtor !== 'function') throw Error('Globe.GL is unavailable');
-  const globe = new GlobeCtor(host, {
-    animateIn: motion,
-    waitForGlobeReady: true,
-    rendererConfig: { alpha: true, antialias: true },
-  });
-  globe
-    .backgroundColor('rgba(0,0,0,0)')
-    .globeImageUrl(texture)
-    .showAtmosphere(true)
-    .atmosphereColor('#599dc5')
-    .atmosphereAltitude(0.105);
-  // A restrained specular edge preserves the night texture and the data colors.
-  const material = globe.globeMaterial();
-  material.shininess = 6;
-  material.specular?.set('#17374c');
-  for (const light of globe.lights()) {
-    if (light.isAmbientLight) light.intensity *= 1.1;
-    else if (light.isDirectionalLight) light.intensity *= 0.9;
-  }
-  // Bound the drawing buffer on high-density screens without reducing data.
-  globe.renderer().setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 1.75));
-  globe.pointOfView(center, 0);
-  globe.controls().autoRotate = motion;
-  globe.controls().autoRotateSpeed = 0.16;
-  globe.controls().enableDamping = true;
-  globe.controls().dampingFactor = 0.08;
-  return globe;
+function acceptsGlobeOption(rule, value) {
+  if (rule === 'color') return globeHex(value);
+  if (rule === 'boolean') return typeof value === 'boolean';
+  if (rule === 'palette')
+    return Array.isArray(value) && value.length > 0 && value.length <= 16 && value.every(globeHex);
+  const [kind, lo, hi] = rule;
+  if (kind === 'range')
+    return Array.isArray(value)
+      ? value.length === 2 && value.every((v) => within(v, lo, hi))
+      : within(value, lo, hi);
+  if (kind === 'integer') return Number.isInteger(value) && within(value, lo, hi);
+  return typeof kind === 'string' ? rule.includes(value) : within(value, kind, lo);
 }
 
+export function checkGlobeStyle(effect, style) {
+  if (!style || typeof style !== 'object' || Array.isArray(style))
+    throw Error('Globe style must be an object');
+  const group = globeGroup(effect);
+  if (!group && effect !== 'surface') throw Error('Unknown globe visualization: ' + effect);
+  const keys = group ? ['common', group] : ['surface'];
+  if (group) keys.push('metric');
+  if (['point', 'column', 'flight'].includes(group)) keys.push('glow');
+  if (globeRules.riseEffects.includes(effect)) keys.push('rise');
+  if (group && effect !== group && Object.hasOwn(globeRules, effect)) keys.push(effect);
+  const rules = Object.assign({}, ...keys.map((key) => globeRules[key]));
+  for (const [key, value] of Object.entries(style)) {
+    if (!Object.hasOwn(rules, key) || !acceptsGlobeOption(rules[key], value))
+      throw Error(`Invalid ${effect} style.${key}`);
+  }
+  if (effect === 'flight' && style.altitude != null && style.arcScale != null)
+    throw Error('Choose altitude or arcScale');
+  if (style.color !== undefined) {
+    if (style.colors !== undefined) throw Error('Choose color or colors');
+    const { color, ...rest } = style;
+    style = { ...rest, colors: [color] };
+  }
+  return Object.fromEntries(Object.entries(style).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v]));
+}
 
-export const GLOBE_POPULATION_COLORS = Object.freeze(['#345d79', '#f1c871', '#ee7255']);
-export const GLOBE_SPIKE_COLORS = Object.freeze(['#90ddf5', '#ffad7b', '#ff5d67']);
+export function validateAccessor(effect, key, value) {
+  const group = globeGroup(effect);
+  const rule = globeRules[group][key];
+  if (!Number.isFinite(value) || !acceptsGlobeOption(rule, value))
+    throw Error('Invalid ' + key + ' for ' + effect);
+}
 
-const escapeHtml = (value) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
+export const globePalettes = Object.freeze({
+  point: ['#74baff', '#adccff', '#e3eaff'],
+  pulse: ['#ab80ff', '#e0baff'],
+  column: ['#82deff', '#338aff', '#4155c9'],
+  heat: ['#242551', '#6c4789', '#e47980', '#ffbf88'],
+  region: ['#345d79', '#f1c871', '#ee7255'],
+  hexagon: ['#bcf3ff', '#6bc9ff', '#3082d8', '#16499c'],
+});
+for (const palette of Object.values(globePalettes)) Object.freeze(palette);
+
+export const GLOBE_POPULATION_COLORS = globePalettes.region;
+export const globeColorBytes = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+export const globeAlpha = (hex, alpha) => `rgba(${globeColorBytes(hex).join(',')},${alpha})`;
+export const globeRange = (range, t) => (Array.isArray(range) ? range[0] + t * (range[1] - range[0]) : range);
+export const clampUnit = (x) => Math.max(0, Math.min(1, x));
+export function globeColor(colors, t) {
+  if (colors.length === 1) return colors[0];
+  const x = clampUnit(t) * (colors.length - 1),
+    i = Math.min(colors.length - 2, Math.floor(x));
+  const a = globeColorBytes(colors[i]),
+    b = globeColorBytes(colors[i + 1]);
+  return (
+    '#' +
+    a
+      .map((v, k) =>
+        Math.round(v + (b[k] - v) * (x - i))
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')
   );
-const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const alpha = (hex, value) => `rgba(${hexToRgb(hex).join(',')},${value})`;
-const mix = (from, to, t) => {
-  const a = hexToRgb(from),
-    b = hexToRgb(to),
-    x = Math.max(0, Math.min(1, t));
-  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * x)).join(',')})`;
+}
+export function globeScale(rows, { minValue, maxValue }, scale) {
+  let lo = Infinity,
+    hi = -Infinity;
+  for (const { value } of rows)
+    if (Number.isFinite(value)) {
+      lo = Math.min(value, lo);
+      hi = Math.max(value, hi);
+    }
+  const min = minValue ?? (lo === Infinity ? 0 : lo),
+    max = maxValue ?? (hi === -Infinity ? 1 : hi);
+  if (
+    !Number.isFinite(min) ||
+    !Number.isFinite(max) ||
+    min > max ||
+    (min === max && minValue != null && maxValue != null)
+  )
+    throw Error('Globe metric range must increase');
+  const transform = scale === 'log' ? (v) => Math.log1p(v) : scale === 'sqrt' ? Math.sqrt : (v) => v;
+  if (scale !== 'linear' && (lo < 0 || min < 0))
+    throw Error('Nonlinear globe scales need nonnegative values');
+  const start = transform(min),
+    span = transform(max) - start;
+  return {
+    min,
+    max,
+    ratio: (value) => (value == null ? 0 : span === 0 ? 0.5 : clampUnit((transform(value) - start) / span)),
+  };
+}
+
+const landMask = {"source":"Natural Earth land 1:110m (public domain), world-atlas@2.0.2/land-110m.json. Equirectangular, unwrapped at the antimeridian, no political borders.","width":4096,"rings":["M1370 1935l-3 5 -3 6 -24 -2 -26 1 -14 -4 0 -1 -6 -3 25 1 25 1 8 -5 6 -4Z","M237 1929l-22 1 -15 -4 -7 -4 0 -1 -8 -3 7 -4 21 2 12 3 8 4Z","M1534 1912l14 5 5 7 2 5 0 6 -18 3 -18 3 -22 3 -23 2 -27 -1 -15 -4 2 -4 24 -3 10 -4 7 -5 5 -4 7 -4 7 -5 6 0 17 -2Z","M669 1860l15 2 13 -2 -6 4 -11 3 -16 -1 -11 -4 2 -4Z","M619 1860l18 5 -7 -1 -15 -1 -15 -3 8 -3Z","M922 1842l12 2 13 -1 6 6 -8 -1 -14 1 -14 -1 -16 1 -11 -2 -6 -5 7 -2 14 2Z","M1269 1831l2 5 -2 5 -4 4 -13 2 -13 2 -15 0 6 -5 -13 2 -13 1 -9 -3 0 -5 12 -4 8 -1 13 0 3 -6 1 -4 0 -9 6 -6 11 -1 6 4 2 4 5 5 4 5Z","M0 1988l1 0 10 -7 20 4 2 -1 3 0 4 -2 3 -1 2 0 1 0 1 0 17 5 14 -5 3 -1 33 -2 11 3 5 1 18 4 32 3 26 4 43 2 33 -3 49 2 27 4 30 -3 32 -3 2 -6 -45 0 -36 -3 -10 -4 -30 -3 2 -5 4 -5 4 -4 -2 -5 -19 -3 -9 -4 -17 -3 27 0 26 -1 17 3 20 -3 19 -4 9 -4 -4 -5 -15 -3 -16 -3 -24 -1 -20 -1 -22 -1 -8 -5 -14 -3 -9 -4 -4 -13 6 1 10 4 19 -2 18 -1 9 5 18 -1 15 -3 15 -3 12 -4 18 -1 -1 -4 -4 -4 4 -4 14 -2 7 3 17 -2 13 -3 17 0 15 -1 15 -3 13 -2 14 -3 8 1 8 1 17 -2 15 2 16 0 15 -1 15 1 17 1 16 -1 17 1 16 0 16 -1 12 -3 13 -2 15 3 13 -2 13 -4 7 3 4 4 7 4 12 -3 14 4 15 1 13 3 16 0 15 -2 17 0 15 2 16 2 6 -5 -7 -4 -6 -4 -15 -1 -6 -4 -3 -4 -4 -9 9 2 15 0 15 0 13 2 12 3 5 4 15 1 15 -2 15 -2 14 -2 12 3 15 -1 10 -8 9 5 13 2 14 -1 10 4 15 0 13 2 14 2 9 -4 4 -4 12 4 15 -1 12 3 8 4 15 -2 12 -2 11 -3 14 -1 16 -2 15 -1 11 -3 6 -3 3 -5 -1 -5 -4 -4 -4 -5 -3 -4 -3 -4 -1 -5 1 -4 6 -4 4 -5 2 -5 -2 -5 -2 -4 6 -5 6 -3 7 -5 8 -3 9 -4 5 -4 6 -4 7 -3 11 0 7 -4 8 -2 10 -1 8 -3 6 -4 9 -1 7 3 -4 4 -12 3 -5 2 -8 -1 -10 1 -7 2 -9 3 -5 4 -2 4 1 4 5 4 -8 3 -10 1 -7 3 -6 4 -7 5 -2 4 4 5 6 3 9 3 9 4 5 4 2 4 3 5 6 4 3 4 2 10 3 5 1 4 3 4 -1 6 -6 5 -7 4 -15 2 -5 4 -7 3 -17 5 -16 1 -14 3 -15 2 -9 5 -19 0 -20 0 -18 1 -19 0 4 4 17 2 13 3 7 4 -13 4 -19 -1 -17 3 0 4 -1 5 14 4 2 4 15 4 24 2 20 3 16 4 21 3 28 2 28 3 20 3 21 4 11 6 6 4 13 -4 19 -4 20 -3 24 -3 20 -3 28 0 28 1 23 3 7 -5 16 -3 29 -1 22 -2 22 -2 23 -2 26 -2 17 -3 -8 -4 -5 -4 0 -4 -22 0 -23 2 -22 0 -4 -4 2 -9 5 -2 16 -3 20 -2 13 -4 14 -3 10 -5 16 -2 15 -1 8 -1 18 -1 16 -1 15 -2 13 -3 13 -3 16 -3 10 -4 10 -3 4 -5 -12 -3 4 -4 7 -4 12 -2 13 -3 11 -3 9 -5 6 -5 8 -3 13 1 6 3 14 1 0 -4 6 -5 12 1 3 4 14 1 14 -2 15 -1 12 0 5 5 13 -4 11 -2 13 -1 13 -2 12 -3 12 -1 10 -3 7 -4 9 3 11 -1 9 5 6 4 13 -2 5 -5 12 -3 15 1 4 4 9 -4 13 -2 13 0 12 0 13 2 12 0 5 4 8 3 12 -2 14 0 13 0 12 0 12 -2 12 -1 10 -3 10 -2 12 -1 9 -4 6 -6 6 -4 12 2 5 4 9 3 12 -1 8 4 9 3 11 -3 4 -5 11 -2 11 -3 12 -2 13 -2 9 -3 9 -2 9 -3 11 1 10 -4 7 -3 11 1 9 -3 3 -4 9 -3 10 -2 11 -2 10 -1 10 1 11 1 9 3 1 5 10 3 7 4 14 1 8 3 9 3 11 1 9 -2 10 -5 10 2 12 2 10 1 11 1 12 0 9 12 0 3 -2 5 -11 3 -8 4 1 4 13 0 -2 5 -6 4 -5 5 9 3 13 1 13 -2 6 -4 4 -4 6 -4 8 -3 2 -4 6 -6 8 -1 12 -1 12 -1 11 -2 6 -4 3 -4 8 -5 11 -3 10 -2 6 -4 7 -2 8 -1 11 1 10 -1 12 -2 12 1 8 -3 6 -8 4 3 6 6 9 2 11 1 11 -1 12 0 10 1 8 -1 9 0 9 3 10 -2 12 0 11 -1 12 1 7 -4 6 -3 8 -4 14 -8 7 2 9 3 8 4 14 7 11 0 11 0 12 -2 12 -1 10 -3 7 -4 13 0 9 -2 8 2 6 3 8 4 13 -1 8 3 13 3 14 1 12 -1 9 -3 8 -4 10 -1 10 2 12 1 11 -2 10 0 10 1 11 2 10 -2 12 -2 12 -1 13 0 10 -1 10 -1 3 -5 1 -5 7 3 2 5 4 5 4 4 10 2 13 -1 15 0 10 -1 15 0 11 0 15 0 12 1 8 4 -2 4 8 3 12 3 12 3 15 2 16 2 11 2 13 0 7 -4 10 3 9 4 10 2 14 2 13 1 6 4 13 3 8 4 13 2 13 0 12 0 14 0 14 1 12 2 12 2 12 2 8 4 -1 4 -6 4 -6 5 -4 4 -5 5 -15 2 -6 4 -15 2 -5 5 -8 4 -8 4 -5 4 -3 4 -1 6 0 4 7 4 2 5 5 4 22 1 4 5 -20 2 -18 2 -21 1 -10 6 -2 6 -5 4 -6 4 15 4 6 4 10 5 14 3 15 4 18 4 26 3 5 6 33 2 2 1 9 3 31 -2 26 3 20 3 0 60 -4096 0Z","M1277 1637l15 7 16 2 -5 6 -11 1 -6 -4 -4 4 -9 4 -13 -2 -8 -3 -12 -2 -14 -6 -12 -6 -15 -13 9 3 16 7 15 4 6 -5 4 -8 10 -4 8 1 4 5Z","M1382 1605l9 6 -3 4 -16 3 -5 -4 -10 5 -5 -5 13 -7 10 3Z","M2848 1590l-18 0 0 -6 2 -4 0 -3 8 4 10 1 1 2Z","M3702 1488l11 4 6 -2 9 -2 7 1 1 14 -4 3 -1 10 -4 -3 -8 7 -2 0 -7 -1 -7 -9 -2 -8 -6 -10 0 -5Z","M4017 1490l2 4 8 -4 4 4 0 5 -5 6 -7 8 -6 4 4 6 -8 0 -10 4 -3 8 -7 11 -9 5 -5 4 -11 -1 -7 -3 -13 -1 -1 -4 6 -9 14 -11 7 -2 8 -4 10 -6 7 -6 5 -9 4 -3 2 -6 8 -5Z","M4035 1435l8 12 0 -7 5 3 2 8 9 4 8 1 6 -4 6 1 -3 10 -3 7 -9 -1 -3 4 1 5 -1 2 -5 6 -5 8 -9 4 -2 -3 -5 -1 7 -10 -4 -6 -12 -4 0 -5 8 -4 2 -8 0 -8 -5 -7 0 -2 -5 -5 -9 -10 -5 -8 4 -1 7 6 8 3Z","M3949 1276l-4 3 -6 -3 -8 -5 -8 -6 -7 -8 -2 -4 5 0 7 4 5 4 3 3 10 7Z","M4077 1221l4 4 -1 6 -8 1 -6 -1 -1 -5 4 -4 6 1Z","M0 1212l-7 3 -7 3 -2 -5 6 -2 3 -1 7 -3 2 -1 -1 6Z","M3958 1211l-4 2 -4 -5 1 -3Z","M3949 1194l2 9 -3 -1 -2 0 -2 -3 0 -9Z","M2618 1178l1 14 3 5 -1 6 -2 3 -4 -7 -2 4 2 8 -1 5 -3 3 -1 9 -4 14 -6 15 -7 22 -4 16 -5 13 -9 2 -10 5 -7 -3 -9 -4 -3 -6 -1 -10 -4 -9 -1 -8 2 -8 5 -2 0 -4 6 -9 1 -7 -3 -5 -2 -7 -1 -11 4 -6 2 -7 5 -1 7 -2 4 -2 5 0 6 -7 10 -7 3 -6 -1 -5 4 2 7 -8 0 -7 4 -5 4 5 3 5Z","M3681 1181l4 9 8 -5 4 5 5 4 -1 6 2 9 2 6 3 1 3 10 -1 6 4 8 12 6 8 5 8 5 -2 3 7 7 4 12 5 -2 4 5 3 -2 2 12 8 7 5 4 9 9 3 10 1 6 -1 7 5 10 0 10 -2 5 -3 10 0 7 -2 8 -5 10 -9 6 -4 9 -4 5 -3 10 -5 6 -2 8 -2 8 1 4 -7 4 -13 0 -10 5 -5 4 -7 5 -10 -5 -7 -2 2 -6 -6 2 -10 9 -10 -4 -6 -1 -7 -1 -11 -3 -7 -7 -2 -9 -3 -6 -6 -4 -10 -2 3 -5 -3 -9 -5 8 -10 2 6 -6 2 -7 4 -5 -1 -9 -9 10 -7 4 -5 9 -9 -5 1 -6 -7 -8 -6 -4 2 -3 -15 -7 -8 0 -11 -6 -20 1 -15 4 -13 4 -11 0 -12 5 -10 3 -2 6 -4 5 -10 0 -7 1 -10 -2 -8 1 -8 1 -7 6 -3 -1 -6 3 -5 4 -8 0 -8 0 -12 -8 -6 -2 0 -6 6 -2 2 -3 -1 -4 2 -8 -2 -6 -6 -12 -2 -6 1 -7 -5 -7 0 -4 -5 -4 -1 -9 -7 -9 -1 -5 5 5 -4 -10 5 3 4 4 0 -6 -6 -9 -1 -3 -3 -4 1 -6 3 -3 1 -6 -1 -6 5 -8 1 8 4 -8 10 -3 5 -5 9 -4 5 -1 3 1 9 -4 7 -1 2 -3 3 -1 6 0 12 -3 6 -5 3 -6 7 -6 0 -4 1 -7 8 -9 4 9 5 -2 -4 -5 4 -6 5 3 1 -9 6 -5 3 -5 6 -2 0 -3 5 1 0 -3 5 -1 6 -2 8 5 6 7 8 0 7 1 -3 -6 6 -9 5 -3 -2 -3 5 -6 7 -4 6 1 9 -2 0 -6 -8 -4 6 -1 7 2 7 5 9 3 3 -1 7 3 7 -3 4 1 3 -2 5 6 -3 6 -4 4 -4 1 1 4 -3 6 -4 5 1 4 9 6 9 4 5 4 9 6 3 0 6 3 1 4 11 4 8 -4 2 -6 2 -6 2 -6 3 -9 -1 -5 0 -4 -1 -6 2 -9 2 -2 -2 -4 3 -6 2 -6 0 -3 5 -5 3 6 0 7 3 1 1 5 4 6 1 6Z","M3893 1143l3 4 -8 0 -5 -7 7 3Z","M3421 1141l-4 0 -15 -8 10 -2 6 3 4 3Z","M3878 1136l-4 1 -7 -2 -3 -1 1 -5 8 2 3 2Z","M3888 1133l-2 2 -9 -10 -2 -6 4 0 4 9Z","M3464 1139l-10 3 -1 -1 1 -4 5 -7 11 -5 1 -3 10 -2 8 0 3 -2 5 2 -4 3 -12 5 -10 3Z","M3389 1116l5 3 7 -1 2 5 -13 2 -8 2 -6 0 4 -7 6 0Z","M3446 1116l-1 6 -17 4 -16 -2 0 -4 9 -2 8 3 7 -1Z","M3867 1119l1 2 -9 -5 -7 -4 -4 -4 2 -1 5 3 9 5Z","M3840 1108l-2 0 -5 -2 -4 -5 0 -2 7 5Z","M3284 1101l22 1 2 -4 21 5 4 7 18 2 13 7 -12 5 -13 -5 -10 0 -12 -1 -11 -2 -13 -4 -8 -1 -5 1 -21 -4 -2 -5 -10 -1 8 -11 13 1 10 4 4 1Z","M3581 1095l-6 7 -1 -8 2 -4 2 -4 3 3Z","M3822 1102l-4 1 -5 -5 -5 -7 -2 -9 2 -1 1 4 3 2 6 8 5 3Z","M3777 1086l-6 1 -2 3 -6 3 -6 3 -6 0 -9 -3 -6 -4 0 -3 11 2 6 -1 2 -6 1 0 1 6 7 -1 3 -4 6 -4 -1 -7 7 0 2 2 0 6Z","M3496 1063l-4 4 -8 -2 -3 -5 12 0Z","M3532 1059l5 9 -10 -5 -9 -1 -7 1 -8 0 3 -7 14 0Z","M3790 1075l-3 3 -2 -6 -3 -5 -5 -4 -7 -4 -8 -4 3 -3 7 4 3 2 5 3 5 5 4 3Z","M3574 1037l3 18 12 7 10 -12 13 -7 10 0 10 4 8 4 12 3 20 7 21 7 8 6 6 5 2 7 19 7 3 6 -11 1 3 8 10 8 7 12 7 -1 -1 5 9 2 -3 2 12 5 -1 3 -8 1 -3 -3 -10 -1 -11 -2 -9 -7 -6 -6 -6 -10 -15 -5 -10 3 -7 4 2 8 -9 4 -7 -2 -11 0 -10 -10 -12 -2 -3 3 -14 1 5 -10 7 -3 -3 -12 -6 -10 -22 -9 -9 -1 -17 -11 -4 6 -4 1 -3 -4 0 -5 -8 -6 12 -4 8 0 -1 -3 -17 0 -4 -7 -10 -2 -5 -5 15 -3 6 -4 18 5Z","M3473 1008l-9 11 -9 2 -11 -2 -19 1 -10 1 -1 9 10 10 6 -5 21 -4 -1 5 -5 -1 -4 6 -11 5 11 14 -2 4 10 13 0 8 -6 3 -4 -4 5 -9 -11 4 -3 -3 2 -4 -8 -7 0 -11 -7 3 1 14 0 16 -7 2 -5 -4 3 -10 -1 -11 -5 0 -4 -8 5 -8 2 -9 5 -17 3 -4 9 -9 9 3 15 2 13 0 11 -9Z","M3512 1011l0 10 -6 -1 -2 7 5 6 -4 1 -4 -7 -3 -15 2 -9 4 -4 0 6 7 1Z","M3252 1091l-13 0 -9 -10 -15 -9 -5 -7 -8 -9 -6 -9 -9 -16 -10 -9 -3 -10 -4 -9 -10 -7 -6 -10 -9 -6 -12 -13 -1 -5 8 0 17 2 10 11 9 8 6 5 11 12 12 0 9 8 7 10 8 5 -4 9 6 4 5 0 1 8 4 7 9 1 5 7 -3 14Z","M3389 1003l13 11 -14 1 -3 8 0 10 -11 8 0 11 -4 18 -2 -4 -13 5 -5 -7 -8 -1 -5 -4 -14 5 -4 -6 -8 1 -9 -2 -2 -15 -5 -3 -6 -10 -1 -10 1 -10 7 -8 8 4 9 -2 2 -10 5 -2 14 -2 8 -9 5 -8 5 -4 10 -6 8 -8 6 -9 5 0 6 6 0 5 8 3 9 3 -1 5 -7 0 2 6 -9 4 -6 10 8 11Z","M3486 928l1 8 1 6 -4 11 -4 -12 -6 6 4 8 -3 6 -14 -7 -3 -8 4 -6 -8 -5 -3 5 -6 -1 -8 6 -2 -3 5 -9 7 -4 6 -4 4 5 9 -3 2 -5 8 0 -1 -9 9 5 1 6Z","M2972 953l-10 3 -5 -9 -2 -16 5 -19 8 7 5 8 6 11 -2 12Z","M1355 909l-10 1 -2 -1 3 -3 0 -4 7 -2 2 0Z","M3459 907l-4 4 -4 7 -4 3 -7 -8 3 -3 3 -3 1 -7 6 0 -2 7 9 -11Z","M3396 918l-15 11 6 -8 8 -7 7 -8 6 -11 2 9 -8 6Z","M3435 889l7 3 7 0 0 5 -6 5 -7 3 0 -5 1 -6Z","M3476 886l3 12 -9 -3 1 4 2 7 -5 3 0 -8 -4 -1 -2 -7 7 1 0 -4 -7 -9 11 0Z","M3431 875l-3 10 -5 -6 -6 -8 10 0Z","M3428 813l7 4 4 -3 1 3 -2 4 4 9 -3 9 -7 4 -2 9 3 9 6 1 5 -1 14 6 -1 6 4 3 -1 5 -9 -5 -4 -6 -3 4 -8 -7 -10 2 -6 -3 1 -4 4 -3 -4 -3 -1 4 -6 -6 -2 -5 0 -11 5 4 1 -18 3 -11Z","M1302 817l-3 2 -9 0 -6 1 -1 -5 2 -2 9 0 6 1Z","M1173 821l-3 2 -7 -2 -6 -4 1 -3 5 -1 2 1 8 1 6 2 2 3Z","M1222 798l10 2 1 -2 9 0 7 3 3 -1 2 4 6 0 0 4 5 0 6 4 -5 5 -5 -3 -5 1 -4 -1 -2 2 -4 1 -2 -3 -4 2 -4 8 -3 -2 -1 -3 -7 -2 -6 1 -7 -1 -5 2 -6 -4 1 -3 10 1 9 1 4 -2 -5 -5 0 -5 -7 -1 2 -4Z","M3303 811l-9 6 -10 -4 0 -9 6 -6 12 -3 6 1 3 4 -5 5Z","M278 807l-1 2 -3 -2 0 -3 -2 -4 1 -1 2 -2 -1 -3 1 -1 0 1 5 2 2 1 2 1 3 4 -1 1 -4 2Z","M272 789l-4 1 -2 -2 -1 -1 0 -1 1 -1 4 1 3 2Z","M264 783l0 1 -6 0 1 -1Z","M254 781l0 1 -1 0 -4 0 -2 -3 0 -1 3 -1 1 1Z","M235 774l-1 1 -4 -2 0 -1 2 -1 3 0Z","M1141 765l5 4 11 -1 4 3 9 7 7 5 4 0 7 2 -1 3 8 1 9 4 -1 3 -8 1 -8 1 -7 -1 -17 1 8 -6 -5 -3 -7 -1 -4 -3 -3 -7 -6 1 -11 -3 -3 -3 -15 -1 -4 -3 4 -3 -11 0 -8 6 -5 0 -1 3 -6 1 -5 -1 6 -4 3 -4 5 -2 6 -3 8 -1 3 -1 10 1 9 0Z","M1166 754l-3 0 -3 -6 -4 -4 2 -7 4 1 4 9Z","M3427 765l-5 9 -6 -10 -1 -8 6 -11 9 -9 6 4 -2 6Z","M1163 722l-13 1 -1 -4 6 -1 7 1Z","M1172 721l-2 9 -2 -2 0 -6 -5 -4 0 -2Z","M3580 635l1 4 -6 7 -5 -3 -6 2 -3 7 -7 -3 0 -6 6 -7 7 2 5 -5Z","M2441 618l-7 5 1 2 0 1 -12 5 -5 -2 -3 -4 5 -1 1 0 2 -3 8 1Z","M2318 618l6 4 9 -1 8 1 0 2 6 -2 -1 4 -17 1 0 -2 -13 -2Z","M2225 589l-4 9 1 4 -2 5 -9 -4 -6 -1 -16 -6 2 -6 13 1 12 -1Z","M2153 555l7 8 -2 15 -5 0 -5 3 -4 -3 -1 -13 -2 -7 6 1Z","M3652 601l-4 9 2 6 -6 8 -15 6 -20 0 -16 13 -8 -4 0 -9 -20 3 -13 5 -14 0 12 9 -8 19 -7 5 -6 -4 3 -11 -7 -3 -5 -8 11 -3 6 -7 12 -6 8 -8 23 -4 12 3 12 -20 7 5 17 -11 6 -5 8 -14 -2 -13 4 -7 12 -2 7 16 -1 9 -10 12Z","M2157 544l-4 9 -5 -2 -3 -8 3 -4 7 -4Z","M3685 521l8 3 8 -5 3 13 -17 3 -10 11 -18 -8 -6 13 -13 0 -1 -11 5 -9 13 -1 3 -15 3 -9 14 12Z","M1324 494l8 2 10 0 -5 4 -4 1 -15 -5 -3 -4 5 -3Z","M1345 465l-6 1 -15 -4 -10 -5 4 -1 15 2 11 5Z","M643 472l-6 2 -19 -6 -3 -4 -10 -4 -2 -3 -12 -2 -4 -6 1 -3 11 3 8 2 10 1 4 4 6 5 11 5Z","M1409 447l-7 10 7 -4 8 3 -4 4 10 3 5 -3 12 4 -4 8 8 -2 1 6 4 7 -5 10 -5 1 -7 -3 2 -9 -3 -1 -13 10 -7 -1 8 -5 -11 -3 -12 1 -22 -1 -2 -3 7 -4 -5 -3 10 -7 11 -18 7 -7 10 -3 6 0 -3 3Z","M538 409l11 -1 -3 13 9 9 -4 0 -7 -5 -4 -5 -6 -4 -2 -5 1 -3Z","M3682 447l12 20 -17 -4 -7 16 11 12 0 8 -9 -7 -7 9 -2 -10 1 -11 -1 -12 2 -9 1 -15 -7 -11 1 -15 11 -6 -5 -5 5 -2 3 8 4 11 0 11Z","M1971 429l-20 7 -17 -2 10 -11 -6 -12 15 -9 9 -5 9 -1 13 7 -7 8 2 8Z","M2192 391l-6 9 -12 -6 -2 -5 17 -3Z","M307 374l-11 4 -6 -2 -2 -6 11 -4 6 -2 7 1 5 4Z","M2014 357l-12 12 11 -1 13 0 -3 9 -10 10 11 1 11 14 8 2 7 13 3 5 14 2 -1 7 -6 4 4 5 -10 6 -15 0 -19 3 -6 -2 -7 6 -11 -2 -8 5 -6 -3 17 -12 10 -2 -18 -2 -3 -5 12 -3 -6 -6 2 -8 17 1 1 -6 -7 -7 -14 -2 -3 -3 4 -6 -3 -3 -7 6 0 -11 -6 -6 4 -12 9 -9 9 1Z","M164 342l-7 2 -7 -2 -7 -3 11 -2 9 1Z","M1146 317l-4 6 -5 -1 -3 -4 5 -4 4 0Z","M1116 310l-13 7 -8 0 -3 -4 9 -5 15 0Z","M94 298l7 2 7 -1 9 3 12 2 -1 1 -9 2 -9 -2 -4 -2 -10 1 -3 -1Z","M1079 277l2 5 6 -2 7 3 12 4 13 4 1 5 8 -1 9 4 -11 4 -17 -3 -7 -5 -11 6 -16 6 -4 -7 -15 1 10 -6 1 -9 4 -10Z","M1883 268l-3 7 13 8 -15 9 -32 7 -10 3 -15 -2 -32 -4 11 -5 -25 -5 21 -3 -1 -3 -24 -3 8 -7 17 -2 18 8 17 -6 14 3 19 -6Z","M1185 260l-13 1 -3 -6 5 -6 10 -2 9 3 1 5 -2 2Z","M0 239l28 9 30 11 -1 7 7 3 -2 -8 31 2 22 10 -11 5 -19 1 0 12 -5 2 -10 0 -9 -4 -15 -4 -3 -5 -11 -1 -13 1 -7 -4 3 -4 -14 2 5 6 -6 5 -15 5 -14 -1 10 6 7 9 5 3 1 5 -3 3 -21 -2 -32 8 -10 2 -17 8 -17 7 -4 5 -16 -8 -30 9 -5 -4 -11 4 -15 -1 -4 7 -14 11 1 5 13 2 -2 17 -10 0 -5 10 5 5 -20 6 -4 13 -17 2 -4 12 -16 11 -4 -8 -5 -17 -7 -25 6 -16 10 -7 0 -5 18 -3 20 -14 20 -12 20 -9 9 -16 -13 1 -7 10 -29 12 -9 -14 -30 4 -28 19 9 7 -25 3 -18 1 1 -8 -18 -2 -14 6 -35 -2 -37 3 -37 22 -44 27 18 2 6 7 11 2 7 -5 13 0 16 13 1 10 -9 11 -1 14 -5 18 -18 16 -3 8 -16 13 -15 14 -7 6 -16 7 -7 0 -7 -5 -15 8 -2 4 -4 -1 -5 4 -4 4 1 8 -6 2 -2 2 -4 4 -8 2 -5 3 0 5 -2 1 5 2 6 5 10 13 3 7 0 14 -4 6 -11 2 -9 5 -10 1 -1 -6 2 -9 -5 -12 8 -2 -7 -10 -6 -2 -1 2 -4 1 0 -2 -3 -1 -3 -2 3 -5 3 -1 -1 -2 3 -6 -1 -2 -7 -1 -5 -3 -16 3 -8 5 -13 3 6 -5 -2 -4 9 -8 -6 -6 -10 4 -13 8 -7 7 -11 1 -6 5 6 8 10 2 0 5 9 3 13 -8 10 5 7 0 2 6 -16 3 -5 6 -11 6 -6 8 12 6 4 11 7 11 8 8 0 9 -7 3 2 6 7 4 -2 9 -3 9 -6 1 -8 12 -9 15 -11 14 -16 10 -15 10 -13 1 -7 5 -4 -4 -7 6 -15 6 -13 2 -3 12 -7 0 -3 -8 3 -4 -15 -4 -6 2 -15 10 -9 10 -3 8 9 12 11 15 10 7 7 9 5 21 -2 20 -9 8 -13 7 -9 10 -15 10 -4 -7 4 -8 -9 -6 -9 -2 -5 -6 -6 -12 -10 -5 -10 0 2 -9 -10 0 -1 13 -6 17 -4 10 1 8 7 0 5 11 2 9 6 7 7 1 6 6 3 1 6 7 5 8 1 7 -1 6 1 4 1 6 4 3 4 10 0 4 -8 1 -11 -8 -13 -9 -2 -6 -6 -8 -2 -9 -4 -6 1 -9 -2 -5 -5 -4 -2 -6 -6 -6 -5 -5 -2 6 -2 -6 1 -7 3 -11 -1 -8 4 -9 -4 -7 1 -12 -5 -6 -3 -14 -3 -14 -4 -10 -8 6 -13 8 -6 -1 -7 -2 4 -15 -3 -10 -9 -13 2 -4 -7 -2 -8 -9 -3 -6 -1 -6 -2 -5 -5 -7 -10 0 1 4 -4 7 -5 -3 -1 2 -4 -1 -4 -1 -2 4 -7 0 -14 2 0 9 -6 7 -16 7 -13 14 -9 7 -11 7 0 6 -6 2 -10 5 -5 0 -4 9 3 15 0 9 -4 11 0 19 -6 1 -5 8 3 4 -10 3 -4 8 -5 3 -11 -10 -5 -16 -4 -12 -4 -5 -6 -11 -3 -14 -2 -7 -10 -16 -5 -22 -3 -15 0 -13 -3 -11 -16 7 -8 -2 -15 -13 5 -4 -3 -5 -13 -10 -9 -2 -3 -9 -9 -8 -21 2 -18 0 -16 2 -22 -4 -12 -2 -13 -2 -5 -14 -5 -2 -9 2 -11 6 -14 -4 -12 -9 -11 -3 -7 -11 -9 -15 -6 2 -7 -4 -4 5 -7 -1 2 5 -1 3 4 8 4 10 6 3 2 4 8 4 0 5 -1 4 2 4 3 3 1 4 2 2 -1 -8 3 -6 4 -1 3 3 0 7 -2 7 2 4 2 0 0 3 9 -2 10 0 7 1 7 -8 9 -7 7 -7 3 -4 2 1 -1 4 -2 2 2 9 5 8 6 4 8 2 7 2 5 6 3 4 4 2 0 2 -4 7 -1 3 -5 4 -5 8 -5 -1 -2 3 -2 5 2 8 -2 1 -5 0 -7 5 -1 5 -3 3 -7 0 -4 2 0 5 -6 3 -6 -1 -7 4 -6 1 -8 3 -2 5 0 4 -12 4 -18 6 -10 8 -5 0 -4 0 -6 4 -7 3 -10 0 -3 1 -2 3 -3 1 -2 3 -6 -1 -3 2 -8 -1 -3 -6 0 -7 -2 -3 -2 -8 -3 -5 2 -1 -1 -5 1 -2 0 -5 -2 -5 -3 -3 -1 -5 -6 -4 -6 -9 -3 -10 -8 -8 -5 -1 -8 -11 -1 -8 0 -7 -6 -13 -5 -4 -6 -2 -4 -7 0 -2 -3 -6 -3 -3 -5 -8 -7 -9 -5 -8 -6 0 2 -6 0 -4 2 -5 -1 -2 -3 5 -2 9 -3 5 -3 2 -4 -3 -5 -5 -8 -17 -1 1 4 12 7 12 9 18 4 6 4 6 10 13 -2 2 0 7 13 10 2 3 4 11 -2 2 1 12 4 13 5 3 6 4 7 13 3 11 6 5 16 11 6 7 6 6 4 4 5 4 3 3 -1 5 -6 2 5 4 4 2 2 4 5 5 6 0 10 -3 13 -1 10 -4 5 0 4 -2 7 -1 4 0 5 -2 6 -1 5 -4 5 0 0 3 -1 7 0 6 -3 4 -3 12 -5 13 -7 15 -10 16 -10 13 -13 16 -12 9 -17 11 -10 9 -13 13 -2 6 -3 3 -8 5 -3 4 -4 1 -2 8 -3 5 -2 7 -5 4 -5 14 0 7 8 4 0 3 -3 7 1 3 -1 6 4 7 5 11 4 2 2 5 -1 12 1 10 1 18 2 5 -3 8 -5 8 -7 7 -11 5 -12 5 -13 12 -5 2 -8 8 -4 3 -1 8 5 9 2 6 1 4 2 -1 -1 11 -2 6 3 2 -2 4 -4 5 -10 3 -13 7 -5 4 1 5 3 0 -1 6 -3 9 -2 9 -3 5 -7 6 -3 2 -4 5 -4 6 -6 8 -13 12 -8 7 -8 5 -12 4 -6 1 -2 3 -7 -1 -5 2 -13 -2 -6 1 -5 -1 -12 5 -10 2 -7 4 -5 0 -5 -4 -3 0 -5 -5 -1 1 -1 -3 0 -6 -4 -8 4 -2 -1 -9 -7 -10 -6 -10 -8 -15 -8 -8 -5 -9 -2 -11 -3 -8 -4 -18 0 -13 -2 -6 -4 -5 -6 -10 -6 -13 -3 -7 -9 -11 0 -9 -2 -7 2 -10 4 -11 1 -5 3 -10 3 -5 6 -7 4 -5 1 -8 0 -7 -4 -4 -3 -7 -3 -7 1 -2 4 -5 -4 -11 -2 -7 -6 -7 1 -3 -1 -3 -3 -9 -10 -12 -11 -11 -8 -10 -7 -11 0 -4 3 -4 3 -8 2 -8 -2 -2 4 -13 1 -9 -4 -7 -5 -2 -2 -6 -3 -1 0 -3 -12 4 -4 -1 -5 3 -9 0 -6 -8 -4 -8 -8 -7 -8 0 -10 0 -10 1 -9 3 -18 6 -6 4 -10 3 -11 -3 -5 0 -8 -2 -7 0 -13 2 -8 3 -12 5 -2 -1 -3 0 -11 -5 -11 -9 -9 -6 -8 -7 -3 -1 -8 -5 -6 -6 -2 -4 -2 -8 -5 -7 -4 -4 -3 -2 -3 -2 -1 -5 -2 -3 -3 -2 -6 -4 -5 -1 -3 -3 0 -2 -3 -2 -1 -3 -2 -9 2 -5 -5 -9 -6 -4 5 -2 6 -8 3 -6 -1 -6 3 -5 1 -11 -1 -11 -1 -6 1 -6 -3 -5 -6 -5 0 -5 1 -5 4 -3 4 -6 -1 -4 4 -8 7 -7 3 -2 3 -7 1 -6 4 -7 7 -4 8 -11 5 -5 11 -1 9 -8 6 -3 9 -10 -3 -14 5 -10 1 -6 8 -7 11 -5 8 -5 8 -12 4 -7 8 0 7 5 11 -1 11 3 5 0 11 -6 13 -2 7 -5 11 -3 19 -3 19 0 6 1 10 -4 12 0 5 2 8 0 12 -5 8 1 0 6 9 -4 1 2 -5 6 0 5 3 3 -1 10 -8 5 3 7 6 0 2 5 5 2 13 4 5 -1 9 2 15 5 6 10 10 2 16 5 12 6 6 -3 5 -6 -2 -8 3 -6 8 -5 8 -2 15 3 4 5 5 0 3 2 12 1 2 4 15 0 11 3 12 3 5 2 9 -4 4 -3 10 -1 9 1 3 6 2 -4 9 3 9 1 6 -3 3 -4 -1 -1 3 -5 3 -9 1 -2 1 0 4 -10 5 -8 1 0 -1 -9 2 -5 -4 -5 4 -4 -6 1 -10 -3 -8 7 -17 1 -9 -6 -13 0 -2 4 -8 2 -11 -6 -12 0 -7 -11 -9 -7 6 -9 -7 -5 12 -11 18 0 5 -9 21 2 14 -8 13 -3 19 0 20 8 16 4 14 -2 9 1 14 -6 2 -4 -3 -8 -7 -4 -6 -2 -4 -3 -15 -10 -13 -4 -10 -7 9 -2 9 -9 -6 -5 16 -4 0 -3 -10 2 -9 1 -8 4 -10 0 -10 5 0 7 6 2 12 0 -3 4 -12 2 -16 6 -6 -2 3 -5 -13 -4 2 -2 11 -4 -3 -2 -18 -3 -1 -4 -10 1 -4 6 -9 9 0 3 -5 2 -4 -1 -3 14 -6 4 -4 9 4 6 1 4 10 4 -2 3 -14 1 -5 3 -9 6 -4 -5 0 -2 -6 -1 -6 -1 -14 3 8 6 -6 2 -6 0 -6 -6 -3 3 3 7 6 5 -5 3 7 5 5 3 1 7 -11 -3 3 5 -7 2 4 10 -7 0 -9 -5 -5 -9 -2 -8 -4 -5 -6 -7 -1 -3 -2 -1 0 -2 -6 -4 -1 -5 1 -8 1 -4 -2 -1 -2 -1 -3 -4 -5 -2 -11 -5 -6 -4 -11 -3 -9 -8 2 -1 -5 -5 0 -4 -8 -2 -3 5 -4 -4 1 -4 3 -1 -9 -1 -10 4 1 5 -2 4 4 5 11 6 6 9 12 10 9 0 3 2 -3 2 10 4 8 4 10 6 1 2 -2 4 -6 -5 -10 -2 -5 7 8 4 -1 6 -5 1 -6 10 -5 1 0 -4 3 -6 2 -2 -4 -7 -4 -6 -4 -1 -4 -5 -7 -2 -5 -5 -8 0 -9 -6 -11 -7 -7 -6 -4 -12 -6 -1 -9 -4 -5 2 -7 5 -4 1 -11 6 -22 -3 -17 4 -1 7 1 6 -11 8 -15 2 -1 4 -7 6 -4 10 4 6 -6 5 -3 8 -8 2 -8 9 -15 0 -11 0 -7 4 -4 4 -6 -1 -4 -4 -3 -6 -11 -2 -4 3 -6 -2 -6 2 1 -9 -1 -7 -5 -1 -2 -5 0 -7 5 -4 1 -5 2 -7 0 -5 -2 -4 -1 -4 1 -8 -5 -5 16 -8 14 2 15 0 13 2 9 0 18 0 6 -7 2 -23 -11 -11 -9 -6 -17 -5 -1 -8 15 -2 19 3 -4 -13 11 5 26 -9 4 -10 10 -2 9 -2 6 -3 10 -17 15 -5 10 0 2 -2 9 -1 2 3 8 -6 -2 -4 -1 -6 -5 -7 0 -11 2 -3 3 -4 10 0 4 -4 9 -3 0 6 -3 4 1 3 6 2 -3 4 -3 -1 -8 8 3 5 0 5 12 2 -1 5 12 -3 6 -3 13 5 6 3 7 -3 18 -5 15 -4 11 2 1 3 11 0 2 -5 16 -4 -2 -10 0 -8 6 -7 10 -4 9 8 9 0 3 -9 1 -6 -4 1 -7 -4 -1 -6 14 -4 14 -1 13 2 11 -1 13 -6 -12 -5 -20 1 -20 4 -19 2 -6 -6 -11 -4 2 -11 -5 -10 5 -7 10 -7 26 -12 8 -3 -1 -5 -16 -5 -20 3 -11 8 2 7 -18 9 -22 10 -8 16 8 8 11 6 -11 13 -12 3 -4 19 -6 11 -14 -1 -7 9 -13 0 -3 -11 -10 -13 -9 -16 -7 -7 -23 14 -15 2 -16 -6 -4 -12 -3 -26 10 -7 30 -10 23 -12 21 -16 27 -22 19 -8 31 -14 25 -5 19 0 17 -9 21 0 20 -2 36 8 -15 3 13 8 12 -4 18 7 31 2 43 13 9 5 1 8 -13 6 -18 3 -51 -9 -8 2 18 8 2 17 14 4 9 3 2 -6 -8 -5 8 -4 28 7 9 -3 -8 -8 27 -11 10 0 11 4 7 -8 -10 -6 6 -7 -9 -7 32 3 7 7 -15 1 0 7 9 3 18 -2 3 -7 24 -6 39 -9 9 0 -11 7 14 1 8 -4 21 0 17 -5 13 7 13 -7 -12 -7 6 -4 34 4 15 3 41 13 8 -6 -11 -6 -1 -2 -13 -1 3 -6 -6 -9 0 -3 21 -10 7 -11 9 -2 30 3 2 6 -11 10 8 3 3 8 -2 16 12 7 -5 7 -22 16 13 2 5 -4 12 -3 3 -6 10 -5 -7 -6 6 -8 -13 -1 -3 -6 10 -12 -15 -9 20 -8 -3 -8 6 0 6 6 -4 11 12 2 -5 -8 19 -4 23 -1 21 7 -10 -10 -1 -12 20 -2 27 0 25 -1 -9 -6 13 -8 13 0 22 -6 30 -1 4 -3 30 -1 9 2 26 -6 20 0 4 -5 10 -4 27 -5 20 4 -16 2 26 2 3 6 11 -3 33 0 25 6 10 4 -3 6 -13 3 -30 7 -8 3 14 2 17 2 10 -2 6 8 5 -3 18 -2 36 2 3 5 48 2 0 -9 25 2 18 0 18 6 5 7 -6 5 14 9 18 5 11 -12 18 5 19 -3 22 3 9 -3 18 2 -8 -11 15 -5 103 8 10 6 29 9 46 -2 23 2 9 4 -1 9 14 3 15 -2 21 -1 21 3 22 -2 19 10 15 -3 -10 -7 5 -6 37 4 23 -1 33 5Z","M2607 554l6 8 5 1 3 3 -9 1 -2 9 -2 4 -4 2 0 6 4 8 11 3 7 5 17 2 17 -3 2 -2 -3 -8 2 -12 -9 -4 3 -8 -7 0 2 -10 11 3 10 -4 -8 -7 -4 -6 -9 3 -1 8 -4 -7 0 -3 3 -5 -3 -4 -13 -4 -5 -10 -6 -3 -1 -4 11 2 1 -9 10 -2 9 2 3 -11 -3 -7 -11 0 -10 -2 -13 5 -10 2 -6 7 -11 2 -11 11 10 11 -1 8 13 13Z","M960 238l-7 4 -16 -4 -9 1 -15 -5 10 -3 7 -5 13 3 6 2 4 2Z","M0 210l0 8 -12 1 -2 -4Z","M0 210l1 0 10 0 17 3 -1 2 -12 2 -15 1Z","M1018 233l0 12 15 -9 14 7 -4 9 11 7 12 -8 8 -10 1 -12 16 1 17 1 15 6 1 6 -9 6 8 6 -1 5 -22 8 -16 2 -12 -3 -3 5 -11 10 -4 5 -13 8 -16 0 -9 5 -1 8 -13 1 -14 9 -12 13 -5 9 0 13 16 2 6 11 5 8 16 -2 21 5 11 4 8 6 15 3 12 5 19 0 12 2 -2 9 4 12 8 13 17 10 9 -3 6 -12 -6 -18 -8 -6 18 -5 13 -8 6 -8 -1 -8 -8 -10 -13 -8 13 -12 -5 -10 -4 -18 8 -3 20 3 11 2 10 -3 10 3 14 7 4 4 20 1 0 10 4 14 10 2 8 7 17 -7 11 -12 7 -5 9 10 15 14 12 14 -4 7 15 6 10 7 18 3 8 3 4 10 9 2 5 4 0 13 -8 4 -8 4 -19 4 -14 9 -19 2 -25 -2 -17 0 -11 1 -10 8 -14 5 -17 15 -13 10 10 -2 18 -15 24 -9 17 -1 10 5 -11 8 4 12 3 9 15 6 19 -2 11 -13 1 8 8 5 -15 7 -25 7 -11 4 -13 9 -8 -1 -1 -10 20 -9 -18 0 -13 1 2 4 -12 6 -12 4 -12 3 -6 7 -2 2 0 6 4 6 5 1 -2 -5 4 3 -1 3 -8 2 -5 0 -9 2 -5 0 -6 1 -10 3 17 -2 3 2 -16 4 -7 0 1 -2 -4 4 3 0 -2 8 -8 9 -1 -3 -3 -1 -3 -2 2 6 3 2 0 4 -4 4 -6 10 -1 -1 3 -8 -5 -4 -2 -9 -2 4 3 8 -8 -2 8 4 0 10 4 1 1 4 1 12 -7 8 -12 3 -7 7 -6 1 -6 4 -1 4 -13 7 -6 6 -5 6 -2 8 2 8 4 10 5 8 0 5 5 13 0 8 -1 4 -3 7 -3 2 -6 -2 -1 -5 -5 -2 -6 -10 -5 -9 -2 -4 3 -8 -4 -6 -8 -10 -5 -1 -11 5 -2 -1 -6 -5 -7 -3 -13 2 -10 -2 -9 1 -5 2 3 3 -1 4 3 3 -2 1 -4 -1 -5 2 -8 -1 -9 -6 -9 2 -9 -3 -7 1 -9 3 -11 8 -11 5 -6 5 -3 5 0 8 1 6 2 4 -5 10 -2 8 0 15 -2 6 2 6 4 5 2 9 8 9 2 6 5 6 12 3 5 5 10 -4 8 -1 9 -2 7 -2 7 -4 3 -7 1 -10 2 -3 8 -3 12 -3 10 1 7 -1 2 2 0 6 -6 7 -3 6 2 2 -2 5 -2 9 -3 -3 -3 1 0 1 3 0 -1 3 -1 5 0 2 -1 4 1 1 -1 6 -3 3 -2 0 -2 4 4 2 1 -1 3 1 1 0 3 -2 3 0 1 1 2 0 5 1 5 -1 4 -1 1 -1 4 0 3 1 3 0 2 -1 5 2 2 0 4 2 3 2 4 2 3 3 -1 1 -1 3 2 4 -3 4 -1 5 -1 5 1 3 0 5 -1 1 -2 5 1 3 -2 3 0 3 2 2 3 6 4 4 6 5 4 4 0 3 4 0 1 -1 3 3 6 -1 5 -3 7 -2 4 -3 6 0 -1 1 7 1 5 2 4 3 4 3 6 1 8 -8 5 -1 0 -4 2 -10 7 -5 7 0 1 -3 9 1 9 -5 4 -3 6 -6 4 1 3 3 -3 4 0 3 -7 1 4 5 0 6 -5 7 4 9 5 -1 3 -8 -4 -4 0 -9 14 -4 -2 -6 4 -3 4 8 8 0 8 6 0 4 10 0 12 -1 7 5 9 1 6 -3 0 -3 14 -1 14 0 -10 3 4 6 9 1 9 5 2 9 6 0 4 3 8 4 7 7 0 6 4 1 6 5 5 4 13 2 2 -2 9 -1 12 3 4 2 8 2 12 10 2 5 4 -1 3 6 6 20 6 2 1 8 -9 9 4 4 20 2 0 11 9 -7 14 4 19 7 6 6 -2 7 13 -4 22 6 17 0 17 9 14 13 9 3 10 1 4 3 4 15 2 7 -5 18 -5 8 -17 16 -7 12 -8 10 -3 1 -3 8 1 21 -4 18 -1 7 -3 5 -2 15 -12 15 -2 12 -9 5 -3 6 -12 0 -18 5 -8 5 -13 3 -13 9 -10 11 -1 9 1 6 -2 12 -2 5 -8 7 -13 20 -10 9 -8 5 -5 11 -7 6 -5 7 -13 7 -8 -3 -7 2 -10 -5 -8 0 -7 -6 -1 6 15 9 -2 8 7 5 0 6 -11 14 -17 7 -23 2 -12 -1 2 7 -2 8 2 6 -7 4 -12 1 -10 -4 -5 3 2 12 7 3 7 -4 3 6 -10 4 -10 7 -1 11 -3 6 -11 0 -9 6 -3 9 11 8 11 2 -4 11 -13 6 -8 13 -10 5 -5 5 4 12 8 7 -5 -1 -10 0 -6 3 -10 4 -2 10 -5 1 -13 -4 -13 -8 -14 -6 -3 -8 3 -6 -6 -8 -1 -19 5 -11 12 -9 -18 -3 11 -10 4 -19 13 4 6 -24 -8 -3 -4 14 -7 -1 4 -16 4 -22 5 -7 -3 -11 -1 -13 5 -1 7 -18 7 -18 5 -17 -2 -17 3 -10 -1 -14 6 -14 2 -22 4 -23 4 -26 -1 -18 -3 -16 -11 -7 -1 -4 -23 -12 -20 -12 -9 -7 -5 -10 2 -3 -9 -15 -12 -21 -10 -23 -5 -5 -3 -8 -9 -8 -8 -4 3 -5 -5 -11 3 -8 9 -7 6 -9 -2 -5 -4 6 -7 -5 2 -4 -2 -10 4 -2 2 -7 5 -7 -1 -5 6 -2 8 -5 -2 -3 4 -1 0 -6 3 -4 5 -1 5 -7 4 -6 -4 -3 2 -6 -2 -11 2 -3 -2 -9 -4 -6 -4 -3 -2 -7 2 -3 -2 0 -3 -4 -5 -3 -5 0 -2 4 -5 3 -3 1 -1 2 6 6 -3 2 -2 1 -5 1 -2 -7 -2 2 -4 -1 -2 -4 -4 -1 -3 -1 -5 0 -1 2 -1 -2 -6 -2 -2 -2 1 -2 -1 -3 -3 -3 -4 -2 -4 -1 -1 -4 -3 -2 1 4 -2 2 -3 -3 -4 -1 -1 -2 0 -4 1 -3 -3 -2 3 -2 -4 -4 -5 -4 -3 -4 -5 -4 -5 -5 1 -2 2 2 1 -1 -2 -3 -4 -1 -1 2 -7 0 -4 -1 -5 -2 -6 -1 -3 -2 -6 -2 -7 0 -5 -3 -6 -4 -13 -13 -6 -3 -9 -3 -7 0 -9 5 -6 1 -8 -3 -8 -2 -11 -5 -8 -2 -13 -5 -10 -6 -3 -3 -6 -1 -12 -3 -4 -5 -13 -7 -5 -7 -3 -6 4 -1 -1 -3 2 -3 0 -4 -4 -5 -1 -4 -3 -6 -10 -11 -12 -9 -5 -7 -10 -5 -2 -3 2 -7 -6 -3 -7 -5 -3 -8 -6 -1 -7 -6 -5 -5 0 -4 -7 -9 -4 -8 1 -5 -9 -4 -3 0 -7 -3 -2 5 2 5 1 9 4 5 9 7 1 3 2 1 2 4 2 0 2 7 3 3 3 4 7 6 4 10 3 5 3 6 1 6 5 0 5 5 4 5 0 2 -5 4 -2 0 -3 -7 -7 -6 -9 -6 -5 -2 0 -9 -2 -6 -5 -3 -8 -6 -1 2 -3 -3 -7 -3 -7 -6 1 -1 4 0 5 -4 0 -5 -9 -8 -6 -3 -5 -7 -4 -8 -5 -9 -5 -10 -2 -6 -7 -7 -5 -1 -1 -3 -7 -1 -4 -3 -11 -1 -2 -2 -2 -6 -11 -11 -9 -16 0 -3 -5 -4 -9 -9 -1 -9 -6 -7 2 -9 0 -10 -4 -9 5 -10 2 -21 -2 -15 -3 -10 -4 -5 2 -2 16 3 6 11 3 -3 -2 -9 -4 -10 -1 0 -22 -11 -8 -5 -21 -4 -6 -10 1 -7 -14 -5 -2 -9 -14 -9 0 -6 -6 -4 -11 -3 -3 -10 -14 -10 -7 -10 -10 -1 -19 0 -13 -4 -23 -11 -11 -3 -20 -4 -16 1 -22 -5 -14 -5 -12 3 2 8 -6 0 -14 3 -10 4 -12 2 -2 -7 5 -11 12 -3 -3 -3 -14 6 -8 8 -16 8 8 5 -11 8 -12 5 -11 4 -3 5 -18 6 -4 5 -13 5 -8 -1 -10 3 -12 4 -9 4 -20 3 -2 -2 13 -5 11 -4 12 -6 14 -1 6 -5 16 -7 2 -2 8 -4 2 -9 6 -6 -13 3 -4 -2 -6 4 -7 -6 -3 5 -4 -6 -12 4 -7 0 -1 -6 2 -5 -7 -4 -15 3 -10 -6 -7 -2 0 -7 -9 -5 4 -6 10 -7 4 -5 9 -1 8 2 9 -6 8 1 9 -4 -2 -5 -7 -2 9 -4 -7 0 -12 2 -4 3 -9 -3 -16 2 -17 -3 -4 -5 -15 -6 16 -5 26 -6 9 0 -2 6 24 0 -9 -7 -14 -5 -8 -5 -11 -5 -15 -4 6 -6 20 0 14 -5 3 -6 12 -5 11 -2 21 -5 11 1 17 -6 18 3 8 5 5 -3 19 1 0 3 17 2 12 -1 23 3 22 1 9 2 15 -2 18 3 12 2 21 3 18 5 12 1 10 -5 14 -3 17 1 17 -5 18 -3 8 5 9 -3 2 -5 8 1 19 10 15 -7 2 8 14 -1 4 -4 14 1 17 5 27 4 16 2 11 -1 15 6 -16 5 21 3 30 -1 10 -2 12 6 13 -5 -12 -5 7 -4 14 -1 9 -1 9 3 12 6 13 -1 20 5 17 -1 17 0 -1 -7 10 -2 17 4 0 10 8 -9 9 1 5 -12 -12 -7 -14 -4 1 -13 14 -8 15 2 11 5 16 12 -10 6Z","M749 192l-6 5 26 -3 15 6 13 -6 11 4 9 11 6 -5 -8 -12 10 -1 11 2 13 4 7 11 3 8 20 6 20 5 -1 5 -19 1 7 5 -3 4 -21 -2 -20 -3 -13 1 -21 3 -34 2 -15 1 -6 -5 -16 -3 -10 1 -14 -9 7 -1 18 -2 16 0 15 -2 -22 -2 -24 1 -17 -1 -5 -4 26 -4 -18 0 -20 -3 10 -9 8 -4 30 -7Z","M859 189l-10 7 -18 -8 4 -1 15 -1Z","M1179 192l1 3 -12 0 -12 0 -12 1 -4 0 -12 -6 0 -4 6 -1 26 1Z","M1063 192l9 7 11 -9 28 -5 20 12 -2 7 23 -3 11 -5 25 6 15 5 2 5 21 -2 12 7 27 5 10 4 11 11 -21 5 27 8 18 2 16 11 18 0 -3 8 -20 13 -14 -4 -18 -11 -15 1 -1 7 12 6 15 5 5 3 7 12 -4 8 -14 -3 -29 -9 16 10 12 6 2 4 -31 -4 -24 -7 -14 -5 4 -4 -17 -5 -16 -6 0 3 -33 2 -10 -4 8 -8 21 0 23 -2 -3 -4 4 -5 14 -12 -3 -5 -4 -3 -18 -6 -23 -4 8 -3 -12 -7 -10 0 -9 -4 -6 3 -21 1 -41 -2 -25 -3 -18 -2 -9 -4 11 -5 -16 0 -3 -12 8 -10 12 -5 29 -3Z","M906 184l14 2 20 -1 3 3 -11 6 18 4 -2 11 -19 4 -11 -1 -8 -4 -28 -9 0 -4 23 2 -12 -8Z","M3682 191l-17 0 -24 -1 -2 -1 11 -4 14 -1 16 4Z","M988 196l-13 9 -13 -1 -7 -10 1 -6 5 -4 12 -3 23 0 22 3 -17 10Z","M677 212l-29 5 -7 -5 -26 -6 4 -3 9 -10 10 -7 -11 -7 38 -2 16 2 29 1 12 3 12 5 -15 3 -27 8 -15 8Z","M3763 170l-13 4 -18 -1 -21 -4 2 -4 21 2Z","M983 171l-6 4 -17 -1 -14 -3 6 -5 17 -3 10 4Z","M3699 164l-9 9 -42 -1 -19 3 -23 -7 7 -8 15 -2 30 0Z","M927 151l9 5 0 6 -5 9 -19 1 -12 -2 0 -7 -18 1 -1 -9 12 1 17 -4 16 1Z","M817 157l4 4 10 -2 12 1 2 5 -7 6 -38 1 -29 5 -17 1 -2 -4 24 -5 -51 1 -16 -2 15 -11 11 -3 32 4 20 6 20 1 -16 -11 10 -4 12 2Z","M2703 219l-7 1 -37 -1 -3 -5 -21 -3 -2 -6 12 -3 0 -6 22 -10 -10 -1 27 -10 -3 -5 25 -6 38 -8 38 -2 19 -4 22 -1 8 4 -7 4 -41 5 -34 6 -36 11 -17 11 -17 11 2 9Z","M971 147l12 3 23 0 10 4 -3 4 13 3 7 3 16 0 16 1 18 -2 23 -1 19 1 12 4 3 5 -7 3 -17 2 -15 -1 -33 1 -23 1 -18 -2 -31 -3 -3 -7 -2 -5 -11 -5 -24 -2 -13 -3 4 -5Z","M726 141l-2 8 -8 4 -11 1 -21 5 -18 1 -16 -2 19 -9 24 -7 17 0Z","M980 142l-5 0 -21 0 -3 -4 23 1 8 2Z","M794 140l-21 3 -17 -3 9 -4 17 -1 16 2Z","M2329 138l-25 5 -20 -3 8 -3 -7 -3 23 -3 5 5Z","M800 130l-14 2 -18 0 0 -2 11 -3 6 0Z","M958 136l-17 2 -9 -2 -5 -5 -1 -4 15 0 6 1 14 4Z","M910 133l4 5 -19 -2 -18 -3 -26 -1 11 -3 -13 -3 -1 -4 22 1 31 4Z","M3244 133l-65 4 21 -15 10 -1 8 1 29 6Z","M2256 117l37 9 -29 4 -6 9 -10 2 -5 9 -14 1 -24 -7 10 -4 -17 -4 -22 -9 -9 -9 31 -4 6 4 16 -1 5 -3 16 -1Z","M2338 109l22 4 -17 6 -33 2 -34 -2 -2 -3 -16 -1 -12 -5 35 -3 16 3 12 -4Z","M2630 108l-15 1 -11 1 -1 2 -14 2 -12 -3 7 -4 -26 0 22 -2 18 0 2 3 7 -3 10 -2 17 3Z","M3185 127l-25 1 -31 -3 -19 -5 -9 -8 -16 -2 30 -8 25 -2 22 5 26 11Z","M1058 118l14 3 -16 4 -21 8 -20 1 -24 -1 -12 -5 0 -4 9 -3 -21 0 -12 -4 -7 -5 8 -5 7 -4 12 0 -5 -3 27 -1 14 7 19 2 19 2Z","M1269 78l30 1 24 2 21 3 0 3 -28 5 -28 2 -10 3 25 0 -27 7 -18 3 -20 9 -23 2 -8 2 -34 1 16 2 -8 2 9 6 -11 3 -17 4 -6 4 -15 4 1 2 20 0 0 2 -31 7 -29 -3 -34 2 -17 -1 -21 -1 -2 -6 21 -2 -5 -8 7 -1 30 5 -15 -8 -19 -2 9 -4 21 -3 3 -4 -16 -4 -5 -6 31 0 9 2 18 -5 -26 -1 -40 1 -20 -4 -9 -5 -14 -3 -2 -4 17 -2 13 0 22 -2 17 -4 14 0 13 3 8 -6 15 -2 21 -1 34 0 7 1 32 -2 25 1Z","M1740 74l71 9 -21 4 -44 1 -61 1 6 2 40 -1 34 3 22 -3 10 4 -13 7 29 -5 56 -4 34 2 6 5 -46 8 -7 3 -36 2 26 0 -13 9 -9 7 0 13 14 7 -18 1 -19 3 21 6 3 10 -12 1 15 10 -26 0 13 5 -3 4 -16 2 -16 0 14 8 0 5 -22 -5 -6 3 15 3 15 7 4 9 -20 2 -9 -4 -14 -7 4 8 -13 6 30 0 16 1 -31 10 -31 9 -33 4 -13 0 -11 4 -16 12 -25 8 -7 1 -16 3 -16 2 -10 7 0 8 -6 8 -18 9 4 9 -5 9 -6 11 -16 1 -16 -9 -23 0 -11 -7 -8 -11 -19 -14 -6 -7 -2 -11 -16 -10 5 -8 -8 -4 11 -14 17 -4 5 -5 2 -9 -13 4 -6 2 -10 2 -14 -4 -1 -8 5 -6 10 0 23 3 -19 -7 -10 -4 -12 2 -9 -3 12 -11 -7 -4 -9 -8 -13 -12 -15 -4 0 -5 -30 -7 -24 -1 -31 1 -27 1 -14 -4 -19 -7 29 -4 23 0 -48 -3 -26 -5 2 -4 43 -6 41 -5 5 -4 -31 -5 10 -4 39 -8 17 -1 -5 -5 27 -3 35 -2 35 0 12 3 31 -6 27 4 16 1 23 4 -27 -6 2 -5 38 -7 40 1 15 -5 40 -1Z"]};
+
+export const GLOBE_TEXTURE =
+  'https://cdn.jsdelivr.net/npm/three-globe@2.45.2/example/img/earth-blue-marble.jpg';
+const globeRelief = 'https://cdn.jsdelivr.net/npm/three-globe@2.45.2/example/img/earth-topology.png';
+
+const surfacePresets = {
+  dots: {
+    backgroundColor: '#0d1725',
+    landColor: '#8ca7c4',
+    oceanColor: '#192c44',
+    dotRadius: 0.18,
+    dotSpacing: 1.55,
+    dotOpacity: 0.75,
+    atmosphereColor: '#81b6e8',
+    atmosphereAltitude: 0.05,
+    rimIntensity: 0.16,
+    rimPower: 14,
+  },
+  'atlas-dark': {
+    backgroundColor: '#080f1c',
+    landColor: '#1d4666',
+    oceanColor: '#07182b',
+    atmosphereColor: '#4198ed',
+    bumpScale: 4.5,
+    rimIntensity: 0.85,
+  },
+  'atlas-light': {
+    backgroundColor: '#fcf9f4',
+    landColor: '#fffaf2',
+    oceanColor: '#a9d3ea',
+    atmosphereColor: '#cce9ff',
+    atmosphereAltitude: 0.035,
+    ambientLight: 1.65,
+    bumpScale: 3.2,
+    rimIntensity: 0.5,
+    rimPower: 3,
+  },
+  'satellite-dark': { backgroundColor: '#040917', atmosphereColor: '#4067b1' },
+  'satellite-day': { backgroundColor: '#040917', atmosphereColor: '#4987df' },
 };
 
-// Globe.GL has one dataset per channel. Only its current owner may clear it.
-const globeDataOwners = new WeakMap();
+// Draw the land mask once per style change. Background dots never enter a data or picking channel.
+function globeAtlas(style, options) {
+  const width = landMask.width,
+    height = width / 2,
+    canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: style === 'dots' });
+  const path = new Path2D(landMask.rings.join(''));
+  ctx.fillStyle = options.landColor;
+  for (const offset of [-width, 0, width]) {
+    ctx.setTransform(1, 0, 0, 1, offset, 0);
+    ctx.fill(path, 'evenodd');
+  }
+  ctx.resetTransform();
+  if (style === 'dots') {
+    const mask = ctx.getImageData(0, 0, width, height).data;
+    ctx.clearRect(0, 0, width, height);
+    ctx.globalAlpha = options.dotOpacity;
+    const step = (width * options.dotSpacing) / 360,
+      r = (width * options.dotRadius) / 360;
+    // Compensate for meridian convergence to keep physical dot spacing even near the poles.
+    for (let y = step / 2, line = 0; y < height; y += step, line++) {
+      const latitudeScale = Math.sin((y * Math.PI) / height);
+      const cells = Math.max(1, Math.round((width * latitudeScale) / step));
+      const spacing = width / cells;
+      ctx.beginPath();
+      for (let i = 0; i < cells; i++) {
+        const x = (i + (line % 2 ? 0.25 : 0.75)) * spacing;
+        if (mask[4 * (Math.floor(y) * width + Math.floor(x)) + 3] < 128) continue;
+        ctx.moveTo(x + r / latitudeScale, y);
+        ctx.ellipse(x, y, r / latitudeScale, r, 0, 0, 2 * Math.PI);
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = options.oceanColor;
+  ctx.fillRect(0, 0, width, height);
+  return canvas;
+}
 
-class GlobeLayer {
-  constructor(globe, { provider, onPick = () => {}, motion = true } = {}) {
-    checkGlobeProvider(provider);
-    if (!globe) throw Error('A Globe.GL instance is required');
-    this.globe = globe;
-    this.onPick = onPick;
-    this.motion = motion;
-    this.paused = !motion;
-    this.count = 0;
+export function surfaceOptions(style, options = {}) {
+  if (!GLOBE_STYLES.includes(style)) throw Error('Unknown globe style: ' + style);
+  const values = checkGlobeStyle('surface', options);
+  if (style !== 'dots' && Object.keys(values).some((k) => k.startsWith('dot')))
+    throw Error('Dot options require dots style');
+  if (style.startsWith('satellite') && (values.landColor || values.oceanColor))
+    throw Error('Satellite imagery uses its own land and ocean colors');
+  return {
+    atmosphere: true,
+    atmosphereAltitude: 0.085,
+    rimIntensity: 0.35,
+    rimPower: 7,
+    ambientLight: 1.35,
+    directionalLight: 1.5,
+    bumpScale: 0,
+    graticules: false,
+    ...surfacePresets[style],
+    ...values,
+  };
+}
+
+// Keep one material. A slow image from a previous style must never replace the newly selected one.
+export function createSurface(globe, three) {
+  let revision = 0,
+    current;
+  const material = globe.globeMaterial();
+  // Add a view-dependent inner rim to Globe.GL's lit surface, without another sphere or draw call.
+  const rim = { tint: { value: new three.Color() }, intensity: { value: 0 }, power: { value: 1 } };
+  const originalCompile = material.onBeforeCompile;
+  material.onBeforeCompile = function (shader, renderer) {
+    originalCompile.call(this, shader, renderer);
+    Object.assign(shader.uniforms, { rimTint: rim.tint, rimStrength: rim.intensity, rimPower: rim.power });
+    shader.fragmentShader =
+      'uniform vec3 rimTint; uniform float rimStrength, rimPower;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        float rimAngle=1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);
+        outgoingLight+=rimTint*rimStrength*pow(rimAngle,rimPower);
+        #include <opaque_fragment>
+      `
+      );
+  };
+  function disposeMaps() {
+    material.map?.dispose();
+    material.bumpMap?.dispose();
+    material.map = material.bumpMap = null;
   }
-  pause() {
-    this.paused = true;
-    this.globe.controls().autoRotate = false;
-    this.updateMotion?.();
-  }
-  play() {
-    if (!this.motion) return;
-    this.paused = false;
-    this.globe.controls().autoRotate = true;
-    this.updateMotion?.();
-  }
-  inspect() {
-    return {
-      rendererOwner: 'third-party',
-      provider: 'globe.gl',
-      version: GLOBE_VERSION,
-      type: this.constructor.name,
-      count: this.count,
-      paused: this.paused,
-    };
-  }
-  setRenderData(channel, data) {
-    this.globe[channel](data);
-    let owners = globeDataOwners.get(this.globe);
-    if (!owners) {
-      owners = new Map();
-      globeDataOwners.set(this.globe, owners);
-    } else if (owners.size === 0) {
-      // The last destroy stopped rotation. Honor the first replacement's motion setting.
-      this.globe.controls().autoRotate = !this.paused;
+  function set(style, options = {}, texture) {
+    const s = surfaceOptions(style, options);
+    const satellite = style.startsWith('satellite');
+    if (texture != null && (!satellite || typeof texture !== 'string' || !/^https?:\/\//.test(texture)))
+      throw Error('Custom imagery needs a satellite style and HTTP(S) texture URL');
+    const ticket = ++revision;
+    current = style;
+    globe
+      .backgroundColor(s.backgroundColor)
+      .showAtmosphere(s.atmosphere)
+      .atmosphereColor(s.atmosphereColor)
+      .atmosphereAltitude(s.atmosphereAltitude)
+      .showGraticules(s.graticules);
+    for (const light of globe.lights()) {
+      if (light.isAmbientLight) light.intensity = s.ambientLight;
+      else if (light.isDirectionalLight) light.intensity = s.directionalLight;
     }
-    owners.set(channel, this);
-  }
-  ownsRenderData(channel) {
-    return globeDataOwners.get(this.globe)?.get(channel) === this;
-  }
-  destroy() {
-    this.paused = true;
-    const owners = globeDataOwners.get(this.globe);
-    if (!owners) return;
-    let released = false;
-    for (const [channel, owner] of owners) {
-      if (owner !== this) continue;
-      this.globe[channel]([]);
-      owners.delete(channel);
-      released = true;
+    disposeMaps();
+    rim.tint.value.set(s.rimColor ?? s.atmosphereColor);
+    rim.power.value = s.rimPower;
+    rim.intensity.value = s.rimIntensity;
+    material.shininess = 4;
+    material.specular.set('#132940');
+    material.color.set(style === 'satellite-dark' ? '#354963' : '#ffffff');
+    material.bumpScale = s.bumpScale;
+    material.needsUpdate = true;
+    const tasks = [];
+    function load(url, slot) {
+      tasks.push(
+        new three.TextureLoader().loadAsync(url).then(
+          (tex) => {
+            if (ticket !== revision) {
+              tex.dispose();
+              return;
+            }
+            if (slot === 'map') tex.colorSpace = three.SRGBColorSpace;
+            material[slot] = tex;
+            material.needsUpdate = true;
+          },
+          (err) => {
+            if (ticket === revision) throw Error('Unable to load globe texture ' + url, { cause: err });
+          }
+        )
+      );
     }
-    if (released && owners.size === 0) this.globe.controls().autoRotate = false;
+    if (satellite) load(texture ?? GLOBE_TEXTURE, 'map');
+    else {
+      material.map = new three.CanvasTexture(globeAtlas(style, s));
+      material.map.colorSpace = three.SRGBColorSpace;
+      material.map.anisotropy = 4;
+    }
+    if (s.bumpScale > 0) load(globeRelief, 'bumpMap');
+    return Promise.all(tasks).then(() => ticket === revision);
+  }
+  return {
+    set,
+    get style() {
+      return current;
+    },
+    destroy() {
+      revision++;
+      disposeMaps();
+    },
+  };
+}
+
+export function canRise(layer, style) {
+  return style.riseDuration > 0 && layer.motion && !layer.runtime.staticMotion && !layer.timeline.finished;
+}
+
+// Morph from a sphere to the resting surface. Three.js uses these same vertices for picking.
+// A smooth surface also needs radial normals when flat. Vertical cell walls keep their own normals.
+export function addFlatTarget(geometry, radius, three, smooth = false) {
+  const surface = geometry.getAttribute('position');
+  const flat = surface.clone();
+  const normals = smooth ? surface.clone() : null;
+  const v = new three.Vector3();
+  for (let i = 0; i < surface.count; i++) {
+    v.fromBufferAttribute(surface, i).normalize();
+    normals?.setXYZ(i, v.x, v.y, v.z);
+    flat.setXYZ(i, v.x * radius, v.y * radius, v.z * radius);
+  }
+  geometry.morphAttributes.position = [flat];
+  if (normals) geometry.morphAttributes.normal = [normals];
+}
+
+// One clock per layer survives packet replacement. A hidden or paused layer never owes
+// the next frame the time it spent off screen.
+export function prepareGlobeMotion(layer) {
+  const { packet, style, timeline } = layer;
+  if (packet.cycle) packet.cycle(timeline.phase);
+  if (packet.rise) applyGlobeRise(layer);
+  else if (style.riseDuration !== undefined) timeline.finished = true;
+}
+
+export function finishGlobeRise(layer) {
+  if (!layer.packet?.rise) return;
+  layer.timeline.finished = true;
+  layer.packet.rise(1);
+  layer.packet.rise = null;
+}
+
+function applyGlobeRise(layer) {
+  const { timeline, style, packet } = layer;
+  const t = Math.max(0, (timeline.elapsed - style.riseDelay) / style.riseDuration);
+  if (t >= 1) return finishGlobeRise(layer);
+  // Smooth acceleration and a longer ease-out. No bounce beyond the encoded value.
+  packet.rise(t * t * (2 - t) ** 2);
+}
+
+export function advanceGlobeMotion(layer, now) {
+  const { timeline, style, packet, runtime } = layer;
+  if (!packet?.cycle && !packet?.rise) return;
+  if (layer.paused || !layer.visible || layer.destroyed || globalThis.document?.hidden) {
+    timeline.last = null;
+    return;
+  }
+  if (!timeline.started && runtime.hosted) {
+    const object = packet.custom[0].object;
+    // Wait for the texture and Globe.GL's opening scale transition before raising the data.
+    if (!runtime.surfaceLoaded || !object.parent || object.matrixWorld.getMaxScaleOnAxis() < 0.999) return;
+    for (let node = object.parent; node; node = node.parent) if (!node.visible) return;
+  }
+  timeline.started = true;
+  const delta = timeline.last == null ? 0 : Math.max(0, now - timeline.last);
+  timeline.elapsed += delta;
+  timeline.last = now;
+  if (packet.rise) applyGlobeRise(layer);
+  if (packet.cycle) {
+    timeline.phase = (timeline.phase + delta / style.duration) % 1;
+    packet.cycle(timeline.phase);
   }
 }
 
-const ROUTE_COLORS = {
+// Update geometry before Three.js uploads attributes and uses them for this frame.
+// Use the host's render loop and preserve its scene callback.
+export function bindGlobeMotion(globe, runtime) {
+  const scene = globe.scene?.();
+  if (!scene?.isScene) return;
+  const previous = scene.onBeforeRender;
+  function beforeFrame(...args) {
+    previous.apply(this, args);
+    const now = performance.now();
+    let active = false;
+    for (const layer of runtime.layers.values()) {
+      if (!layer.visible || layer.paused) continue;
+      advanceGlobeMotion(layer, now);
+      if (layer.packet.rise || layer.packet.cycle) active = true;
+    }
+    // Release the render hook after the last one-shot animation.
+    if (!active) runtime.motion();
+  }
+  function resetClocks() {
+    for (const layer of runtime.layers.values()) layer.timeline.last = null;
+  }
+  scene.onBeforeRender = beforeFrame;
+  globalThis.document?.addEventListener('visibilitychange', resetClocks);
+  return () => {
+    if (scene.onBeforeRender === beforeFrame) scene.onBeforeRender = previous;
+    globalThis.document?.removeEventListener('visibilitychange', resetClocks);
+  };
+}
+
+
+// Globe.GL setters replace a whole channel. Merge visible contributions by layer ID before writing.
+const globeRuntimes = new WeakMap();
+const globeChannels = ['polygons', 'custom'];
+const renderChannels = {
+  polygons: 'polygonsData',
+  custom: 'customLayerData',
+};
+
+function globeLabel(d) {
+  if (!d?.row) return '';
+  const el = document.createElement('span');
+  if (d.object) d.tooltip = el;
+  el.textContent = d.layer.describe(d.row);
+  return el;
+}
+function globePick(d, event) {
+  if (d?.row) d.layer.pick(d.row, event);
+}
+function attachChannel(globe, channel) {
+  switch (channel) {
+    case 'polygons':
+      globe
+        .polygonGeoJsonGeometry((d) => d.row.geometry)
+        .polygonAltitude((d) => d.height)
+        .polygonStrokeColor((d) => d.stroke)
+        .polygonCapColor((d) => d.color)
+        .polygonSideColor((d) => d.side)
+        .polygonLabel(globeLabel)
+        .onPolygonClick(globePick)
+        .polygonsTransitionDuration(0)
+        .onPolygonHover((d) => globe.polygonStrokeColor((row) => (d === row ? '#ecf7ff' : row.stroke)));
+      break;
+    case 'custom':
+      globe
+        .customThreeObject((d) => d.object)
+        .customThreeObjectUpdate(() => {})
+        .customLayerLabel(globeLabel)
+        .onCustomLayerClick(globePick)
+        .onCustomLayerHover((item, previous) => {
+          if (previous) {
+            previous.hovered = false;
+            previous.tooltip = null;
+          }
+          if (item) item.hovered = true;
+        });
+      break;
+  }
+}
+
+export function globeRuntime(globe) {
+  let runtime = globeRuntimes.get(globe);
+  if (!runtime) {
+    const layers = new Map(),
+      bound = new Set();
+    runtime = {
+      layers,
+      three: globalThis.THREE,
+      h3: globalThis.h3,
+      autoRotate: true,
+      paused: false,
+      disposed: false,
+      refresh(layer, old) {
+        if (runtime.disposed) return;
+        for (const channel of globeChannels) {
+          if (!old?.[channel]?.length && !layer.packet?.[channel]?.length) continue;
+          if (!bound.has(channel)) {
+            attachChannel(globe, channel);
+            bound.add(channel);
+          }
+          const combined = [];
+          for (const item of layers.values()) {
+            if (item.visible && item.packet[channel])
+              for (const datum of item.packet[channel]) combined.push(datum);
+          }
+          globe[renderChannels[channel]](combined);
+        }
+        runtime.motion();
+      },
+      motion() {
+        if (runtime.disposed) return;
+        const active = [...layers.values()].filter((layer) => layer.visible && !layer.paused);
+        if (active.some(({ packet }) => packet.rise || packet.cycle)) {
+          runtime.unbindMotion ??= bindGlobeMotion(globe, runtime);
+        } else if (runtime.unbindMotion) {
+          runtime.unbindMotion();
+          runtime.unbindMotion = null;
+        }
+        globe.controls().autoRotate =
+          runtime.autoRotate &&
+          !runtime.paused &&
+          (!layers.size ? runtime.hosted === true : active.length > 0);
+      },
+    };
+    globeRuntimes.set(globe, runtime);
+    globe.pointerEventsFilter((_, d) => d?.layer?.style?.pickable !== false);
+  }
+  return runtime;
+}
+
+export function disposeSymbols(packet) {
+  for (const { object } of packet?.custom ?? []) {
+    object.traverse((node) => {
+      node.geometry?.dispose();
+      node.material?.dispose();
+      node.dispose?.();
+    });
+  }
+}
+
+// One GPU draw per point set, including the halo and rings. Radius is in CSS pixels.
+// Radius and hit area stay tied to the measurement. A breathing envelope and changing
+// reflections sit on top of that disc, without displacing the geographic anchor.
+const globePointVertex = `
+  attribute vec3 tint;
+  attribute float radius;
+  attribute float strength;
+  attribute float phase;
+  uniform float globeRadius;
+  uniform float pixelRatio;
+  uniform float padding;
+  uniform float progress;
+  uniform float breathIntensity;
+  varying vec2 reflection;
+  varying float breath;
+  varying vec3 rgb;
+  varying float core;
+  varying float size;
+  varying float energy;
+  varying float offset;
+  void main(){
+    rgb=tint;
+    // Test the center against the horizon, not each sprite pixel against curved depth.
+    vec4 eye=modelViewMatrix*vec4(position,1.);
+    vec3 normal=normalize(mat3(modelViewMatrix)*position);
+    float horizon=sqrt(max(0.,1.-globeRadius*globeRadius/dot(position,position)));
+    energy=strength*smoothstep(-.004,.21,horizon-dot(normal,normalize(eye.xyz)));
+    core=radius;
+    float angle=6.2831853*(progress+phase);
+    reflection=breathIntensity*vec2(cos(angle),sin(angle));
+    breath=.5+.5*reflection.x;
+    offset=phase;
+    size=radius+padding;
+    gl_Position=projectionMatrix*eye;
+    gl_PointSize=2.*size*pixelRatio;
+  }
+`;
+const globePointFragment = `
+  varying vec3 rgb;
+  varying float core;
+  varying float size;
+  varying float energy;
+  varying float offset;
+  uniform float opacity;
+  uniform float stroke;
+  uniform vec3 border;
+  uniform float halo;
+  uniform float power;
+  uniform float decay;
+  uniform vec3 glowTint;
+  uniform float progress;
+  uniform float ringSpan;
+  uniform float ringCount;
+  uniform float breathIntensity;
+  uniform bool bubble;
+  varying vec2 reflection;
+  varying float breath;
+  void main(){
+    vec2 local=(gl_PointCoord*2.-1.)*size;
+    float d=length(local);
+    float edge=d-core;
+    float fill=1.-smoothstep(-.55,.55,edge);
+    float outline=stroke>0.?max(0.,1.-smoothstep(stroke-.5,stroke+.5,edge)-fill):0.;
+    float reach=halo*(1.-.62*breathIntensity*(1.-breath));
+    float light=reach>0.?power*(1.+reflection.x*.66)*pow(clamp(1.-max(0.,edge)/reach,0.,1.),decay):0.;
+    vec3 ink=rgb;
+    float coverage=1.;
+    if(bubble){
+      vec2 uv=local/max(.5,core);
+      float r=clamp(length(uv),0.,1.);
+      float rim=smoothstep(.66,1.,r);
+      // A drifting, soft specular highlight and a faint meniscus surround the fixed rim.
+      vec2 sun=uv-vec2(-.28,-.34)-reflection*.23;
+      float gleam=exp(-11.*dot(sun,sun));
+      float luster=exp(-3.*pow(abs(r-(.35+.5*breath)),2.));
+      ink=mix(rgb*(.78+.38*luster),vec3(1.),.74*gleam+.2*rim);
+      coverage=clamp(.51+.32*breath+.32*rim+.34*gleam,0.,1.);
+      float width=1.+min(12.,core*.65+2.)*breath;
+      float film=1.-smoothstep(0.,1.,max(0.,edge)/width);
+      float glint=1.-smoothstep(.1,1.,abs(edge-.66*width));
+      light+=breathIntensity*((.14+.27*breath)*film+.26*breath*glint);
+    } else if(breathIntensity>0.){
+      float center=1.-smoothstep(0.,core,d);
+      ink=mix(rgb,vec3(1.),breathIntensity*breath*(.22+.61*center));
+      coverage=1.-breathIntensity*.34*(1.-breath);
+    }
+    float ring=0.;
+    if(ringSpan>0.){
+      for(int i=0;i<6;i++){
+        if(float(i)>=ringCount)break;
+        float t=fract(progress+offset+float(i)/ringCount);
+        float front=t*(1.35-.35*t)*ringSpan;
+        float wave=1.-smoothstep(.15,1.45,abs(edge-front));
+        ring+=wave*.86*pow(1.-t,1.25);
+      }
+    }
+    float exterior=max(0.,1.-fill-outline);
+    float alpha=fill*coverage+outline+(light+ring)*exterior;
+    if(alpha*energy*opacity<.001)discard;
+    vec3 aura=glowTint.x<0.?rgb:glowTint;
+    vec3 c=(ink*fill*coverage+border*outline+(aura*light+rgb*ring)*exterior)/max(.0001,alpha);
+    gl_FragColor=vec4(c*max(1.,energy*alpha),min(1.,alpha*energy)*opacity);
+    #include <colorspace_fragment>
+  }
+`;
+
+// Globe.GL keys hover state by object. Within a GPU batch the hovered record can change
+// without leaving the object, so refresh the existing label when its row changes.
+export function globeBatch(object, layer) {
+  let picked = null;
+  return {
+    object,
+    layer,
+    hovered: false,
+    tooltip: null,
+    get row() {
+      return picked;
+    },
+    set row(row) {
+      if (this.tooltip && picked !== row) this.tooltip.textContent = layer.describe(row);
+      picked = row;
+    },
+  };
+}
+
+// Globe.GL picks custom objects. Narrow a batch pick to the nearest instance or visible dot.
+export function pickBatch(object, rows, layer, radii) {
+  const batch = globeBatch(object, layer);
+  const cast = object.raycast.bind(object);
+  object.raycast = (raycaster, hits) => {
+    if (!layer.visible || !layer.style.pickable || layer.destroyed) return;
+    const candidates = [];
+    if (radii) {
+      const { camera, ray } = raycaster;
+      const projectedHeight = layer.globe.height() * camera.projectionMatrix.elements[5];
+      const worldPerPixel = 2 / projectedHeight;
+      const params = raycaster.params.Points;
+      const prev = params.threshold;
+      try {
+        params.threshold =
+          (camera.position.length() +
+            object.geometry.boundingSphere.radius +
+            object.geometry.boundingSphere.center.length()) *
+          worldPerPixel *
+          radii.max;
+        cast(raycaster, candidates);
+      } finally {
+        params.threshold = prev;
+      }
+      const cosView = Math.abs(ray.direction.dot(camera.getWorldDirection(ray.direction.clone())));
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        const hit = candidates[i];
+        const depth = hit.distance * cosView;
+        if (hit.distanceToRay > radii.sizes[hit.index] * worldPerPixel * depth) candidates.splice(i, 1);
+      }
+    } else cast(raycaster, candidates);
+    if (!candidates.length) return;
+    const nearest = candidates.reduce((a, b) => (a.distance <= b.distance ? a : b));
+    batch.row = rows[nearest.instanceId ?? nearest.index ?? nearest.faceIndex];
+    hits.push(nearest);
+  };
+  return batch;
+}
+
+export function pointCloud(layer, style, symbols, three) {
+  if (!three) throw Error('Point rendering requires a Three.js namespace');
+  const position = [],
+    tint = [],
+    sizes = [],
+    strength = [],
+    phase = [],
+    pickSizes = [];
+  let max = 0;
+  symbols.forEach(({ row, radius, color, altitude, intensity = 1 }, i) => {
+    const { x, y, z } = layer.globe.getCoords(row.lat, row.lng, altitude);
+    position.push(x, y, z);
+    const rgb = new three.Color(color);
+    tint.push(rgb.r, rgb.g, rgb.b);
+    sizes.push(radius);
+    strength.push(intensity);
+    phase.push((i * 0.61803398875) % 1);
+    pickSizes.push(intensity > 0 ? Math.max(3, radius + (style.strokeWidth ?? 0)) : 0);
+    max = Math.max(max, pickSizes.at(-1));
+  });
+  const halo = style.glow ? style.glowRadius : 0,
+    span = style.pulse ? style.pulseRadius : 0;
+  const geometry = new three.BufferGeometry();
+  for (const [name, values, width] of [
+    ['position', position, 3],
+    ['tint', tint, 3],
+    ['radius', sizes, 1],
+    ['strength', strength, 1],
+    ['phase', phase, 1],
+  ]) {
+    geometry.setAttribute(name, new three.Float32BufferAttribute(values, width));
+  }
+  geometry.computeBoundingSphere();
+  const uniforms = {
+    globeRadius: { value: layer.globe.getGlobeRadius() },
+    progress: { value: 0 },
+    pixelRatio: { value: 1 },
+    padding: {
+      value:
+        Math.max(
+          halo,
+          span,
+          style.strokeWidth ?? 0,
+          layer.effect === 'bubble' ? Math.min(13, max * 0.65 + 3) : 0
+        ) + 1.5,
+    },
+    breathIntensity: { value: style.breathIntensity ?? 0 },
+    bubble: { value: layer.effect === 'bubble' },
+    opacity: { value: style.opacity },
+    stroke: { value: style.strokeWidth ?? 0 },
+    border: { value: new three.Color(style.strokeColor ?? '#ffffff') },
+    halo: { value: halo },
+    power: { value: style.glowIntensity },
+    decay: { value: style.falloff },
+    glowTint: { value: style.glowColor ? new three.Color(style.glowColor) : new three.Vector3(-1, -1, -1) },
+    ringSpan: { value: span },
+    ringCount: { value: style.rings ?? 1 },
+  };
+  const material = new three.ShaderMaterial({
+    uniforms,
+    vertexShader: globePointVertex,
+    fragmentShader: globePointFragment,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    blending: style.blend === 'additive' ? three.AdditiveBlending : three.NormalBlending,
+  });
+  const cloud = new three.Points(geometry, material);
+  cloud.frustumCulled = false;
+  cloud.renderOrder = 8;
+  cloud.onBeforeRender = (renderer) => {
+    uniforms.pixelRatio.value = renderer.getPixelRatio();
+  };
+  return pickBatch(
+    cloud,
+    symbols.map((s) => s.row),
+    layer,
+    { max, sizes: pickSizes }
+  );
+}
+
+
+const globeRouteColors = {
   Asia: '#f8c96b',
   Europe: '#a898ff',
   Africa: '#62d9c1',
@@ -332,258 +1031,1499 @@ const ROUTE_COLORS = {
   Americas: '#fa8caa',
   Other: '#b6c7d8',
 };
-const EXTRA_ROUTE_COLORS = [
+const extraRouteColors = [
   '#6ee7b7',
   '#fda4af',
   '#93c5fd',
-  '#fcd34d',
   '#c4b5fd',
   '#67e8f9',
   '#fdba74',
   '#a3e635',
   '#f9a8d4',
-  '#86efac',
-  '#a5b4fc',
-  '#fbbf24',
 ];
-export class FlightViz extends GlobeLayer {
-  setData(input) {
-    const rows = normalizeGlobeFlights(input);
-    this.rows = rows;
-    this.count = rows.length;
-    const categories = [...new Set(rows.map((row) => row.category))].sort((a, b) => a.localeCompare(b));
-    this.categoryColors = new Map(
-      categories.map((category, index) => [
-        category,
-        ROUTE_COLORS[category] ?? EXTRA_ROUTE_COLORS[index % EXTRA_ROUTE_COLORS.length],
-      ])
-    );
-    const origin = rows[0]?.source;
-    const endpoints = new Map();
-    for (const row of rows)
-      endpoints.set(row.target.join(','), {
-        lat: row.target[1],
-        lng: row.target[0],
-        label: row.label,
-        category: row.category,
-        row,
-      });
-    if (origin)
-      endpoints.set(origin.join(','), {
-        lat: origin[1],
-        lng: origin[0],
-        label: 'Origin',
-        category: 'Origin',
-      });
-    this.hoveredId = null;
-    this.arcColor = (d) =>
-      alpha(
-        this.categoryColors.get(d.row.category) ?? ROUTE_COLORS.Other,
-        this.hoveredId && d.row.id !== this.hoveredId ? 0.1 : d.flow ? 0.98 : this.hoveredId ? 0.85 : 0.4
-      );
-    this.pointColor = (d) =>
-      d.category === 'Origin'
-        ? '#fff4c2'
-        : this.hoveredId === d.row?.id
-          ? '#ffffff'
-          : (this.categoryColors.get(d.category) ?? ROUTE_COLORS.Other);
-    const highlight = (id) => {
-      if (this.hoveredId === id) return;
-      this.hoveredId = id;
-      if (this.ownsRenderData('arcsData')) this.globe.arcColor(this.arcColor);
-      if (this.ownsRenderData('pointsData')) this.globe.pointColor(this.pointColor);
-    };
-    this.globe
-      .arcStartLat((d) => d.row.source[1])
-      .arcStartLng((d) => d.row.source[0])
-      .arcEndLat((d) => d.row.target[1])
-      .arcEndLng((d) => d.row.target[0])
-      .arcColor(this.arcColor)
-      .arcCurveResolution(48)
-      .arcCircularResolution(6)
-      .arcAltitudeAutoScale(0.38)
-      .arcStroke((d) => (d.flow ? 0.09 : 0.105))
-      .arcDashLength((d) => (d.flow ? 0.17 : 1))
-      .arcDashGap((d) => (d.flow ? 0.83 : 0))
-      .arcDashInitialGap((d) => (d.flow ? d.phase : 0))
-      .arcLabel((d) => escapeHtml(`${d.row.label} · ${d.row.category}`))
-      .onArcClick((d) => this.onPick(d.row))
-      .onArcHover((d) => highlight(d?.row?.id ?? null))
-      .pointLat((d) => d.lat)
-      .pointLng((d) => d.lng)
-      .pointAltitude(0.002)
-      .pointRadius((d) => (d.category === 'Origin' ? 0.42 : 0.25))
-      .pointResolution(10)
-      .pointColor(this.pointColor)
-      .pointLabel((d) => escapeHtml(d.label))
-      .onPointClick((d) => this.onPick(d.row ?? { label: d.label, category: d.category }))
-      .onPointHover((d) => highlight(d?.row?.id ?? null))
-      .pointsTransitionDuration(this.motion ? 650 : 0);
-    this.setRenderData('pointsData', [...endpoints.values()]);
-    this.setRenderData(
-      'arcsData',
-      rows.flatMap((row, index) => [
-        { row, flow: false, phase: 0 },
-        { row, flow: true, phase: (index * 0.61803398875) % 1 },
-      ])
-    );
-    this.updateMotion();
-    return this;
-  }
-  updateMotion() {
-    if (this.ownsRenderData('arcsData'))
-      this.globe.arcDashAnimateTime((d) => (d.flow && !this.paused ? 3000 : 0));
-  }
-}
 
-export class ChoroplethViz extends GlobeLayer {
-  setData(input) {
-    const rows = normalizeGlobeCountries(input);
-    this.count = rows.length;
-    const values = rows.map((d) => d.value).filter((v) => Number.isFinite(v) && v > 0);
-    const lo = values.length ? Math.log10(1 + Math.min(...values)) : 0,
-      hi = values.length ? Math.log10(1 + Math.max(...values)) : 1;
-    this.valueRange = {
-      min: values.length ? Math.min(...values) : 0,
-      max: values.length ? Math.max(...values) : 0,
-    };
-    const ratio = (d) => (Math.log10(1 + Math.max(0, d.value)) - lo) / (hi - lo || 1);
-    let hovered = null;
-    this.globe
-      .polygonGeoJsonGeometry((d) => d.geometry)
-      .polygonAltitude(0.006)
-      .polygonStrokeColor('#17384e')
-      .polygonCapColor((d) => {
-        if (d.value === null) return '#26384f';
-        const x = ratio(d);
-        return x < 0.7
-          ? mix(GLOBE_POPULATION_COLORS[0], GLOBE_POPULATION_COLORS[1], x / 0.7)
-          : mix(GLOBE_POPULATION_COLORS[1], GLOBE_POPULATION_COLORS[2], (x - 0.7) / 0.3);
-      })
-      .polygonSideColor((d) => (d.value === null ? '#1c293d' : mix('#25445c', '#a6533c', ratio(d))))
-      .polygonLabel((d) =>
-        escapeHtml(`${d.label}: ${d.value === null ? '无数据' : d.value.toLocaleString()}`)
-      )
-      .onPolygonClick((d) => this.onPick(d))
-      .onPolygonHover((d) => {
-        if (!this.ownsRenderData('polygonsData') || hovered === d) return;
-        hovered = d;
-        this.globe.polygonStrokeColor((row) => (row === hovered ? '#eff8ff' : '#17384e'));
-      })
-      .polygonsTransitionDuration(this.motion ? 650 : 0);
-    this.setRenderData('polygonsData', rows);
-    return this;
+// Expand the two sides of each geodesic in screen space. Line width stays in CSS pixels
+// as the camera zooms, while the individual samples still use the globe depth buffer.
+const flightVertex = `
+  attribute vec3 slope;
+  attribute vec3 tint;
+  attribute vec3 route;
+  uniform float viewportHeight;
+  uniform float trailWidth;
+  uniform float halo;
+  varying vec3 rgb;
+  varying vec3 info;
+  varying float along;
+  varying float across;
+  void main(){
+    vec4 eye=modelViewMatrix*vec4(position,1.);
+    vec3 dir=mat3(modelViewMatrix)*slope;
+    vec2 tangent2d=dir.xy*(-eye.z)+eye.xy*dir.z;
+    vec2 perpendicular=vec2(-tangent2d.y,tangent2d.x)/max(length(tangent2d),.00001);
+    info=route;
+    along=uv.x;
+    rgb=tint;
+    across=uv.y*(route.x*max(1.,trailWidth)*.5+halo+1.);
+    eye.xy+=perpendicular*across*(-2.*eye.z)/(viewportHeight*projectionMatrix[1][1]);
+    gl_Position=projectionMatrix*eye;
   }
-}
-
-export class SpikesViz extends GlobeLayer {
-  constructor(globe, options = {}) {
-    super(globe, options);
-    this.bounds = { min: options.minValue, max: options.maxValue };
-    this.unit = String(options.unit ?? '');
-    if (
-      (this.bounds.min !== undefined && !Number.isFinite(this.bounds.min)) ||
-      (this.bounds.max !== undefined && !Number.isFinite(this.bounds.max)) ||
-      (this.bounds.min !== undefined && this.bounds.max !== undefined && this.bounds.min >= this.bounds.max)
-    )
-      throw Error('Spike metric range must increase');
-  }
-  setData(input) {
-    const rows = normalizeGlobeSpikes(input);
-    this.count = rows.length;
-    this.minValue = this.bounds.min ?? Math.min(...rows.map((d) => d.value));
-    this.maxValue = this.bounds.max ?? Math.max(...rows.map((d) => d.value));
-    if (this.maxValue <= this.minValue) {
-      const delta = Math.max(1, Math.abs(this.minValue) * 0.1);
-      this.minValue -= delta;
-      this.maxValue += delta;
+`;
+const flightFragment = `
+  varying vec3 rgb;
+  varying vec3 info;
+  varying float along;
+  varying float across;
+  uniform float progress;
+  uniform float opacity;
+  uniform float track;
+  uniform float span;
+  uniform float halo;
+  uniform float trailWidth;
+  uniform vec3 light;
+  uniform float focus;
+  void main(){
+    float distanceToAxis=abs(across);
+    float radius=info.x*.5;
+    float base=1.-smoothstep(-.65,.65,distanceToAxis-radius);
+    float behind=fract(progress+info.y)-along;
+    float tail=0.;
+    if(span>0. && behind>=0. && behind<span) {
+      float t=1.-behind/span;
+      float edge=distanceToAxis-radius*mix(1.,trailWidth,t);
+      float shaft=1.-smoothstep(-.6,.6,edge);
+      float glow=halo>0.?pow(clamp(1.-max(0.,edge)/halo,0.,1.),2.):0.;
+      tail=t*t*(shaft+.55*(1.-shaft)*glow);
     }
-    const span = this.maxValue - this.minValue,
-      ratio = (d) => Math.max(0, Math.min(1, (d.value - this.minValue) / span));
-    let hovered = null;
-    const color = (d) => {
-      if (d === hovered) return '#fff5df';
-      const x = ratio(d);
-      return x < 0.55
-        ? mix(GLOBE_SPIKE_COLORS[0], GLOBE_SPIKE_COLORS[1], x / 0.55)
-        : mix(GLOBE_SPIKE_COLORS[1], GLOBE_SPIKE_COLORS[2], (x - 0.55) / 0.45);
-    };
-    this.globe
-      .pointLat((d) => d.lat)
-      .pointLng((d) => d.lng)
-      .pointAltitude((d) => 0.014 + Math.pow(ratio(d), 1.4) * 0.16)
-      .pointRadius((d) => 0.17 + 0.1 * ratio(d))
-      .pointResolution(8)
-      .pointColor(color)
-      .pointLabel((d) =>
-        escapeHtml(
-          `${d.label} · ${d.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${this.unit ? ` ${this.unit}` : ''}`
+    float emphasis=focus<0.?1.:(abs(focus-info.z)<.5?1.8:.18);
+    float alpha=max(base*track,tail)*opacity*emphasis;
+    if(alpha<.002)discard;
+    vec3 head=light.x<0.?mix(rgb,vec3(1.),.75):light;
+    gl_FragColor=vec4(mix(rgb,head,tail),min(1.,alpha));
+    #include <colorspace_fragment>
+  }
+`;
+
+// Use an orthonormal great-circle basis, including a deterministic tangent for antipodal pairs.
+function pathBasis(globe, row, three) {
+  const normal = ([lng, lat]) => {
+    const { x, y, z } = globe.getCoords(lat, lng, 0);
+    return new three.Vector3(x, y, z).normalize();
+  };
+  const origin = normal(row.source),
+    end = normal(row.target);
+  const cosine = Math.max(-1, Math.min(1, origin.dot(end)));
+  const tangent = end.addScaledVector(origin, -cosine);
+  if (tangent.lengthSq() < 1e-20) {
+    tangent.set(0, 1, 0);
+    if (Math.abs(origin.y) > 0.9) tangent.set(1, 0, 0);
+    tangent.addScaledVector(origin, -origin.dot(tangent));
+  }
+  return { origin, tangent: tangent.normalize(), angle: Math.acos(cosine) };
+}
+
+function routeMesh(layer, style, arcs, three) {
+  const positions = [],
+    slopes = [],
+    uv = [],
+    tints = [],
+    info = [],
+    indices = [],
+    ranges = [];
+  const radius = layer.globe.getGlobeRadius();
+  const pos = new three.Vector3(),
+    slope = new three.Vector3(),
+    rgb = new three.Color();
+  for (const [i, { row, width, colors }] of arcs.entries()) {
+    const { origin, tangent, angle } = pathBasis(layer.globe, row, three);
+    const rise = style.altitude ?? angle * style.arcScale;
+    const steps = Math.max(12, Math.ceil(angle * 36));
+    const first = positions.length / 6;
+    ranges.push({ first, steps });
+    const phase = (i * 0.61803398875 + 0.37) % 1;
+    for (let j = 0; j <= steps; j++) {
+      const t = j / steps,
+        cos = Math.cos(t * angle),
+        sin = Math.sin(t * angle);
+      const scale = 1.001 + rise * Math.sin(t * Math.PI);
+      pos.copy(origin).multiplyScalar(cos).addScaledVector(tangent, sin);
+      slope
+        .copy(tangent)
+        .multiplyScalar(cos)
+        .addScaledVector(origin, -sin)
+        .multiplyScalar(scale * angle)
+        .addScaledVector(pos, rise * Math.PI * Math.cos(t * Math.PI))
+        .normalize();
+      pos.multiplyScalar(radius * scale);
+      rgb.set(globeColor(colors, t));
+      for (const edge of [-1, 1]) {
+        positions.push(pos.x, pos.y, pos.z);
+        slopes.push(slope.x, slope.y, slope.z);
+        uv.push(t, edge);
+        tints.push(rgb.r, rgb.g, rgb.b);
+        info.push(width, phase, i);
+      }
+      if (j === steps) continue;
+      const k = (first + j) * 2;
+      indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+    }
+  }
+  const geometry = new three.BufferGeometry();
+  for (const [key, array, size] of [
+    ['position', positions, 3],
+    ['slope', slopes, 3],
+    ['uv', uv, 2],
+    ['tint', tints, 3],
+    ['route', info, 3],
+  ]) {
+    geometry.setAttribute(key, new three.Float32BufferAttribute(array, size));
+  }
+  geometry.setIndex(indices);
+  const uniforms = {
+    progress: { value: 0 },
+    opacity: { value: style.opacity },
+    track: { value: style.trail ? style.lineOpacity : 1 },
+    span: { value: style.trail ? style.trailLength : 0 },
+    trailWidth: { value: style.trailWidth },
+    halo: { value: style.trail ? style.trailGlow : 0 },
+    light: { value: style.trailColor ? new three.Color(style.trailColor) : new three.Vector3(-1, -1, -1) },
+    viewportHeight: { value: 1 },
+    focus: { value: -1 },
+  };
+  const material = new three.ShaderMaterial({
+    uniforms,
+    vertexShader: flightVertex,
+    fragmentShader: flightFragment,
+    transparent: true,
+    depthWrite: false,
+    side: three.DoubleSide,
+    forceSinglePass: true,
+  });
+  const mesh = new three.Mesh(geometry, material);
+  mesh.renderOrder = 4;
+  const batch = globeBatch(mesh, layer);
+  let clock,
+    index = -1;
+  mesh.onBeforeRender = () => {
+    uniforms.viewportHeight.value = layer.globe.height();
+    uniforms.focus.value = batch.hovered ? index : -1;
+    const now = performance.now();
+    if (clock != null && style.trail && !layer.paused)
+      uniforms.progress.value = (uniforms.progress.value + (now - clock) / style.duration) % 1;
+    clock = now;
+  };
+  // Raycast the same centerlines the shader uses. The unexpanded triangle strip has zero area on the CPU.
+  const a = new three.Vector3(),
+    b = new three.Vector3(),
+    crossing = new three.Vector3(),
+    point = new three.Vector3();
+  const path = geometry.getAttribute('position');
+  mesh.raycast = (raycaster, hits) => {
+    if (!layer.visible || !style.pickable || layer.destroyed) return;
+    const { ray, camera } = raycaster;
+    const pixel =
+      (2 * Math.abs(ray.direction.dot(camera.getWorldDirection(a)))) /
+      (layer.globe.height() * camera.projectionMatrix.elements[5]);
+    let closest = Infinity,
+      error = Infinity;
+    index = -1;
+    for (let i = 0; i < arcs.length; i++) {
+      const { first, steps } = ranges[i];
+      const threshold = Math.max(3, arcs[i].width / 2 + 1) * pixel;
+      a.fromBufferAttribute(path, first * 2).applyMatrix4(mesh.matrixWorld);
+      for (let j = 1; j <= steps; j++) {
+        b.fromBufferAttribute(path, (first + j) * 2).applyMatrix4(mesh.matrixWorld);
+        const distanceSq = ray.distanceSqToSegment(a, b, crossing);
+        a.copy(b);
+        const depth = crossing.distanceTo(ray.origin);
+        const ratio = distanceSq / (depth * depth);
+        if (
+          depth < raycaster.near ||
+          depth > raycaster.far ||
+          ratio > threshold * threshold ||
+          ratio >= error
         )
+          continue;
+        error = ratio;
+        closest = depth;
+        index = i;
+        point.copy(crossing);
+      }
+    }
+    if (index < 0) return;
+    batch.row = arcs[index].row;
+    hits.push({ object: mesh, distance: closest, point: point.clone(), index });
+  };
+  return batch;
+}
+
+export function drawFlights(layer, { style, rows, encode, three }) {
+  if (!three) throw Error('Flight rendering requires a Three.js namespace');
+  const categories = [...new Set(rows.map((row) => row.category))].sort();
+  const categoryColors = new Map(
+    categories.map((key, i) => [
+      key,
+      Object.hasOwn(globeRouteColors, key)
+        ? globeRouteColors[key]
+        : extraRouteColors[i % extraRouteColors.length],
+    ])
+  );
+  const endpoints = new Map(),
+    arcs = [];
+  for (const [index, row] of rows.entries()) {
+    const { width, color } = encode(row, index);
+    const colors = layer.options.getColor ? [color] : (style.colors ?? [categoryColors.get(row.category)]);
+    arcs.push({ row, width, colors });
+    if (!style.endpoints) continue;
+    for (const [pair, origin] of [
+      [row.source, true],
+      [row.target, false],
+    ]) {
+      const key = pair.join(',');
+      if (endpoints.has(key) && (!origin || endpoints.get(key).row.origin)) continue;
+      endpoints.set(key, {
+        row: { ...row, lng: pair[0], lat: pair[1], origin },
+        color: origin ? (style.originColor ?? colors[0]) : colors.at(-1),
+        radius: origin ? (style.originRadius ?? style.endpointRadius) : style.endpointRadius,
+        altitude: 0.002,
+      });
+    }
+  }
+  const custom = [routeMesh(layer, style, arcs, three)];
+  if (endpoints.size) custom.push(pointCloud(layer, style, [...endpoints.values()], three));
+  return { custom, categoryColors };
+}
+
+
+function columnBatch(layer, style, columns, three) {
+  if (!three) throw Error('Columns require a Three.js namespace');
+  // Anchor at the foot, then scale along the local Y axis before rotating to the surface normal.
+  const shape = new three.CylinderGeometry(1, 1, 1, style.sides);
+  shape.translate(0, 0.5, 0);
+  const options = { transparent: style.opacity < 1, opacity: style.opacity };
+  const material = new three.MeshPhongMaterial({ ...options, shininess: 16 });
+  const mesh = new three.InstancedMesh(shape, material, columns.length);
+  const up = new three.Vector3(0, 1, 0),
+    normal = new three.Vector3(),
+    frame = new three.Object3D();
+  const globeRadius = layer.globe.getGlobeRadius();
+  columns.forEach(({ row, radius, height, color }, i) => {
+    const c = layer.globe.getCoords(row.lat, row.lng, style.altitude);
+    frame.position.set(c.x, c.y, c.z);
+    frame.quaternion.setFromUnitVectors(up, normal.copy(frame.position).normalize());
+    const width = globeRadius * Math.sin((radius * Math.PI) / 180);
+    frame.scale.set(width, height * globeRadius, width);
+    frame.updateMatrix();
+    mesh.setMatrixAt(i, frame.matrix);
+    mesh.setColorAt(i, new three.Color(color));
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor.needsUpdate = true;
+  return pickBatch(
+    mesh,
+    columns.map((c) => c.row),
+    layer
+  );
+}
+
+// Every instance shares this small, foot-anchored cylinder. Animate its local Y axis
+// rather than regenerating per-row transforms. The final bounds enclose every frame.
+function columnRise(custom, columns, globeRadius, three) {
+  const { geometry } = custom[0].object;
+  geometry.computeBoundingSphere();
+  const vertices = geometry.getAttribute('position').setUsage(three.DynamicDrawUsage);
+  const top = [];
+  for (let i = 0; i < vertices.count; i++) if (vertices.getY(i) > 0) top.push(i);
+  const tips = custom[1]?.object.geometry;
+  const points = tips?.getAttribute('position').setUsage(three.DynamicDrawUsage);
+  const start = points?.clone(),
+    end = points?.clone();
+  if (tips) {
+    const v = new three.Vector3();
+    for (let i = 0; i < columns.length; i++) {
+      v.fromBufferAttribute(end, i);
+      v.setLength(v.length() - columns[i].height * globeRadius);
+      start.setXYZ(i, v.x, v.y, v.z);
+      tips.boundingSphere.expandByPoint(v);
+    }
+  }
+  return (amount) => {
+    for (const i of top) vertices.setY(i, amount);
+    vertices.needsUpdate = true;
+    if (points) {
+      for (let i = 0; i < points.array.length; i++) {
+        points.array[i] = start.array[i] + amount * (end.array[i] - start.array[i]);
+      }
+      points.needsUpdate = true;
+    }
+  };
+}
+
+export function drawColumns(layer, { rows, style, encode, three }) {
+  const columns = rows.map((row, i) => ({ row, ...encode(row, i) }));
+  const packet = { custom: [columnBatch(layer, style, columns, three)] };
+  if (style.glow || style.tipRadius > 0) {
+    const tips = columns.map((c) => ({
+      row: c.row,
+      color: c.color,
+      radius: style.tipRadius || 1.25,
+      altitude: c.height + (style.altitude ?? 0) + 0.0005,
+    }));
+    packet.custom.push(pointCloud(layer, style, tips, three));
+  }
+  if (canRise(layer, style))
+    packet.rise = columnRise(packet.custom, columns, layer.globe.getGlobeRadius(), three);
+  return packet;
+}
+
+
+export function drawAreas(layer, { rows, style, encode }) {
+  return {
+    polygons: rows.map((row, i) => {
+      const encoded = encode(row, i);
+      const color = row.value === null ? style.missingColor : encoded.color;
+      return {
+        layer,
+        row,
+        value: row.value,
+        height: encoded.height,
+        color: globeAlpha(color, style.opacity),
+        side: globeAlpha(style.sideColor ?? color, style.opacity * 0.82),
+        stroke: style.strokeColor ? globeAlpha(style.strokeColor, style.opacity) : null,
+      };
+    }),
+  };
+}
+
+
+export function globeBins(samples, style, h3) {
+  if (!h3) throw Error('Hexagon columns require h3-js');
+  const groups = new Map();
+  for (const { lat, lng, value } of samples) {
+    const id = h3.latLngToCell(lat, lng, style.resolution);
+    let bin = groups.get(id);
+    if (!bin) {
+      bin = { id, count: 0, total: 0, min: Infinity, max: -Infinity };
+      groups.set(id, bin);
+    }
+    bin.count++;
+    bin.total += value;
+    bin.min = Math.min(bin.min, value);
+    bin.max = Math.max(bin.max, value);
+  }
+  return Array.from(groups.values(), (bin) => {
+    const [lat, lng] = h3.cellToLatLng(bin.id);
+    const value = {
+      count: bin.count,
+      sum: bin.total,
+      mean: bin.total / bin.count,
+      min: bin.min,
+      max: bin.max,
+    }[style.aggregation];
+    if (!Number.isFinite(value)) throw Error('Invalid H3 aggregate');
+    return { id: bin.id, lat, lng, value, count: bin.count, label: 'H3 ' + bin.id };
+  });
+}
+
+// Tessellate directly on the sphere. Longitude winding is ambiguous around a pole or the date line.
+// A single indexed pick table covers pentagons, hexagons and cells split by icosahedron edges.
+export function drawHexagons(layer, { rows, style, three, encode }) {
+  if (!three) throw Error('Hexagon rendering requires a Three.js namespace');
+  const { h3 } = layer.runtime;
+  const positions = [],
+    colors = [],
+    edges = [],
+    picks = [];
+  const normal = (lat, lng) => {
+    const p = layer.globe.getCoords(lat, lng, 0);
+    return new three.Vector3(p.x, p.y, p.z).normalize();
+  };
+  const radius = layer.globe.getGlobeRadius();
+  const push = (a, b, c, color, row) => {
+    for (const v of [a, b, c]) {
+      positions.push(v.x, v.y, v.z);
+      colors.push(color.r, color.g, color.b);
+    }
+    picks.push(row);
+  };
+  const depth = Math.max(0, 3 - style.resolution);
+  function cap(a, b, c, tint, row, level, r) {
+    if (!level) {
+      push(a, b, c, tint, row);
+      return;
+    }
+    const ab = a.clone().add(b).setLength(r),
+      bc = b.clone().add(c).setLength(r),
+      ca = c.clone().add(a).setLength(r);
+    cap(a, ab, ca, tint, row, level - 1, r);
+    cap(ab, b, bc, tint, row, level - 1, r);
+    cap(ca, bc, c, tint, row, level - 1, r);
+    cap(ab, bc, ca, tint, row, level - 1, r);
+  }
+  for (const [i, row] of rows.entries()) {
+    const { color, height } = encode(row, i);
+    const topRadius = radius * (1 + Math.max(0.0006, height));
+    const center = normal(row.lat, row.lng);
+    const peak = center.clone().multiplyScalar(topRadius);
+    const ring = h3
+      .cellToBoundary(row.id)
+      .map(([lat, lng]) => normal(lat, lng).lerp(center, style.gap).normalize());
+    const top = new three.Color(color);
+    const side = style.sideColor ? new three.Color(style.sideColor) : top.clone().multiplyScalar(0.72);
+    for (let j = 0; j < ring.length; j++) {
+      const a = ring[j],
+        b = ring[(j + 1) % ring.length];
+      const aTop = a.clone().multiplyScalar(topRadius),
+        bTop = b.clone().multiplyScalar(topRadius);
+      cap(peak, aTop, bTop, top, row, depth, topRadius);
+      // Subdivide the rim as well, so coarse cells do not open a gap between cap and wall.
+      const count = 2 ** depth;
+      let start = aTop;
+      for (let k = 1; k <= count; k++) {
+        const end = a
+          .clone()
+          .lerp(b, k / count)
+          .setLength(topRadius);
+        if (style.strokeColor) edges.push(...start.toArray(), ...end.toArray());
+        const footA = start.clone().setLength(radius),
+          footB = end.clone().setLength(radius);
+        push(footA, footB, end, side, row);
+        push(footA, end, start, side, row);
+        start = end;
+      }
+    }
+  }
+  const geometry = new three.BufferGeometry();
+  geometry.setAttribute('position', new three.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new three.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  const rising = canRise(layer, style);
+  if (rising) addFlatTarget(geometry, radius, three);
+  const mesh = new three.Mesh(
+    geometry,
+    new three.MeshPhongMaterial({
+      vertexColors: true,
+      opacity: style.opacity,
+      transparent: style.opacity < 1,
+      shininess: 8,
+      emissive: '#080e18',
+      side: three.DoubleSide,
+    })
+  );
+  if (edges.length) {
+    const lines = new three.BufferGeometry();
+    lines.setAttribute('position', new three.Float32BufferAttribute(edges, 3));
+    if (rising) addFlatTarget(lines, radius, three);
+    const outline = new three.LineSegments(
+      lines,
+      new three.LineBasicMaterial({ color: style.strokeColor, transparent: true, opacity: style.opacity })
+    );
+    if (rising) outline.morphTargetInfluences = mesh.morphTargetInfluences;
+    outline.raycast = () => {};
+    mesh.add(outline);
+  }
+  const rise = rising
+    ? (amount) => {
+        mesh.morphTargetInfluences[0] = 1 - amount;
+      }
+    : null;
+  return { custom: [pickBatch(mesh, picks, layer)], rise };
+}
+
+
+// Truncate each Gaussian at three bandwidths. Iterate only intersecting latitude bands and
+// wrap longitudes before accumulating, so the date line and the poles are not texture edges.
+export function globeDensity(rows, bandwidth) {
+  const radians = Math.PI / 180,
+    sigma = bandwidth * radians,
+    cut = 3 * sigma,
+    limit = Math.cos(cut);
+  // Keep the same sample grid when switching from color to relief. Even counts include the equator.
+  const height = 2 * Math.max(60, Math.min(360, Math.ceil(540 / bandwidth)));
+  const width = 2 * height;
+  const values = new Float64Array(height * width + width);
+  const step = Math.PI / height;
+  let maximum = 0;
+  for (const { lat, lng, value } of rows) {
+    if (!Number.isFinite(value) || value < 0) throw Error('Heat weights must be nonnegative');
+    if (value === 0) continue;
+    const latitude = lat * radians,
+      x0 = ((lng + 180) * radians) / step;
+    const top = Math.max(0, Math.floor((Math.PI / 2 - latitude - cut) / step));
+    const bottom = Math.min(height, Math.ceil((Math.PI / 2 - latitude + cut) / step));
+    for (let y = top; y <= bottom; y++) {
+      const phi = Math.PI / 2 - y * step;
+      const a = Math.sin(latitude) * Math.sin(phi);
+      const b = Math.cos(latitude) * Math.cos(phi);
+      const span = b < 1e-12 ? width / 2 : Math.acos(Math.max(-1, Math.min(1, (limit - a) / b))) / step;
+      const start = Math.ceil(x0 - span);
+      const end = Math.min(start + width - 1, Math.floor(x0 + span));
+      for (let x = start; x <= end; x++) {
+        const dot = a + b * Math.cos((x - x0) * step);
+        if (dot < limit) continue;
+        const angle = Math.acos(Math.min(1, dot)) / sigma;
+        const cell = y * width + ((x + width) % width);
+        // Taper the outer half-band so log scales never reveal a circular cutoff.
+        const fade = clampUnit((3 - angle) * 2);
+        values[cell] += Math.exp(-0.5 * angle * angle) * (fade * fade * (3 - 2 * fade)) * value;
+        maximum = Math.max(maximum, values[cell]);
+      }
+    }
+  }
+  if (!Number.isFinite(maximum)) throw Error('Heat weights overflow');
+  return { values, width, height, maximum };
+}
+
+// Keep just the cells touched by the heat field. Both poles and the date line share vertices
+// so normal smoothing, color interpolation and picking continue across the seam.
+function heatTopology({ values, width, height }) {
+  const south = height * width;
+  const ids = new Uint32Array(values.length);
+  let count = 0,
+    size = 0;
+  function visit(emit) {
+    for (let y = 0; y < height; y++) {
+      const row = y * width;
+      for (let x = 0; x < width; x++) {
+        const left = row + x,
+          right = row + ((x + 1) % width);
+        const a = y === 0 ? 0 : left,
+          b = y === 0 ? 0 : right;
+        const c = y === height - 1 ? south : left + width,
+          d = y === height - 1 ? south : right + width;
+        if (values[a] || values[b] || values[c] || values[d]) emit(a, b, c, d);
+      }
+    }
+  }
+  visit((a, b, c, d) => {
+    ids[a] ||= ++count;
+    ids[b] ||= ++count;
+    ids[c] ||= ++count;
+    ids[d] ||= ++count;
+    size += a === b || c === d ? 3 : 6;
+  });
+  const indices = count > 65535 ? new Uint32Array(size) : new Uint16Array(size);
+  let index = 0;
+  function triangle(a, b, c) {
+    indices[index++] = ids[a] - 1;
+    indices[index++] = ids[b] - 1;
+    indices[index++] = ids[c] - 1;
+  }
+  visit((a, b, c, d) => {
+    if (a !== b) triangle(a, c, b);
+    if (c !== d) triangle(b, c, d);
+  });
+  return { ids, indices, count };
+}
+
+function heatLevel(t, scale) {
+  if (scale === 'log') return Math.log1p(99 * t) / Math.log1p(99);
+  return scale === 'sqrt' ? Math.sqrt(t) : t;
+}
+
+// Shape the merged field independently of the color scale. The threshold keeps low
+// densities on the surface, while sharpness narrows the slopes without moving the maximum.
+function heatElevation(effect, style) {
+  if (effect === 'heatmap') return () => 0;
+  const { height, threshold, sharpness, heightScale } = style;
+  const floor = heatLevel(threshold, heightScale);
+  return (density) => {
+    const q = clampUnit((heatLevel(density, heightScale) - floor) / (1 - floor));
+    return height * (1 - Math.pow(1 - q, 1 / sharpness));
+  };
+}
+
+function heatGeometry(field, radius, style, effect, three) {
+  const { width, height, values, maximum } = field;
+  const { ids, indices, count } = heatTopology(field);
+  const positions = new Float32Array(count * 3),
+    colors = new Float32Array(count * 4);
+  const samples = style.pickable ? new Float32Array(count * 2) : null;
+  const elevation = heatElevation(effect, style);
+  const ramp = Array.from({ length: 256 }, (_, i) => new three.Color(globeColor(style.colors, i / 255)));
+  const raised = effect === 'heat-surface';
+  // The elevation transfer is independent of the palette and its exposure. Cold shoulders
+  // stay colored at the surface and neighboring observations share the same foot.
+  for (let cell = 0; cell < ids.length; cell++) {
+    const i = ids[cell] - 1;
+    if (i < 0) continue;
+    const density = values[cell] / maximum;
+    const level = heatLevel(density, style.scale);
+    const t = clampUnit(level * style.intensity),
+      tint = ramp[Math.round(t * 255)];
+    const r = radius * (1 + style.altitude + elevation(density));
+    const lng = ((cell % width) * Math.PI) / height - Math.PI;
+    const lat = Math.PI / 2 - (Math.floor(cell / width) * Math.PI) / height;
+    const radial = r * Math.cos(lat);
+    positions[3 * i] = radial * Math.sin(lng);
+    positions[3 * i + 1] = r * Math.sin(lat);
+    positions[3 * i + 2] = radial * Math.cos(lng);
+    colors[4 * i] = tint.r;
+    colors[4 * i + 1] = tint.g;
+    colors[4 * i + 2] = tint.b;
+    const fade = clampUnit(level / 0.48);
+    const alpha = raised ? fade * fade * (3 - 2 * fade) : Math.min(1, t * 3.5);
+    colors[4 * i + 3] = alpha;
+    if (samples) {
+      samples[2 * i] = density;
+      samples[2 * i + 1] = alpha;
+    }
+  }
+  const geometry = new three.BufferGeometry();
+  geometry.setIndex(new three.BufferAttribute(indices, 1));
+  geometry.setAttribute('position', new three.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new three.BufferAttribute(colors, 4));
+  if (samples) geometry.setAttribute('uv', new three.BufferAttribute(samples, 2));
+  if (effect !== 'heatmap') geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function drawHeat(layer, { rows, style, three }) {
+  if (!three) throw Error('Heat rendering requires a Three.js namespace');
+  const field = globeDensity(rows, style.bandwidth);
+  const radius = layer.globe.getGlobeRadius();
+  const geometry = heatGeometry(field, radius, style, layer.effect, three);
+  const rising = field.maximum > 0 && canRise(layer, style);
+  if (rising) addFlatTarget(geometry, radius * (1 + style.altitude), three, true);
+  const raised = layer.effect !== 'heatmap';
+  // A raised field can fold across the line of sight. Depth-test its peaks against one
+  // another, while a flat translucent field must leave the other surface layers visible.
+  const materialOptions = {
+    vertexColors: true,
+    transparent: true,
+    opacity: style.opacity,
+    depthWrite: raised,
+    alphaTest: 0.001,
+    toneMapped: false,
+  };
+  const material = raised
+    ? new three.MeshPhongMaterial({ ...materialOptions, shininess: 8, specular: '#142339' })
+    : new three.MeshBasicMaterial(materialOptions);
+  // A soft view-space light keeps the slopes legible as the globe turns.
+  if (raised) {
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+          float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+          float light=dot(normal,normalize(vec3(-.65,.8,.44)));
+          vec3 tint=diffuseColor.rgb*(.85+.44*light+rim*.08)+vec3(.09,.078,.068)*smoothstep(.76,1.,light);
+          outgoingLight=mix(outgoingLight,tint,.89);
+          #include <opaque_fragment>
+        `
+      );
+    };
+  }
+  const mesh = new three.Mesh(geometry, material);
+  mesh.renderOrder = 1;
+  const batch = globeBatch(mesh, layer);
+  const intersect = mesh.raycast.bind(mesh);
+  mesh.raycast = (ray, hits) => {
+    if (!style.pickable || !layer.visible || layer.destroyed) return;
+    const candidates = [];
+    intersect(ray, candidates);
+    for (const hit of candidates.sort((a, b) => a.distance - b.distance)) {
+      // Three interpolates the two scalar channels at the actual triangle hit.
+      if (hit.uv.y * style.opacity < material.alphaTest) continue;
+      const point = mesh.worldToLocal(hit.point.clone());
+      const lat = (Math.atan2(point.y, Math.hypot(point.x, point.z)) * 180) / Math.PI;
+      const lng = (Math.atan2(point.x, point.z) * 180) / Math.PI;
+      batch.row = { label: '相对热度', lat, lng, value: clampUnit(hit.uv.x) };
+      hits.push(hit);
+      break;
+    }
+  };
+  const rise = rising
+    ? (amount) => {
+        mesh.morphTargetInfluences[0] = 1 - amount;
+      }
+    : null;
+  return { custom: [batch], rise };
+}
+
+
+const globeRiseDefaults = { riseDuration: 1500, riseDelay: 0 };
+const globeDefaults = {
+  point: {
+    altitude: 0.002,
+    radius: 3,
+    intensity: 1,
+    strokeWidth: 0,
+    pulse: false,
+    duration: 2300,
+    pulseRadius: 16,
+    rings: 1,
+  },
+  flight: {
+    width: 1.1,
+    lineOpacity: 0.55,
+    trailGlow: 2.5,
+    trail: true,
+    trailWidth: 1.7,
+    trailLength: 0.18,
+    duration: 3000,
+    arcScale: 0.24,
+    endpoints: true,
+    endpointRadius: 1.7,
+  },
+  column: { ...globeRiseDefaults, height: [0.01, 0.19], radius: 0.38, tipRadius: 0, altitude: 0, sides: 8 },
+  region: { height: 0.006, strokeColor: '#17384e', missingColor: '#26384f', scale: 'log' },
+  hexagon: {
+    ...globeRiseDefaults,
+    height: [0.004, 0.13],
+    resolution: 2,
+    aggregation: 'count',
+    gap: 0.09,
+    scale: 'sqrt',
+  },
+  heat: {
+    scale: 'sqrt',
+    opacity: 0.86,
+    altitude: 0.002,
+    bandwidth: 3.4,
+    intensity: 1.2,
+    pickable: false,
+  },
+};
+const globeVariants = {
+  bubble: { radius: [1, 15], duration: 3100, breathIntensity: 0.78 },
+  pulse: { radius: [2, 9], pulse: true, glow: true, duration: 2200, rings: 2, breathIntensity: 0.88 },
+  'heat-surface': { ...globeRiseDefaults, height: 0.12, heightScale: 'linear', sharpness: 1, threshold: 0 },
+};
+
+function globeLayerOptions(effect, options) {
+  const group = globeGroup(effect);
+  const style = {
+    colors: globePalettes[effect] ?? globePalettes[group],
+    pickable: true,
+    opacity: 1,
+    scale: 'linear',
+    glow: false,
+    glowRadius: 9,
+    glowIntensity: 0.62,
+    falloff: 2.8,
+    blend: 'normal',
+    ...globeDefaults[group],
+    ...globeVariants[effect],
+    ...checkGlobeStyle(effect, options.style),
+  };
+  if (group === 'flight' && style.glow && !style.endpoints) throw Error('Endpoint glow needs endpoints');
+  return style;
+}
+
+function normalizeLayer(effect, options, input, style) {
+  const group = globeGroup(effect);
+  if (group === 'flight') return normalizeGlobeFlights(input, options);
+  if (group === 'region') return normalizeGlobeCountries(input, options);
+  const count =
+    group === 'heat' ? options.weight === 'count' : group === 'hexagon' && style.aggregation === 'count';
+  if (count && options.valueField) throw Error('Count layers cannot bind a valueField');
+  const optional = effect === 'points' || effect === 'pulse';
+  return normalizeGlobePoints(input, {
+    ...options,
+    metric: count ? 'count' : optional ? 'optional' : 'required',
+  });
+}
+
+// Constant, interval and JS accessor styles share the same final encoders.
+function globeEncoder(options, style, scale, effect, original) {
+  const { getColor, getRadius, getHeight, getWidth, getIntensity } = options;
+  return (row, index) => {
+    const t = scale.ratio(row.value);
+    const source = original?.get(row);
+    const color = getColor ? getColor(row, index, source) : globeColor(style.colors ?? ['#ffffff'], t);
+    if (!/^#[a-f\d]{6}$/i.test(color)) throw Error('getColor must return #RRGGBB');
+    const result = { color };
+    for (const [key, getter] of [
+      ['radius', getRadius],
+      ['height', getHeight],
+      ['width', getWidth],
+      ['intensity', getIntensity],
+    ]) {
+      const range = style[key];
+      if (range === undefined) continue;
+      const value = getter
+        ? getter(row, index, source)
+        : effect === 'bubble' && key === 'radius' && Array.isArray(range)
+          ? Math.sqrt(
+              globeRange(
+                range.map((r) => r * r),
+                t
+              )
+            )
+          : globeRange(range, t);
+      if (getter) validateAccessor(effect, key, value);
+      result[key] = value;
+    }
+    return result;
+  };
+}
+
+class GlobeLayer {
+  constructor(
+    globe,
+    { provider, id, onPick = () => {}, motion = true, visible = true, style = {}, unit = '', ...options } = {}
+  ) {
+    checkGlobeProvider(provider);
+    if (!globe) throw Error('A Globe.GL instance is required');
+    this.effect = this.constructor.effect;
+    this.group = globeGroup(this.effect);
+    if (
+      typeof unit !== 'string' ||
+      typeof onPick !== 'function' ||
+      typeof visible !== 'boolean' ||
+      typeof motion !== 'boolean'
+    )
+      throw Error('Invalid globe layer options');
+    if (id !== undefined && (typeof id !== 'string' || !id.trim())) throw Error('Invalid globe layer ID');
+    const accessors = {
+      point: ['getColor', 'getRadius', 'getIntensity'],
+      flight: ['getColor', 'getWidth'],
+      column: ['getColor', 'getRadius', 'getHeight'],
+      region: ['getColor', 'getHeight'],
+      hexagon: ['getColor', 'getHeight'],
+      heat: [],
+    };
+    const allowed = [
+      'filter',
+      'valueField',
+      'labelField',
+      'minValue',
+      'maxValue',
+      'weight',
+      ...accessors[this.group],
+    ];
+    for (const [key, value] of Object.entries(options)) {
+      if (!allowed.includes(key)) throw Error('Unknown globe layer option: ' + key);
+      if (key.endsWith('Field') && (typeof value !== 'string' || !value.trim()))
+        throw Error('Invalid ' + key);
+      if (key.startsWith('get') && typeof value !== 'function') throw Error('Invalid ' + key);
+    }
+    if (this.group === 'heat') {
+      if (options.minValue != null || options.maxValue != null)
+        throw Error('Use intensity and scale for heat layers');
+      options.weight ??= options.valueField ? 'value' : 'count';
+      if (!['count', 'value'].includes(options.weight)) throw Error('Invalid heat weight');
+    } else if (options.weight != null) throw Error('weight is only available for heat layers');
+    this.globe = globe;
+    this.runtime = globeRuntime(globe);
+    this.id = id ?? this.effect;
+    this.onPick = onPick;
+    this.unit = unit;
+    this.visible = visible;
+    this.motion = motion;
+    this.options = { ...options, style: checkGlobeStyle(this.effect, style) };
+    this.timeline = { elapsed: 0, phase: 0, last: null, started: false, finished: false };
+    this.localPaused = false;
+    this.paused = !motion || this.runtime.paused;
+    this.destroyed = false;
+    this.count = 0;
+  }
+  setData(input) {
+    return this.update(input, this.options);
+  }
+  setStyle(patch) {
+    this.assertActive();
+    const style = { ...this.options.style, ...checkGlobeStyle(this.effect, patch) };
+    if (this.group === 'flight') {
+      if (Object.hasOwn(patch, 'arcScale')) delete style.altitude;
+      if (Object.hasOwn(patch, 'altitude')) delete style.arcScale;
+    }
+    return this.update(this.input, { ...this.options, style });
+  }
+  assertActive() {
+    if (this.destroyed || this.runtime.disposed) throw Error('Globe layer is destroyed');
+  }
+  update(input, options) {
+    this.assertActive();
+    const { layers, three, h3 } = this.runtime;
+    if (layers.has(this.id) && layers.get(this.id) !== this)
+      throw Error('Duplicate globe layer ID: ' + this.id);
+    const style = globeLayerOptions(this.effect, options);
+    let raw = normalizeLayer(this.effect, options, input, style);
+    if (this.group === 'heat' && raw.some((row) => row.value < 0))
+      throw Error('Heat weights must be nonnegative');
+    // Accessors can read the original feature even after the metric filter changes the row index.
+    const source = Array.isArray(input) ? input : (input.features ?? input.routes);
+    const original =
+      this.group !== 'hexagon' && Object.keys(options).some((key) => key.startsWith('get'))
+        ? new Map(raw.map((row, i) => [row, source[i]]))
+        : null;
+    if (
+      this.group === 'flight' &&
+      Array.isArray(style.width) &&
+      !options.getWidth &&
+      raw.some((row) => row.value == null)
+    )
+      throw Error('Variable route widths require flight weights');
+    if (options.filter !== undefined) {
+      const f = options.filter;
+      if (
+        this.group === 'hexagon' ||
+        options.weight === 'count' ||
+        !f ||
+        typeof f !== 'object' ||
+        Array.isArray(f) ||
+        !Object.keys(f).length ||
+        Object.keys(f).some((k) => !['min', 'max'].includes(k) || !Number.isFinite(f[k])) ||
+        f.min > f.max
       )
-      .onPointClick((d) => this.onPick(d))
-      .onPointHover((d) => {
-        if (!this.ownsRenderData('pointsData') || hovered === d) return;
-        hovered = d;
-        this.globe.pointColor(color);
-      })
-      .pointsTransitionDuration(this.motion ? 650 : 0);
-    this.setRenderData('pointsData', rows);
+        throw Error('Invalid metric filter');
+      raw = raw.filter(
+        ({ value }) => value !== null && value >= (f.min ?? -Infinity) && value <= (f.max ?? Infinity)
+      );
+    }
+    if (!raw.length) throw Error('Empty globe layer');
+    if (this.group === 'hexagon' && style.scale !== 'linear' && raw.some((r) => r.value < 0))
+      throw Error('Nonlinear hexagon scales require nonnegative weights');
+    const rows = this.group === 'hexagon' ? globeBins(raw, style, h3) : raw;
+    if (this.effect === 'bubble' && rows.some((row) => row.value < 0))
+      throw Error('Bubble values must be nonnegative');
+    const scale = globeScale(
+      rows,
+      this.effect === 'bubble' ? { minValue: 0, ...options } : options,
+      style.scale
+    );
+    const encode = globeEncoder(options, style, scale, this.effect, original);
+    const packet = this.draw({ rows, style, three, encode });
+    const old = this.packet;
+    this.options = options;
+    this.style = style;
+    this.rows = rows;
+    this.packet = packet;
+    if (!old?.cycle && packet.cycle) this.timeline.last = null;
+    this.count = rows.length;
+    this.sourceCount = raw.length;
+    this.input = input;
+    this.minValue = scale.min;
+    this.maxValue = scale.max;
+    this.valueRange = { min: scale.min, max: scale.max };
+    this.categoryColors = packet.categoryColors;
+    prepareGlobeMotion(this);
+    layers.set(this.id, this);
+    this.runtime.refresh(this, old);
+    disposeSymbols(old);
     return this;
+  }
+  setVisible(visible) {
+    this.assertActive();
+    if (typeof visible !== 'boolean') throw Error('visible must be boolean');
+    if (this.visible !== visible) {
+      this.timeline.last = null;
+      this.visible = visible;
+      this.runtime.refresh(this);
+    }
+    return this;
+  }
+  pause() {
+    this.assertActive();
+    this.timeline.last = null;
+    this.localPaused = true;
+    this.paused = true;
+    this.runtime.motion();
+    return this;
+  }
+  play() {
+    this.assertActive();
+    this.localPaused = false;
+    this.paused = !this.motion || this.runtime.paused;
+    this.runtime.motion();
+    return this;
+  }
+  pick(row, event) {
+    if (!this.destroyed && this.visible && this.style.pickable) this.onPick(row, event, this);
+  }
+  describe(row) {
+    const value =
+      row.value == null
+        ? this.group === 'region'
+          ? '无数据'
+          : ''
+        : row.value.toLocaleString(undefined, { maximumFractionDigits: 4 }) +
+          (this.unit && this.group !== 'heat' ? ' ' + this.unit : '');
+    return [row.label, row.category, value].filter(Boolean).join(' · ');
+  }
+  inspect() {
+    return {
+      id: this.id,
+      rendererOwner: 'third-party',
+      provider: 'globe.gl',
+      version: GLOBE_VERSION,
+      type: this.constructor.name,
+      effect: this.effect,
+      count: this.count,
+      sourceCount: this.sourceCount,
+      paused: this.paused,
+      visible: this.visible,
+      destroyed: this.destroyed,
+    };
+  }
+  destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.paused = true;
+    this.visible = false;
+    if (this.runtime.layers.get(this.id) === this) {
+      this.runtime.layers.delete(this.id);
+      this.runtime.refresh(this);
+    }
+    disposeSymbols(this.packet);
+    this.input = this.rows = this.packet = null;
   }
 }
 
-export const COMPONENTS = Object.freeze({
-  flight: FlightViz,
-  choropleth: ChoroplethViz,
-  spikes: SpikesViz,
-});
+class SymbolLayer extends GlobeLayer {
+  draw({ rows, style, three, encode }) {
+    const symbols = rows.map((row, i) => ({ row, altitude: style.altitude, ...encode(row, i) }));
+    const points = pointCloud(this, style, symbols, three);
+    const cycle =
+      this.motion && (style.pulse || style.breathIntensity)
+        ? (t) => {
+            points.object.material.uniforms.progress.value = t;
+          }
+        : null;
+    return { custom: [points], cycle };
+  }
+}
+class DensityLayer extends GlobeLayer {
+  draw(context) {
+    return drawHeat(this, context);
+  }
+}
+
+export class PointsViz extends SymbolLayer {
+  static effect = 'points';
+}
+export class BubbleViz extends SymbolLayer {
+  static effect = 'bubble';
+}
+export class PulseViz extends SymbolLayer {
+  static effect = 'pulse';
+}
+export class FlightViz extends GlobeLayer {
+  static effect = 'flight';
+  draw(context) {
+    return drawFlights(this, context);
+  }
+}
+export class ColumnViz extends GlobeLayer {
+  static effect = 'column';
+  draw(context) {
+    return drawColumns(this, context);
+  }
+}
+export class HexagonViz extends GlobeLayer {
+  static effect = 'hexagon';
+  draw(context) {
+    return drawHexagons(this, context);
+  }
+}
+export class ChoroplethViz extends GlobeLayer {
+  static effect = 'choropleth';
+  draw(context) {
+    return drawAreas(this, context);
+  }
+}
+export class HeatmapViz extends DensityLayer {
+  static effect = 'heatmap';
+}
+export class HeatSurfaceViz extends DensityLayer {
+  static effect = 'heat-surface';
+}
+
+export const COMPONENTS = Object.freeze(
+  Object.fromEntries(
+    [
+      PointsViz,
+      BubbleViz,
+      PulseViz,
+      FlightViz,
+      ColumnViz,
+      HeatmapViz,
+      HeatSurfaceViz,
+      HexagonViz,
+      ChoroplethViz,
+    ].map((Type) => [Type.effect, Type])
+  )
+);
 
 export function createViz(globe, { effect, data, ...options } = {}) {
-  const Component = Object.hasOwn(COMPONENTS, effect) ? COMPONENTS[effect] : null;
-  if (!Component) throw new Error(`Unknown globe visualization: ${effect}`);
-  return new Component(globe, options).setData(data);
+  if (!Object.hasOwn(COMPONENTS, effect)) throw Error('Unknown globe visualization: ' + effect);
+  return new COMPONENTS[effect](globe, options).setData(data);
 }
 
-const input=JSON.parse(document.getElementById('globe-data').textContent),config=JSON.parse(document.getElementById('globe-config').textContent);
-const status=document.getElementById('status'),detail=document.getElementById('detail'),legend=document.getElementById('legend');
-const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');let reduced=motionPreference.matches;
-const fmt=value=>Number(value).toLocaleString(undefined,{maximumFractionDigits:2});
-const valueWithUnit=value=>`${fmt(value)}${config.unit?' '+config.unit:''}`;
-const categoryName=category=>({Asia:'亚洲',Europe:'欧洲',Africa:'非洲',Oceania:'大洋洲',Americas:'美洲',Other:'其他',Origin:'出发机场'})[category]??category;
-const describe=row=>{if(config.effect==='flight')return `${row.label}
-${categoryName(row.category)}`;return `${row.label}
-${row.value===null?'无数据':valueWithUnit(row.value)}`};
-const text=(tag,value,className)=>{const node=document.createElement(tag);node.textContent=value;if(className)node.className=className;return node;};
-function scaleLegend(caption,colors,midpoint,low,high){
- legend.dataset.kind='scale';legend.append(text('span',caption,'legend-caption'));
- const bar=document.createElement('div');bar.className='scale-bar';bar.style.background=`linear-gradient(90deg,${colors[0]} 0%,${colors[1]} ${midpoint}%,${colors[2]} 100%)`;
- const labels=document.createElement('div');labels.className='scale-labels';labels.append(text('span',low),text('span',high));legend.append(bar,labels);
+
+export function createGlobe(
+  host,
+  {
+    provider,
+    GlobeCtor = globalThis.Globe,
+    three = globalThis.THREE,
+    h3 = globalThis.h3,
+    style = 'dots',
+    surface = {},
+    texture,
+    center = { lat: 16, lng: 12, altitude: 2.1 },
+    autoRotate = true,
+    rotationSpeed = 0.16,
+    motion = true,
+    pixelRatio = 1.75,
+  } = {}
+) {
+  checkGlobeProvider(provider);
+  if (!host || typeof GlobeCtor !== 'function') throw Error('Globe.GL is unavailable');
+  if (!three?.CanvasTexture) throw Error('Provide the Three.js module via { three }');
+  surfaceOptions(style, surface);
+  if (
+    !center ||
+    ![center.lat, center.lng, center.altitude].every(Number.isFinite) ||
+    Math.abs(center.lat) > 90 ||
+    Math.abs(center.lng) > 180 ||
+    center.altitude <= 0
+  )
+    throw Error('Invalid globe camera');
+  if (
+    typeof autoRotate !== 'boolean' ||
+    typeof motion !== 'boolean' ||
+    !Number.isFinite(rotationSpeed) ||
+    !Number.isFinite(pixelRatio) ||
+    pixelRatio <= 0 ||
+    pixelRatio > 4
+  )
+    throw Error('Invalid globe motion or pixel ratio');
+  const globe = new GlobeCtor(host, {
+    animateIn: motion,
+    waitForGlobeReady: true,
+    rendererConfig: { alpha: true, antialias: true },
+  });
+  const container = host.firstElementChild;
+  const runtime = globeRuntime(globe);
+  Object.assign(runtime, { three, h3, autoRotate, hosted: true, paused: !motion, staticMotion: !motion });
+  const base = createSurface(globe, three),
+    controls = globe.controls();
+  globe.renderer().setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, pixelRatio));
+  globe.pointOfView(center, 0);
+  controls.autoRotateSpeed = rotationSpeed;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  runtime.motion();
+  const lookup = (id) => {
+    const found = runtime.layers.get(id);
+    if (!found) throw Error('Unknown globe layer: ' + id);
+    return found;
+  };
+  const setStyle = (preset, settings = {}, url) => {
+    if (runtime.disposed) throw Error('Globe has been destroyed');
+    globe.surfaceReady = base.set(preset, settings, url).then((applied) => {
+      if (applied) runtime.surfaceLoaded = true;
+      return applied;
+    });
+    return globe.surfaceReady;
+  };
+  const setMotion = (enabled, finish = false) => {
+    if (enabled) runtime.staticMotion = false;
+    else if (finish) runtime.staticMotion = true;
+    const paused = !enabled;
+    if (runtime.paused !== paused) {
+      for (const layer of runtime.layers.values()) layer.timeline.last = null;
+    }
+    runtime.paused = paused;
+    for (const layer of runtime.layers.values()) {
+      layer.paused = paused || !layer.motion || layer.localPaused;
+      if (finish) finishGlobeRise(layer);
+    }
+    runtime.motion();
+    return globe;
+  };
+  Object.assign(globe, {
+    setStyle,
+    getStyle: () => base.style,
+    addLayer: (spec) => createViz(globe, spec),
+    getLayer: (id) => runtime.layers.get(id),
+    getLayers: () => [...runtime.layers.values()],
+    setData: (id, data) => lookup(id).setData(data),
+    setLayerStyle: (id, patch) => lookup(id).setStyle(patch),
+    setLayerVisibility: (id, visible) => lookup(id).setVisible(visible),
+    removeLayer: (id) => lookup(id).destroy(),
+    pause: ({ finishRise = false } = {}) => setMotion(false, finishRise),
+    play: () => setMotion(true),
+    setAutoRotate(enabled, speed = controls.autoRotateSpeed) {
+      if (typeof enabled !== 'boolean' || !Number.isFinite(speed)) throw Error('Invalid rotation');
+      runtime.autoRotate = enabled;
+      controls.autoRotateSpeed = speed;
+      runtime.motion();
+      return globe;
+    },
+    resetView: (duration = 0) => globe.pointOfView(center, duration),
+    destroy() {
+      if (runtime.disposed) return;
+      runtime.disposed = true;
+      runtime.unbindMotion?.();
+      for (const unlink of runtime.links ?? []) unlink();
+      for (const layer of runtime.layers.values()) layer.destroy();
+      base.destroy();
+      const renderer = globe.renderer();
+      globe._destructor();
+      renderer.forceContextLoss?.();
+      if (container?.parentNode === host) container.remove();
+    },
+  });
+  try {
+    setStyle(style, surface, texture);
+  } catch (e) {
+    globe.destroy();
+    throw e;
+  }
+  return globe;
 }
+
+// Synchronize camera pose only. Data, styles and legends are independent observations.
+export function syncGlobeCameras(left, right) {
+  if (!left || !right || left === right) throw Error('Two distinct globes are required');
+  const globes = [left, right],
+    runtimes = globes.map(globeRuntime);
+  if (runtimes.some((r) => r.disposed || r.links?.size)) throw Error('Globe is disposed or already linked');
+  let syncing = false,
+    unlinked = false;
+  const rotation = globes.map((g) => g.controls().autoRotateSpeed);
+  function copy(from, to) {
+    if (syncing || unlinked) return;
+    syncing = true;
+    try {
+      to.pointOfView(from.pointOfView(), 0);
+    } finally {
+      syncing = false;
+    }
+  }
+  const listeners = [() => copy(left, right), () => copy(right, left)];
+  const followerRotation = runtimes[1].autoRotate;
+  right.setAutoRotate(false);
+  const unlink = () => {
+    if (unlinked) return;
+    unlinked = true;
+    globes.forEach((g, i) => {
+      g.controls().removeEventListener('change', listeners[i]);
+      runtimes[i].links.delete(unlink);
+    });
+    if (!runtimes[1].disposed) right.setAutoRotate(followerRotation, rotation[1]);
+  };
+  globes.forEach((g, i) => {
+    g.controls().addEventListener('change', listeners[i]);
+    (runtimes[i].links ??= new Set()).add(unlink);
+  });
+  copy(left, right);
+  return unlink;
+}
+
+const input = JSON.parse(document.getElementById('globe-data').textContent);
+const config = JSON.parse(document.getElementById('globe-config').textContent);
+const status = document.getElementById('status'),
+  detail = document.getElementById('detail'),
+  legend = document.getElementById('legend');
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const fmt = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 3 });
+const categoryLabels = {
+  Asia: '亚洲',
+  Europe: '欧洲',
+  Africa: '非洲',
+  Oceania: '大洋洲',
+  Americas: '美洲',
+  Other: '其他',
+};
+const categoryName = (category) =>
+  Object.hasOwn(categoryLabels, category) ? categoryLabels[category] : category;
+const text = (tag, value, className) => {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  if (className) node.className = className;
+  return node;
+};
+
+function layerLegend(layer) {
+  const { style, effect, group, minValue, maxValue, unit } = layer;
+  const box = text('div', '', 'layer-key');
+  const labels = {"flight":"飞线图"};
+  const aggregations = { count: '计数', sum: '合计', mean: '均值', max: '最大值', min: '最小值' };
+  let caption = labels[effect];
+  if (group === 'hexagon') caption += ' · ' + aggregations[style.aggregation] + ' · ' + fmt(layer.count) + ' 格';
+  if (group === 'heat') caption += ' · ' + (layer.options.weight === 'value' ? '加权热度' : '相对密度');
+  if (effect === 'bubble') caption += ' · 面积';
+  if (effect === 'column') caption += ' · 柱高';
+  if (group === 'flight') caption += Array.isArray(style.width) ? ' · 线宽' : ' · 起点 → 终点';
+  if (layer.options.filter) caption += ' · ' + fmt(layer.count) + ' 条';
+  if (style.scale !== 'linear') caption += style.scale === 'log' ? ' · 对数' : ' · 平方根';
+  if (style.glow) caption += ' · 发光';
+  const toggle = config.layers.length > 1 || !layer.visible;
+  const title = text(toggle ? 'button' : 'span', caption, 'legend-caption');
+  const key = text('div', '', 'key-content');
+  if (toggle) {
+    title.type = 'button';
+    title.setAttribute('aria-pressed', String(layer.visible));
+    title.setAttribute('aria-label', layer.id + ' ' + caption);
+    key.hidden = !layer.visible;
+    title.addEventListener('click', () => {
+      layer.setVisible(!layer.visible);
+      title.setAttribute('aria-pressed', String(layer.visible));
+      key.hidden = !layer.visible;
+      detail.textContent = '';
+    });
+  }
+  box.append(title, key);
+  if (effect === 'flight' && !style.colors) {
+    const categories = text('div', '', 'category-list');
+    for (const [category, color] of layer.categoryColors) {
+      const node = text('div', '', 'legend-item');
+      const swatch = text('span', '', 'swatch');
+      swatch.style.background = color;
+      swatch.style.color = color;
+      node.append(
+        swatch,
+        text('span', categoryName(category)),
+        text('span', fmt(layer.rows.filter((r) => r.category === category).length), 'legend-count')
+      );
+      categories.append(node);
+    }
+    key.append(categories);
+  }
+  if (style.colors) {
+    const bar = text('div', '', 'scale-bar');
+    bar.style.background =
+      style.colors.length === 1 ? style.colors[0] : 'linear-gradient(90deg,' + style.colors.join(',') + ')';
+    key.append(bar);
+  }
+  const ends = text('div', '', 'scale-labels');
+  if (group === 'heat') ends.append(text('span', '低'), text('span', '高'));
+  else if (group === 'flight' && style.colors && !Array.isArray(style.width))
+    ends.append(text('span', '起点'), text('span', '终点'));
+  else if (layer.rows.some((r) => r.value !== null)) {
+    const withUnit = (v) => fmt(v) + (unit ? ' ' + unit : '');
+    ends.append(text('span', withUnit(minValue)), text('span', withUnit(maxValue)));
+  }
+  if (ends.childElementCount) key.append(ends);
+  if (group === 'region' && layer.rows.some((r) => r.value === null)) {
+    const missing = text('span', '', 'missing-key'),
+      square = text('span', '', 'swatch');
+    square.style.background = style.missingColor;
+    missing.append(square, text('span', '数据缺失'));
+    key.append(missing);
+  }
+  legend.append(box);
+}
+
+let instance;
 try {
- const mobile=innerWidth<700;const globe=createGlobe(document.getElementById('globe'),{center:{lat:config.center[0],lng:config.center[1],altitude:config.center[2]+(mobile ? 0.55 : 0)},motion:!reduced});
- const placeGlobe=()=>{globe.width(innerWidth).height(innerHeight).globeOffset(innerWidth<700?[0,-95]:[Math.min(70,innerWidth*.07),-8]);};placeGlobe();
- const layer=createViz(globe,{
-  effect:config.effect,data:input,motion:!reduced,onPick:row=>{detail.textContent=describe(row)},
-  minValue:config.minValue,maxValue:config.maxValue,unit:config.unit
- });
- if(config.effect==='flight'){
-  legend.dataset.kind='flight';
-  for(const [category,color] of layer.categoryColors){const item=document.createElement('div');item.className='legend-item';const swatch=document.createElement('span');swatch.className='swatch';swatch.style.background=color;swatch.style.color=color;item.append(swatch,text('span',categoryName(category)),text('span',fmt(layer.rows.filter(row=>row.category===category).length),'legend-count'));legend.append(item);}
- }else if(config.effect==='choropleth'){
-  const compact=value=>new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1}).format(value)+(config.unit?' '+config.unit:'');
-  scaleLegend(`${config.unit==='人'?'人口总量':'指标值'} · 对数色阶`,GLOBE_POPULATION_COLORS,70,compact(layer.valueRange.min),compact(layer.valueRange.max));
-  const missing=document.createElement('span');missing.className='missing-key';missing.append(text('span','','swatch'),text('span','灰色 · 数据缺失'));legend.append(missing);
- }else scaleLegend(`${config.unit==='M'?'震级':'指标值'} · 柱高与颜色`,GLOBE_SPIKE_COLORS,55,valueWithUnit(config.minValue),valueWithUnit(config.maxValue));
- const transition=()=>reduced?0:600;
- document.getElementById('reset').addEventListener('click',()=>globe.pointOfView({lat:config.center[0],lng:config.center[1],altitude:config.center[2]+(innerWidth<700 ? 0.55 : 0)},transition()));
- for(const [id,factor] of [['zoom-in',.8],['zoom-out',1.25]])document.getElementById(id).addEventListener('click',()=>globe.pointOfView({altitude:Math.max(.65,Math.min(5.5,globe.pointOfView().altitude*factor))},transition()));
- const motion=document.getElementById('motion');
- const syncMotion=()=>{motion.disabled=reduced;motion.textContent=reduced?'减少动态效果':layer.paused?'继续旋转':'暂停旋转';motion.setAttribute('aria-pressed',String(layer.paused));};syncMotion();
- motion.addEventListener('click',()=>{layer.paused?layer.play():layer.pause();syncMotion();});
- const changeMotion=event=>{reduced=event.matches;layer.motion=!reduced;if(reduced)layer.pause();globe.pointsTransitionDuration(reduced?0:650).polygonsTransitionDuration(reduced?0:650);syncMotion();};motionPreference.addEventListener('change',changeMotion);
- const resize=new ResizeObserver(placeGlobe);resize.observe(document.getElementById('globe'));
- const visibility=()=>{if(document.hidden){globe.pauseAnimation()}else{globe.resumeAnimation()}};document.addEventListener('visibilitychange',visibility);
- globe.onGlobeReady(()=>{status.textContent='';document.body.dataset.globeReady='true';});
- window.addEventListener('beforeunload',()=>{resize.disconnect();motionPreference.removeEventListener('change',changeMotion);document.removeEventListener('visibilitychange',visibility);layer.destroy();globe.pauseAnimation();globe.renderer().dispose()},{once:true});
-} catch(error) {status.textContent=`地球加载失败：${error.message}`;console.error(error)}
+  const { layers, center, ...settings } = config;
+  const [three, { default: GlobeCtor }] = await Promise.all([import('three'), import('globe.gl')]);
+  const mobile = () => innerWidth <= 700;
+  const panel = document.querySelector('.panel');
+  let outerRadius = 1;
+  const layout = () => {
+    const small = mobile();
+    const left = small ? 0 : panel.getBoundingClientRect().right + 30;
+    const size = small
+      ? Math.min(innerWidth * 0.89, innerHeight * 0.48)
+      : Math.min(innerWidth - left - 40, innerHeight * 0.86);
+    const shift = small ? [0, -innerHeight * 0.2] : [Math.min(left / 2, innerWidth * 0.22), -8];
+    // Fit both the sphere and its tallest rotating marks. Keep the camera still during the rise.
+    const halfFov = ((instance?.camera().fov ?? 50) * Math.PI) / 360;
+    const distance = (diameter) => Math.hypot(1, innerHeight / (Math.max(1, diameter) * Math.tan(halfFov)));
+    const room = small
+      ? Math.min(innerWidth * 0.92, innerHeight * 0.51)
+      : Math.min(innerWidth - left - 16, innerHeight * 0.94);
+    const fit = Math.max(distance(size), outerRadius * distance(room)) - 1;
+    return { shift, altitude: Math.max(center[2], fit) };
+  };
+  const initial = () => ({ lat: center[0], lng: center[1], altitude: layout().altitude });
+  const host = document.getElementById('globe');
+  if (settings.style === 'atlas-light') document.body.classList.add('light');
+  const reduced = () => !settings.motion || motionPreference.matches;
+  const globe = (instance = createGlobe(host, {
+    ...settings,
+    three,
+    GlobeCtor,
+    center: initial(),
+    motion: !reduced(),
+  }));
+  const ready = new Promise((resolve) => globe.onGlobeReady(resolve));
+  let previousFit = initial().altitude;
+  const resize = new ResizeObserver(() => {
+    const { shift, altitude } = layout();
+    const zoom = globe.pointOfView().altitude / previousFit;
+    globe.width(innerWidth).height(innerHeight).globeOffset(shift);
+    if (Math.abs(previousFit - altitude) > 0.001) globe.pointOfView({ altitude: altitude * zoom }, 0);
+    previousFit = altitude;
+  });
+  resize.observe(host);
+  for (const { dataset, ...options } of layers) {
+    const layer = globe.addLayer({
+      ...options,
+      data: input[dataset],
+      onPick: (row) => {
+        detail.textContent = layer.describe(row);
+      },
+    });
+    const { height, altitude = 0 } = layer.style;
+    if (height != null) {
+      const top = Array.isArray(height) ? Math.max(...height) : height;
+      outerRadius = Math.max(outerRadius, 1 + altitude + top);
+    }
+    layerLegend(layer);
+  }
+  const transition = () => (reduced() ? 0 : 550);
+  document
+    .getElementById('reset')
+    .addEventListener('click', () => globe.pointOfView(initial(), transition()));
+  for (const [id, factor] of [
+    ['zoom-in', 0.8],
+    ['zoom-out', 1.25],
+  ]) {
+    document
+      .getElementById(id)
+      .addEventListener('click', () =>
+        globe.pointOfView(
+          {
+            altitude: Math.max(
+              0.65,
+              Math.min(Math.max(5.5, initial().altitude * 1.6), globe.pointOfView().altitude * factor)
+            ),
+          },
+          transition()
+        )
+      );
+  }
+  const motion = document.getElementById('motion');
+  let paused = false;
+  function updateMotion() {
+    const stopped = paused || reduced();
+    if (stopped) globe.pause({ finishRise: reduced() });
+    else globe.play();
+    motion.disabled = reduced();
+    motion.textContent = reduced() ? '静态模式' : paused ? '继续动画' : '暂停动画';
+    motion.setAttribute('aria-pressed', String(stopped));
+  }
+  updateMotion();
+  motion.addEventListener('click', () => {
+    paused = !paused;
+    updateMotion();
+  });
+  motionPreference.addEventListener('change', updateMotion);
+  const visibility = () => (document.hidden ? globe.pauseAnimation() : globe.resumeAnimation());
+  document.addEventListener('visibilitychange', visibility);
+  window.addEventListener(
+    'beforeunload',
+    () => {
+      resize.disconnect();
+      motionPreference.removeEventListener('change', updateMotion);
+      document.removeEventListener('visibilitychange', visibility);
+      globe.destroy();
+    },
+    { once: true }
+  );
+  await Promise.all([ready, globe.surfaceReady]);
+  status.textContent = '';
+  document.body.dataset.globeReady = 'true';
+} catch (error) {
+  instance?.destroy();
+  status.textContent = '地球加载失败 · ' + error.message;
+  console.error(error);
+}
 </script></body></html>

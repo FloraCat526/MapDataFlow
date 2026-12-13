@@ -22,7 +22,7 @@ MapDataFlow 是用于 **Codex、Claude Code 等 Agent 的地理数据可视化 S
 ## 从数据到地图
 
 - **先理解数据**：识别地理字段、坐标系、指标和空间分布，检查缺失值与异常值。
-- **按问题选择表达**：用气泡比较规模，用热力观察密度，用路线呈现网络，用区域设色或 3D 展示空间差异；全球数据可选择球面飞线、区域设色与指标柱。
+- **按问题选择表达**：用气泡比较规模，用热力观察密度，用路线呈现网络，用区域设色或三维柱高展示空间差异。
 - **保留数据来源**：默认使用你提供的数据。明确要求查找公开数据时，保留来源、许可和原始快照；不擅自算路或地理编码。缺少路径几何时仅展示站点顺序或明确标注的连接示意。
 - **交付可使用的结果**：生成独立 HTML，按任务加入效果切换、搜索、筛选、悬停详情，以及深色／浅色主题。
 - **让背景服务于表达**：地图数据组件可配置矢量、影像或真实地形底图；影像与 DEM 使用你提供或已授权的资源，默认 OpenFreeMap 仍无需 Key。
@@ -40,7 +40,7 @@ MapDataFlow 是用于 **Codex、Claude Code 等 Agent 的地理数据可视化 S
 | 类别 | 代表数据 | 可视化与交互 |
 | --- | --- | --- |
 | 地图数据可视化 | 新加坡发光散点、私人住宅、历史航空飞线、出租车快照；美国公路历史事故、意大利及周边地震事件 | 柔光与颜色叠加、区域设色与 3D、飞线、指标线、呼吸点、分时热力、深色地图 / 卫星图切换 |
-| 地球数据可视化 | 全球航空连接、人口、地震 | 球面飞线、区域设色、球面棱柱 |
+| 地球数据可视化 | 全球航空连接、人口、地震 | 点阵地球飞线、区域设色、热力图与热力柱叠加 |
 | 场景叙事可视化 | 新加坡两日漫游、六章节故事、阿尔卑斯山地飞越 | 日期切换与地点详情；时间轴播放与轨迹展开；真实地形与 24 秒四章节镜头 |
 
 ```bash
@@ -49,7 +49,7 @@ cd MapDataFlow
 npm run examples
 ```
 
-打开 **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)**。需要 Node.js 20+，无需 `npm install`、构建或地图 Key；SDK、字体与底图需要联网。
+打开 **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)**。需要 Node.js 20.10+，无需 `npm install`、构建或地图 Key；SDK、字体与底图需要联网。
 
 端口被占用时运行 `npm run examples -- --port 8001`。也可使用 Python：
 
@@ -57,7 +57,9 @@ npm run examples
 python3 -m http.server 8000 --bind 127.0.0.1 --directory examples
 ```
 
-发光散点、住宅、航空飞线与地震呼吸点使用统一组件接口；公路事故的指标线宽与出租车的快照切换属于页面定制。每个示例的实际调用方式见[示例清单](examples/README.md)。Skill 的完整能力列表见文末，默认示例中心只展示精选作品。地球数据可视化使用独立 Globe.GL WebGL 渲染器，无需地图 Key，但并非 MapLibre 原生图层；[组件说明](references/globe-components.md)列出字段、语义与限制。
+发光散点、住宅、航空飞线与地震呼吸点使用统一组件接口；公路事故的指标线宽与出租车的快照切换属于页面定制。每个示例的实际调用方式见[示例清单](examples/README.md)。Skill 的完整能力列表见文末，默认示例中心只展示精选作品。
+
+**[地球组件](references/globe-components.md)** 提供点阵、深色图集、浅色图集、暗色卫星和日间卫星 5 种球面风格。可叠加 **9 种数据图层**，支持散点图、气泡图、呼吸点、飞线图、热力柱、热力图、三维起伏热力图、蜂窝热力柱和区域设色。渲染使用 Globe.GL 和 Three.js，无需地图 Key。
 
 [示例运行与重建](examples/README.md) · [数据来源与统计口径](examples/SOURCES.md)
 
@@ -69,7 +71,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory examples
 
 ### 1. 安装到你的 Agent
 
-需要 Node.js 20+。选择对应的技能目录：
+需要 Node.js 20.10+。选择对应的技能目录：
 
 MapDataFlow 沿用已发布的 npm 包名 `@floracat/geo-data-viz` 和 Skill 标识 `geo-data-viz`。源码中的 HTML 生成统一使用 `scripts/build_visual_html.py`，JavaScript 直接从 [map、globe、scene 三类入口](references/architecture.md)导入。
 
@@ -143,7 +145,7 @@ Claude Code 可通过 `/geo-data-viz` 调用；其他 Agent 按宿主的 Skill �
 生成可播放的 HTML；再生成 Remotion 工程并导出 30 FPS 的 MP4。
 ```
 
-已有 `scene.json` 可以继续生成 HTML 和视频。需要按真实时间播放轨迹、回放事件或定制图表与字幕时，可用[原生 Remotion 模板](references/remotion-narratives.md)；模板默认使用 MapLibre，保留 GeoJSON 中的时间和指标字段。普通 HTML 无需 Remotion；实际导出另需 Node.js 20+、依赖和支持 WebGL 的 Chromium。详见[视频输出](references/video-export.md)。
+已有 `scene.json` 可以继续生成 HTML 和视频。需要按真实时间播放轨迹、回放事件或定制图表与字幕时，可用[原生 Remotion 模板](references/remotion-narratives.md)；模板默认使用 MapLibre，保留 GeoJSON 中的时间和指标字段。普通 HTML 无需 Remotion；实际导出另需 Node.js 20.10+、依赖和支持 WebGL 的 Chromium。详见[视频输出](references/video-export.md)。
 
 ### 3. 打开生成结果
 
@@ -245,7 +247,7 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 
 | | |
 | --- | --- |
-| **[全球航空连接](examples/maps/globe-flights.html)**<br>![球面航空飞线](examples/assets/thumbnails/globe-flights.jpg) | **[球面棱柱](examples/maps/globe-earthquakes.html)**<br>![球面地震指标柱](examples/assets/thumbnails/globe-earthquakes.jpg) |
+| **[全球航空连接](examples/maps/globe-flights.html)**<br>![球面航空飞线](examples/assets/thumbnails/globe-flights.jpg) | **[球面地震热力](examples/maps/globe-earthquakes.html)**<br>![地震热力图与震级热力柱](examples/assets/thumbnails/globe-earthquakes.jpg) |
 | **[新加坡两日漫游](examples/maps/travel-itinerary.html)**<br>![新加坡旅游规划](examples/assets/thumbnails/travel-itinerary.jpg) | **[阿尔卑斯山地飞越](examples/maps/mountain-flyover.html)**<br>![阿尔卑斯山地飞越](examples/assets/thumbnails/mountain-flyover.jpg) |
 
 </details>
@@ -273,12 +275,12 @@ python3 "$HOME/.agents/skills/geo-data-viz/scripts/profile_geo.py" \
 
 ### 组件入口
 
-[组件总目录](src/index.mjs) 按类别导出 **19 个可复用组件**。示例中心从中选取部分能力组成 12 个作品，单个作品可以使用多个组件。
+[组件总目录](src/index.mjs) 按类别导出 **25 个可复用组件**。示例中心从中选取部分能力组成 12 个作品，单个作品可以使用多个组件。
 
 | 类别 | 组件数 | JavaScript 入口 | `domain` | `effect` 示例 |
 | --- | ---: | --- | --- | --- |
 | 地图数据可视化 | 13 | [map/index.mjs](src/map/index.mjs) | `map` | `points`、`heatmap`、`flight` |
-| 地球数据可视化 | 3 | [globe/index.mjs](src/globe/index.mjs) | `globe` | `flight`、`choropleth`、`spikes` |
+| 地球数据可视化 | 9 | [globe/index.mjs](src/globe/index.mjs) | `globe` | `points`、`flight`、`hexagon`、`heat-surface` |
 | 场景叙事可视化 | 3 | [scene/index.mjs](src/scene/index.mjs) | `scene` | `itinerary`、`story`、`narrative` |
 
 三个类别都导出 `COMPONENTS` 和 `createViz(target, {effect, data})`。生成 HTML 时，使用同一个命令，在 `--spec` 指定的 JSON 文件中选择类别和效果。例如，在仓库根目录用示例数据生成球面航线图。
@@ -309,7 +311,7 @@ python3 scripts/build_visual_html.py examples/data/flights.json \
 
 ### 回归测试
 
-在源码目录使用 Node.js 20+ 和 Python 3.10+ 运行回归测试。
+在源码目录使用 Node.js 20.10+ 和 Python 3.10+ 运行回归测试。
 
 ```bash
 npm ci

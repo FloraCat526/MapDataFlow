@@ -153,10 +153,10 @@
     bottom: 48px;
     left: 12px;
     padding: 12px;
-    max-height: 38dvh;
+    max-height: min(43dvh, 338px);
+    width: calc(100vw - 24px);
   }
   :root[data-demo-kind="globe"] .number { font-size: 25px; margin-top: 8px; }
-  :root[data-demo-kind="globe"] .panel { max-height: min(52dvh, 300px); }
   :root[data-demo-kind="globe"] .panel h1 { font-size: 18px; }
   :root[data-demo-kind="story"] .story {
     top: 12px;

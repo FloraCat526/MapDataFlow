@@ -1,0 +1,50 @@
+{
+  "surfaces": ["dots", "atlas-dark", "atlas-light", "satellite-dark", "satellite-day"],
+  "surface": {
+    "backgroundColor": "color", "landColor": "color", "oceanColor": "color",
+    "dotRadius": [0.15, 2], "dotSpacing": [0.7, 5], "dotOpacity": [0, 1],
+    "atmosphere": "boolean", "atmosphereColor": "color", "atmosphereAltitude": [0, 0.5],
+    "ambientLight": [0, 5], "directionalLight": [0, 5], "bumpScale": [0, 8],
+    "rimColor": "color", "rimIntensity": [0, 2], "rimPower": [1, 24],
+    "graticules": "boolean"
+  },
+  "groups": {
+    "points": "point", "bubble": "point", "pulse": "point", "flight": "flight", "column": "column",
+    "heatmap": "heat", "heat-surface": "heat", "hexagon": "hexagon", "choropleth": "region"
+  },
+  "riseEffects": ["column", "heat-surface", "hexagon"],
+  "common": {"color": "color", "opacity": [0, 1], "colors": "palette", "pickable": "boolean"},
+  "metric": {"scale": ["linear", "sqrt", "log"]},
+  "glow": {
+    "glow": "boolean", "glowColor": "color", "glowRadius": [0, 96], "glowIntensity": [0, 4],
+    "falloff": [0.2, 8], "blend": ["normal", "additive"]
+  },
+  "point": {
+    "radius": ["range", 0.1, 96], "intensity": ["range", 0, 2], "altitude": [0, 2],
+    "strokeColor": "color", "strokeWidth": [0, 16], "pulse": "boolean",
+    "breathIntensity": [0, 1], "duration": [100, 120000], "rings": ["integer", 1, 6], "pulseRadius": [1, 96]
+  },
+  "flight": {
+    "width": ["range", 0.05, 48], "altitude": [0, 3], "arcScale": [0, 3],
+    "trail": "boolean", "trailLength": [0.01, 1], "trailColor": "color", "trailWidth": [0.1, 6],
+    "duration": [100, 120000], "endpoints": "boolean", "endpointRadius": [0.1, 64], "originRadius": [0.1, 64],
+    "originColor": "color", "lineOpacity": [0, 1], "trailGlow": [0, 32]
+  },
+  "rise": {"riseDuration": [0, 120000], "riseDelay": [0, 120000]},
+  "column": {
+    "radius": ["range", 0.001, 8], "height": ["range", 0, 3], "tipRadius": [0, 24],
+    "altitude": [0, 2], "sides": ["integer", 3, 64]
+  },
+  "hexagon": {
+    "resolution": ["integer", 0, 15], "aggregation": ["count", "sum", "mean", "min", "max"],
+    "gap": [0, 0.95], "height": ["range", 0, 3], "strokeColor": "color", "sideColor": "color"
+  },
+  "region": {
+    "missingColor": "color", "height": ["range", 0, 3], "strokeColor": "color", "sideColor": "color"
+  },
+  "heat": {"bandwidth": [1.5, 45], "intensity": [0.01, 20], "altitude": [0, 1]},
+  "heat-surface": {
+    "bandwidth": [0.9, 45], "height": [0.001, 2], "heightScale": ["linear", "sqrt", "log"],
+    "sharpness": [1, 6], "threshold": [0, 0.95]
+  }
+}

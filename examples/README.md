@@ -24,7 +24,7 @@ npm run examples -- --port 8001
 python3 -m http.server 8000 --bind 127.0.0.1 --directory examples
 ```
 
-SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL 和地球纹理。地图空白时先检查网络及页面错误提示，无需申请地图 Key。GitHub 的文件浏览页不会执行 HTML，需下载运行。示例服务器仅监听本机并只提供 examples 目录；不是生产托管服务。
+SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL、Three.js 和所选纹理。地图空白时先检查网络及页面错误提示，无需申请地图 Key。GitHub 的文件浏览页不会执行 HTML，需下载运行。示例服务器仅监听本机并只提供 examples 目录；不是生产托管服务。
 
 ## 地图数据可视化
 
@@ -43,9 +43,9 @@ SDK、字体和底图瓦片仍需联网；地球示例另从 CDN 加载 Globe.GL
 
 | 示例 | 数据 | 主要交互 |
 | --- | --- | --- |
-| [球面航空连接](maps/globe-flights.html) | 125 条历史航线 | 球面弧线、洲别颜色、端点拾取 |
+| [球面航空连接](maps/globe-flights.html) | 125 条历史航线 | 点阵球面、洲别颜色、弧线流光、发光端点 |
 | [球面全球人口](maps/globe-countries.html) | 177 个国家或地区，169 个有数值 | 2024 年人口总量对数色阶、缺失区分 |
-| [球面棱柱](maps/globe-earthquakes.html) | 591 次 M 4.5+ 事件 | 震级柱、位置拾取 |
+| [球面地震热力](maps/globe-earthquakes.html) | 591 次 M 4.5+ 事件 | 热力图展示事件密度，热力柱标出 9 次 M ≥ 6 的地震。两层可独立开关 |
 
 ## 场景叙事可视化
 

@@ -22,6 +22,8 @@
     "references/**/*.md",
     "src/**/*.mjs",
     "src/providers/capabilities.json",
+    "src/globe/options.json",
+    "src/globe/land.json",
     "templates/html/**/*.html",
     "templates/video/geojson/gitignore.txt",
     "templates/video/geojson/remotion.config.ts",
@@ -38,7 +40,7 @@
     "templates/video/shared/tsconfig.json"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=20.10.0"
   },
   "scripts": {
     "examples": "node examples/serve.mjs",
@@ -48,8 +50,10 @@
     "test:node": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
+    "h3-js": "4.3.0",
     "maplibre-gl": "5.24.0",
-    "playwright": "1.62.1"
+    "playwright": "1.62.1",
+    "three": "0.185.0"
   },
   "repository": {
     "type": "git",
