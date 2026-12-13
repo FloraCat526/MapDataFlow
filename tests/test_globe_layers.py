@@ -73,6 +73,41 @@ class GlobeLayersTests(unittest.TestCase):
                 self.assertIn(label, html)
                 self.assertEqual('h3-js.umd.js' in html, effect == 'hexagon')
 
+    def test_place_labels_are_view_settings_independent_of_layers(self):
+        provider = CATALOG['globe']['providers']['globe.gl']
+        self.assertEqual(provider['labels']['modes'], RULES['labels']['mode'])
+        self.assertEqual(provider['labels']['languages'], RULES['labels']['language'])
+        self.render(effect='points')
+        data = self.read('data')
+        self.assertNotIn('labels', self.read('config'))
+        for mode in provider['labels']['modes']:
+            with self.subTest(mode=mode):
+                labels = {
+                    'mode': mode,
+                    'language': 'en',
+                    'cities': ['北京', 'Tokyo'],
+                    'countries': ['中国', 'Japan'],
+                    'highlight': '北京',
+                    'fontSize': 15,
+                    'maxCount': 12,
+                    'color': '#eeffff',
+                    'highlightColor': '#fff099',
+                }
+                self.render(
+                    layers=[{'effect': 'points'}],
+                    style='atlas-stars',
+                    surface={'stars': False},
+                    fieldOfView=5,
+                    labels=labels,
+                )
+                config = self.read('config')
+                self.assertEqual(config['labels'], labels)
+                self.assertEqual(config['fieldOfView'], 5)
+                self.assertEqual(config['surface'], {'stars': False})
+                self.assertEqual(len(config['layers']), 1)
+                self.assertEqual(self.read('data'), data)
+                self.assertIn('id="place-mode"', self.out.read_text())
+
     def test_glow_is_a_marker_style_and_globe_data_is_display_only(self):
         style = {
             'radius': [0.5, 2.5],
@@ -201,6 +236,18 @@ class GlobeLayersTests(unittest.TestCase):
         point = {'effect': 'points'}
         cases = [
             {**point, 'style': 'unknown'},
+            {**point, 'surface': {'stars': 'true'}},
+            {**point, 'labels': None},
+            {**point, 'labels': {'mode': 'all'}},
+            {**point, 'labels': {'language': 'xx'}},
+            {**point, 'labels': {'fontSize': 0}},
+            {**point, 'labels': {'maxCount': True}},
+            {**point, 'labels': {'cities': ['中国']}},
+            {**point, 'labels': {'countries': ['北京']}},
+            {**point, 'labels': {'highlight': 'unknown'}},
+            {**point, 'layerStyle': {'labels': {'mode': 'both'}}},
+            {**point, 'fieldOfView': 4},
+            {**point, 'fieldOfView': 86},
             {**point, 'surface': {'dotSpacing': -1}},
             {**point, 'layerStyle': {'glow': 1}},
             {**point, 'layerStyle': {'radius': [0, 3]}},

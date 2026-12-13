@@ -77,7 +77,7 @@ python3 scripts/build_visual_html.py DATA --spec REQUEST.json --out OUTPUT.html
 
 ### 2. 地球数据可视化
 
-`globe.createGlobe(host, options)` 创建球体并注入 Globe.GL、Three.js 和可选的 H3。`surface.mjs` 管理五种球面及纹理，`components.mjs` 提供九种图层。`motion.mjs` 管理循环动效和首次抬升。`globe.createViz(instance, spec)` 与 `instance.addLayer(spec)` 共用工厂。`runtime.mjs` 按图层 ID 合并同一实例的原生数据与自定义对象，独立处理显隐、更新、拾取与销毁。Python 生成器与 JS 组件共用[参数规则](../src/globe/options.json)。[地球组件](globe-components.md)列出配置、输入和生命周期。
+`globe.createGlobe(host, options)` 创建球体并注入 Globe.GL、Three.js 和可选的 H3。`surface.mjs` 管理六种球面及纹理，`labels.mjs` 负责国家和城市标注的筛选、投影、避让与绘制。`components.mjs` 提供九种数据图层。`motion.mjs` 管理循环动效和首次抬升。`globe.createViz(instance, spec)` 与 `instance.addLayer(spec)` 共用工厂。`runtime.mjs` 按图层 ID 合并同一实例的原生数据与自定义对象，独立处理显隐、更新、拾取与销毁。Python 生成器与 JS 组件共用[参数规则](../src/globe/options.json)。[地球组件](globe-components.md)列出配置、输入和生命周期。
 
 ### 3. 场景叙事可视化
 

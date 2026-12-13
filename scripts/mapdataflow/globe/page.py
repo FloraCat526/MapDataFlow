@@ -22,6 +22,7 @@ OPTION_NAMES = {
     'autoRotate': 'auto_rotate',
     'rotationSpeed': 'rotation_speed',
     'pixelRatio': 'pixel_ratio',
+    'fieldOfView': 'field_of_view',
 }
 
 
@@ -37,8 +38,9 @@ def build_from_spec(data_path, spec, out, *, provider, token_env, config_path, o
         if set(spec).intersection((set(LAYER_KEYS) - {'style', 'motion'}) | {'layerStyle'}):
             raise ValueError('Put layer settings inside layers when combining globe effects')
         effect = spec['layers'][0].get('effect')
-    if 'surface' in spec and not isinstance(spec['surface'], dict):
-        raise ValueError('Expected a surface object')
+    for field in ('surface', 'labels'):
+        if field in spec and not isinstance(spec[field], dict):
+            raise ValueError(f'Expected a {field} object')
     selected = resolve_keyless(
         'globe',
         effect,
@@ -60,6 +62,7 @@ def build_from_spec(data_path, spec, out, *, provider, token_env, config_path, o
         'center',
         'style',
         'surface',
+        'labels',
         'motion',
         'layers',
         *OPTION_NAMES,
@@ -158,10 +161,12 @@ def build(
     overwrite=False,
     style='dots',
     surface=None,
+    labels=None,
     auto_rotate=True,
     rotation_speed=0.16,
     motion=True,
     pixel_ratio=1.75,
+    field_of_view=50,
     layers=None,
     layer_style=None,
     weight=None,
@@ -208,7 +213,10 @@ def build(
         'rotationSpeed': rotation_speed,
         'motion': motion,
         'pixelRatio': pixel_ratio,
+        'fieldOfView': field_of_view,
     }
+    if labels is not None:
+        config['labels'] = labels
     validate_view(config)
     specs = []
     datasets = []

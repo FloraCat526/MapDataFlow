@@ -2,12 +2,14 @@ import globeRules from './options.json' with { type: 'json' };
 
 export const GLOBE_VERSION = '2.46.2';
 export const GLOBE_STYLES = Object.freeze([...globeRules.surfaces]);
+export const globeViewRules = globeRules.view;
+export const globeLabelRules = globeRules.labels;
 export const globeGroup = (effect) =>
   Object.hasOwn(globeRules.groups, effect) ? globeRules.groups[effect] : null;
 const globeHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const within = (v, lo, hi) => Number.isFinite(v) && lo <= v && v <= hi;
 
-function acceptsGlobeOption(rule, value) {
+export function acceptsGlobeOption(rule, value) {
   if (rule === 'color') return globeHex(value);
   if (rule === 'boolean') return typeof value === 'boolean';
   if (rule === 'palette')

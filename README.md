@@ -59,7 +59,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory examples
 
 发光散点、住宅、航空飞线与地震呼吸点使用统一组件接口；公路事故的指标线宽与出租车的快照切换属于页面定制。每个示例的实际调用方式见[示例清单](examples/README.md)。Skill 的完整能力列表见文末，默认示例中心只展示精选作品。
 
-**[地球组件](references/globe-components.md)** 提供点阵、深色图集、浅色图集、暗色卫星和日间卫星 5 种球面风格。可叠加 **9 种数据图层**，支持散点图、气泡图、呼吸点、飞线图、热力柱、热力图、三维起伏热力图、蜂窝热力柱和区域设色。渲染使用 Globe.GL 和 Three.js，无需地图 Key。
+**[地球组件](references/globe-components.md)** 提供点阵、深色图集、浅色图集、星空浮雕、暗色卫星和日间卫星 6 种球面风格。`labels.mode` 可选择显示主要国家、城市或两者，支持中英文、指定名单和高亮。可叠加 **9 种数据图层**，支持散点图、气泡图、呼吸点、飞线图、热力柱、热力图、三维起伏热力图、蜂窝热力柱和区域设色。渲染使用 Globe.GL 和 Three.js，无需地图 Key。
 
 [示例运行与重建](examples/README.md) · [数据来源与统计口径](examples/SOURCES.md)
 

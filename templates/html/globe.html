@@ -43,6 +43,14 @@ body.light{background:#fcf9f4}.light .veil{background:none}
 .light :is(.eyebrow,.description,.number,.measure,.legend-caption,.scale-labels,.missing-key,.note,.detail,.legend-count){color:#284668}
 .light .actions button{color:#214570;background:#e4efff;border-color:#bacee5}
 #status:empty{display:none}
+.place-mode{position:fixed;bottom:14px;left:clamp(18px,3.4vw,58px);display:flex;align-items:center;gap:8px;padding:0 10px;height:34px;background:#122035e8;border:1px solid #8db6d14d;border-radius:10px;color:#a6bfd5;font-size:12px;backdrop-filter:blur(12px)}
+.place-mode select{background:transparent;cursor:pointer;color:#f1f7fc;border:0;font:inherit;min-height:30px}
+.place-mode select:focus-visible{outline:2px solid #90d9ec}
+.place-mode option{background:#122035}
+.light .place-mode{background:#ffffffed;color:#435976;border-color:#c4d3e5}
+.light .place-mode select{color:#173352;color-scheme:light}
+.light .place-mode option{background:white}
+@media(max-width:700px){.place-mode{left:18px;bottom:12px}}
 .panel{max-height:calc(100dvh - 80px);overflow:auto}
 @media(max-width:700px){
   .panel{max-height:43dvh}
@@ -62,7 +70,7 @@ body.light{background:#fcf9f4}.light .veil{background:none}
   .panel .legend{margin-top:8px}
 }
 </style>__H3__<script type="importmap">__IMPORTS__</script></head><body><div id="globe" role="img" aria-label="交互式地球可视化"></div><div class="veil"></div>
-<section class="panel" aria-label="地球数据说明"><div class="eyebrow">MapDataFlow · GLOBE</div><h1>__TITLE__</h1><p class="description">__DESCRIPTION__</p><strong class="number">__COUNT__</strong><span class="measure">__COUNT_LABEL__</span><div class="legend" id="legend" aria-label="数据图例"></div>__NOTE__<div class="actions"><button id="reset" type="button">回到主视角</button><button id="motion" type="button" aria-pressed="false">暂停旋转</button></div><div class="detail" id="detail" role="status"></div><div id="status" role="status">正在加载地球…</div></section><div class="globe-controls" role="group" aria-label="缩放地球"><button id="zoom-in" type="button" aria-label="放大地球" title="放大">+</button><button id="zoom-out" type="button" aria-label="缩小地球" title="缩小">−</button></div><p class="interaction-hint">拖动旋转 · 滚轮缩放 · 点击数据查看详情</p><details class="credit"><summary aria-label="数据来源">!</summary><div class="credit-body">__CREDIT__</div></details>
+<section class="panel" aria-label="地球数据说明"><div class="eyebrow">MapDataFlow · GLOBE</div><h1>__TITLE__</h1><p class="description">__DESCRIPTION__</p><strong class="number">__COUNT__</strong><span class="measure">__COUNT_LABEL__</span><div class="legend" id="legend" aria-label="数据图例"></div>__NOTE__<div class="actions"><button id="reset" type="button">回到主视角</button><button id="motion" type="button" aria-pressed="false">暂停旋转</button></div><div class="detail" id="detail" role="status"></div><div id="status" role="status">正在加载地球…</div></section><div class="globe-controls" role="group" aria-label="缩放地球"><button id="zoom-in" type="button" aria-label="放大地球" title="放大">+</button><button id="zoom-out" type="button" aria-label="缩小地球" title="缩小">−</button></div><p class="interaction-hint">拖动旋转 · 滚轮缩放 · 点击数据查看详情</p><label class="place-mode">地名<select id="place-mode" aria-label="地名显示"><option value="none">关闭</option><option value="countries">国家</option><option value="cities">城市</option><option value="both">国家和城市</option></select></label><details class="credit"><summary aria-label="数据来源">!</summary><div class="credit-body">__CREDIT__</div></details>
 <script id="globe-data" type="application/json">__DATA__</script><script id="globe-config" type="application/json">__CONFIG__</script><script type="module">
 __COMPONENT__
 const input = JSON.parse(document.getElementById('globe-data').textContent);
@@ -180,7 +188,7 @@ try {
       ? [0, (stageHeight - innerHeight) / 2]
       : [Math.min(left / 2, innerWidth * 0.22), -8];
     // Fit both the sphere and its tallest rotating marks. Keep the camera still during the rise.
-    const halfFov = ((instance?.camera().fov ?? 50) * Math.PI) / 360;
+    const halfFov = ((instance?.camera().fov ?? settings.fieldOfView) * Math.PI) / 360;
     const scale = (span) => innerHeight / (Math.max(1, span) * Math.tan(halfFov));
     const width = small ? innerWidth * 0.92 : innerWidth - left - 16;
     const height = small ? Math.min(innerHeight * 0.51, stageHeight - 24) : innerHeight * 0.94;
@@ -205,6 +213,9 @@ try {
     center: initial(),
     motion: !reduced(),
   }));
+  const placeMode = document.getElementById('place-mode');
+  placeMode.value = globe.getLabels().mode;
+  placeMode.addEventListener('change', () => globe.setLabels({ mode: placeMode.value }));
   const ready = new Promise((resolve) => globe.onGlobeReady(resolve));
   let previousFit = initial().altitude;
   const resize = new ResizeObserver(() => {

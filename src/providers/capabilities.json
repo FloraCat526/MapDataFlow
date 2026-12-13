@@ -41,7 +41,8 @@
     "default": "globe.gl",
     "providers": {
       "globe.gl": {
-        "styles": ["dots", "atlas-dark", "atlas-light", "satellite-dark", "satellite-day"],
+        "styles": ["dots", "atlas-dark", "atlas-light", "atlas-stars", "satellite-dark", "satellite-day"],
+        "labels": {"modes": ["none", "countries", "cities", "both"], "languages": ["zh", "en"]},
         "effects": ["points", "bubble", "pulse", "flight", "column", "heatmap", "heat-surface", "hexagon", "choropleth"],
         "effectLabels": {
           "points": "散点图", "bubble": "气泡图", "pulse": "呼吸点", "flight": "飞线图", "column": "热力柱",

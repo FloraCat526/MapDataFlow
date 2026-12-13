@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Expose nine globe layers on five globe styles. Use `effectLabels` in the globe provider catalog for display names. Counts, sums, means and extrema in H3 cells use `hexagon` (蜂窝热力柱).
+- Add the `atlas-stars` relief style and optional Chinese and English place names. Use `labels` to select countries, cities or both, and `setLabels` to change them without rebuilding data layers.
+- Expose nine globe layers on six globe styles. Use `effectLabels` in the globe provider catalog for display names. Counts, sums, means and extrema in H3 cells use `hexagon` (蜂窝热力柱).
 - Use `column` with an explicit `valueField` for narrow event markers. Configure peaks on `heat-surface` with `threshold`, `heightScale` and `sharpness`. See the [globe guide](references/globe-components.md).
 - Animate bubbles and pulse points continuously. Columns, raised heat surfaces and H3 columns rise once and honor pause, resume and reduced motion in generated pages.
 

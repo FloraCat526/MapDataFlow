@@ -1,12 +1,19 @@
 {
-  "surfaces": ["dots", "atlas-dark", "atlas-light", "satellite-dark", "satellite-day"],
+  "surfaces": ["dots", "atlas-dark", "atlas-light", "atlas-stars", "satellite-dark", "satellite-day"],
   "surface": {
     "backgroundColor": "color", "landColor": "color", "oceanColor": "color",
     "dotRadius": [0.15, 2], "dotSpacing": [0.7, 5], "dotOpacity": [0, 1],
     "atmosphere": "boolean", "atmosphereColor": "color", "atmosphereAltitude": [0, 0.5],
     "ambientLight": [0, 5], "directionalLight": [0, 5], "bumpScale": [0, 8],
     "rimColor": "color", "rimIntensity": [0, 2], "rimPower": [1, 24],
-    "graticules": "boolean"
+    "graticules": "boolean", "stars": "boolean"
+  },
+  "view": {"fieldOfView": [5, 85]},
+  "labels": {
+    "mode": ["none", "countries", "cities", "both"],
+    "language": ["zh", "en"], "maxCount": ["integer", 1, 64], "fontSize": ["integer", 9, 28],
+    "color": "color", "highlightColor": "color",
+    "highlight": "place", "cities": "cities", "countries": "countries"
   },
   "groups": {
     "points": "point", "bubble": "point", "pulse": "point", "flight": "flight", "column": "column",

@@ -12,7 +12,7 @@ description: Analyze geographic CSV, Excel, JSON, or GeoJSON and generate runnab
 | 类别 | 当前可复用能力 |
 | --- | --- |
 | 地图数据可视化 | 散点、分类点、数值着色点、气泡、点聚合、热力、线、区域设色、3D 拉伸，以及飞线、呼吸点、雷达扫描、平面／3D 蜂窝；可配置矢量、影像或地形底图 |
-| 地球数据可视化 | 点阵、图集与卫星球面，可叠加散点图、气泡图、呼吸点、飞线图、热力柱、热力图、三维起伏热力图、蜂窝热力柱和区域设色 |
+| 地球数据可视化 | 点阵、图集、星空浮雕与卫星球面，可选国家和城市名，可叠加散点图、气泡图、呼吸点、飞线图、热力柱、热力图、三维起伏热力图、蜂窝热力柱和区域设色 |
 | 场景叙事可视化 | 旅游规划、故事时间轴、场景镜头叙事；章节、镜头、路线揭示、地点讲解、图片、字幕与已有旁白；可选静态地图、MapTiler、Cesium 或 Remotion 视频输出 |
 
 默认使用用户提供的数据。用户明确要求自行找数据时，可在授权范围内检索并保存公开源数据，同时保留来源、获取时间、许可、筛选口径与原始快照。地图 SDK/底图加载不等于业务数据获取；不擅自调用算路、地理编码或补造缺失轨迹。缺少坐标、路径或区域边界时，先完成现有数据支持的部分。
@@ -73,7 +73,9 @@ python3 "SKILL_DIR/scripts/profile_geo.py" "locations.csv" --out-dir "WORK/profi
 | 历史事件与故事时间轴 | `scene` | `story` | 用 `scripts/prepare_story.py` 将有序事件整理成[故事数据](references/story-timeline.md) |
 | 镜头、路线和媒体同步 | `scene` | `narrative` | 使用已有镜头计划，或用 `scripts/prepare_scene.py` 转换行程或故事。用 `scripts/validate_scene.py` 核对[镜头计划](references/scene-narrative.md) |
 
-球面配置用 `style` 选择 `dots`、`atlas-dark`、`atlas-light`、`satellite-dark` 或 `satellite-day`。单层用 `effect` 和 `layerStyle`，多层用 `layers` 数组及各自的 `style`。夜光点使用 `points` 加 `glow: true`，并标明亮度的实际数据来源。已知起终点才生成飞线，只有流量字段可用于映射线宽。
+球面配置用 `style` 选择 `dots`、`atlas-dark`、`atlas-light`、`atlas-stars`、`satellite-dark` 或 `satellite-day`。单层用 `effect` 和 `layerStyle`，多层用 `layers` 数组及各自的 `style`。夜光点使用 `points` 加 `glow: true`，并标明亮度的实际数据来源。已知起终点才生成飞线，只有流量字段可用于映射线宽。
+
+用户要求标注国家或城市时，使用顶层 `labels`，可选 `mode: "countries"`、`"cities"`、`"both"`，默认 `"none"`。需要指定名称时先核对[内置地名](src/globe/places.json)，用 `cities`、`countries` 名单筛选，`highlight` 高亮一个地名。地名不计入数据层。灰青地形配星空、经纬网使用 `style: "atlas-stars"`，远距视角可设 `fieldOfView: 5`。[地球组件](references/globe-components.md)提供完整示例。
 
 地球气泡图 `bubble` 和呼吸点 `pulse` 默认循环，用 `duration` 和 `breathIntensity` 调节周期和强度。热力柱 `column`、三维起伏热力图 `heat-surface` 和蜂窝热力柱 `hexagon` 首次展示时抬升一次，支持 `riseDuration` 和 `riseDelay`。固定视角保留动效用 `autoRotate: false`，静态展示用 `motion: false`。
 

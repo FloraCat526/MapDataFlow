@@ -116,9 +116,12 @@ test(
       const flights = await buildPage(join(examples, 'flights.json'), globe, {
         domain: 'globe',
         effect: 'flight',
+        style: 'atlas-stars',
+        labels: { mode: 'cities', cities: ['新加坡', '北京'], highlight: '新加坡' },
         title: 'Routes',
       });
       assert.equal(flights.provider, 'globe.gl');
+      assert.equal(flights.style, 'atlas-stars');
       assert.ok(flights.count > 0);
       const html = await readFile(globe, 'utf8');
       const module = html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];

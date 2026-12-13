@@ -66,6 +66,14 @@ body.light{background:#fcf9f4}.light .veil{background:none}
 .light :is(.eyebrow,.description,.number,.measure,.legend-caption,.scale-labels,.missing-key,.note,.detail,.legend-count){color:#284668}
 .light .actions button{color:#214570;background:#e4efff;border-color:#bacee5}
 #status:empty{display:none}
+.place-mode{position:fixed;bottom:14px;left:clamp(18px,3.4vw,58px);display:flex;align-items:center;gap:8px;padding:0 10px;height:34px;background:#122035e8;border:1px solid #8db6d14d;border-radius:10px;color:#a6bfd5;font-size:12px;backdrop-filter:blur(12px)}
+.place-mode select{background:transparent;cursor:pointer;color:#f1f7fc;border:0;font:inherit;min-height:30px}
+.place-mode select:focus-visible{outline:2px solid #90d9ec}
+.place-mode option{background:#122035}
+.light .place-mode{background:#ffffffed;color:#435976;border-color:#c4d3e5}
+.light .place-mode select{color:#173352;color-scheme:light}
+.light .place-mode option{background:white}
+@media(max-width:700px){.place-mode{left:18px;bottom:12px}}
 .panel{max-height:calc(100dvh - 80px);overflow:auto}
 @media(max-width:700px){
   .panel{max-height:43dvh}
@@ -85,8 +93,8 @@ body.light{background:#fcf9f4}.light .veil{background:none}
   .panel .legend{margin-top:8px}
 }
 </style><script type="importmap">{"imports":{"globe.gl":"https://esm.sh/globe.gl@2.46.2?bundle\u0026external=three\u0026target=es2022","three":"https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.min.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.webgpu.min.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.tsl.min.js","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/"}}</script><link rel="stylesheet" href="../css/demo-panels.css"></head><body><div id="globe" role="img" aria-label="交互式地球可视化"></div><div class="veil"></div>
-<section class="panel" aria-label="地球数据说明"><div class="eyebrow">MapDataFlow · GLOBE</div><h1>全球航空连接</h1><p class="description">从新加坡出发的历史航线，按目的地洲着色。</p><strong class="number">125</strong><span class="measure">条历史连接</span><div class="legend" id="legend" aria-label="数据图例"></div><div class="rule"></div><p class="note">弧线表示机场连接关系，飞行高度与动效均为视觉示意。</p><div class="actions"><button id="reset" type="button">回到主视角</button><button id="motion" type="button" aria-pressed="false">暂停旋转</button></div><div class="detail" id="detail" role="status"></div><div id="status" role="status">正在加载地球…</div></section><div class="globe-controls" role="group" aria-label="缩放地球"><button id="zoom-in" type="button" aria-label="放大地球" title="放大">+</button><button id="zoom-out" type="button" aria-label="缩小地球" title="缩小">−</button></div><p class="interaction-hint">拖动旋转 · 滚轮缩放 · 点击数据查看详情</p><details class="credit"><summary aria-label="数据来源">!</summary><div class="credit-body"><a href="https://openflights.org/data.php" target="_blank" rel="noopener noreferrer">OpenFlights · 2014</a></div></details>
-<script id="globe-data" type="application/json">[[{"id":"ADL","source":[103.994003,1.35019],"value":null,"target":[138.531006,-34.945],"label":"Adelaide International Airport","category":"Oceania"},{"id":"AKL","source":[103.994003,1.35019],"value":null,"target":[174.792007446,-37.008098602299995],"label":"Auckland International Airport","category":"Oceania"},{"id":"AMD","source":[103.994003,1.35019],"value":null,"target":[72.63469696039999,23.0771999359],"label":"Sardar Vallabhbhai Patel International Airport","category":"Asia"},{"id":"AMS","source":[103.994003,1.35019],"value":null,"target":[4.76389,52.308601],"label":"Amsterdam Airport Schiphol","category":"Europe"},{"id":"AUH","source":[103.994003,1.35019],"value":null,"target":[54.651100158691406,24.433000564575195],"label":"Abu Dhabi International Airport","category":"Asia"},{"id":"BCN","source":[103.994003,1.35019],"value":null,"target":[2.07846,41.2971],"label":"Barcelona International Airport","category":"Europe"},{"id":"BDO","source":[103.994003,1.35019],"value":null,"target":[107.57599639892578,-6.900629997253418],"label":"Husein Sastranegara International Airport","category":"Asia"},{"id":"BKI","source":[103.994003,1.35019],"value":null,"target":[116.0510025024414,5.9372100830078125],"label":"Kota Kinabalu International Airport","category":"Asia"},{"id":"BKK","source":[103.994003,1.35019],"value":null,"target":[100.74700164794922,13.681099891662598],"label":"Suvarnabhumi Airport","category":"Asia"},{"id":"BLR","source":[103.994003,1.35019],"value":null,"target":[77.706299,13.1979],"label":"Kempegowda International Airport","category":"Asia"},{"id":"BNE","source":[103.994003,1.35019],"value":null,"target":[153.11700439453125,-27.384199142456055],"label":"Brisbane International Airport","category":"Oceania"},{"id":"BOM","source":[103.994003,1.35019],"value":null,"target":[72.8678970337,19.0886993408],"label":"Chhatrapati Shivaji International Airport","category":"Asia"},{"id":"BPN","source":[103.994003,1.35019],"value":null,"target":[116.893997192,-1.26827001572],"label":"Sultan Aji Muhamad Sulaiman Airport","category":"Asia"},{"id":"BWN","source":[103.994003,1.35019],"value":null,"target":[114.9280014038086,4.944200038909912],"label":"Brunei International Airport","category":"Asia"},{"id":"CAN","source":[103.994003,1.35019],"value":null,"target":[113.29900360107422,23.39240074157715],"label":"Guangzhou Baiyun International Airport","category":"Asia"},{"id":"CCU","source":[103.994003,1.35019],"value":null,"target":[88.44670104980469,22.654699325561523],"label":"Netaji Subhash Chandra Bose International Airport","category":"Asia"},{"id":"CDG","source":[103.994003,1.35019],"value":null,"target":[2.55,49.012798],"label":"Charles de Gaulle International Airport","category":"Europe"},{"id":"CEB","source":[103.994003,1.35019],"value":null,"target":[123.97899627686,10.307499885559],"label":"Mactan Cebu International Airport","category":"Asia"},{"id":"CGK","source":[103.994003,1.35019],"value":null,"target":[106.65599823,-6.1255698204],"label":"Soekarno-Hatta International Airport","category":"Asia"},{"id":"CHC","source":[103.994003,1.35019],"value":null,"target":[172.53199768066406,-43.48939895629883],"label":"Christchurch International Airport","category":"Oceania"},{"id":"CJB","source":[103.994003,1.35019],"value":null,"target":[77.0434036255,11.029999733],"label":"Coimbatore International Airport","category":"Asia"},{"id":"CKG","source":[103.994003,1.35019],"value":null,"target":[106.64199829101562,29.719200134277344],"label":"Chongqing Jiangbei International Airport","category":"Asia"},{"id":"CMB","source":[103.994003,1.35019],"value":null,"target":[79.88410186767578,7.180759906768799],"label":"Bandaranaike International Colombo Airport","category":"Asia"},{"id":"CNX","source":[103.994003,1.35019],"value":null,"target":[98.962600708,18.766799926799997],"label":"Chiang Mai International Airport","category":"Asia"},{"id":"COK","source":[103.994003,1.35019],"value":null,"target":[76.401901,10.152],"label":"Cochin International Airport","category":"Asia"},{"id":"CPH","source":[103.994003,1.35019],"value":null,"target":[12.656000137329,55.617900848389],"label":"Copenhagen Kastrup Airport","category":"Europe"},{"id":"CRK","source":[103.994003,1.35019],"value":null,"target":[120.559998,15.186],"label":"Diosdado Macapagal International Airport","category":"Asia"},{"id":"CSX","source":[103.994003,1.35019],"value":null,"target":[113.220001221,28.189199447599997],"label":"Changsha Huanghua International Airport","category":"Asia"},{"id":"CTU","source":[103.994003,1.35019],"value":null,"target":[103.9469985961914,30.578500747680664],"label":"Chengdu Shuangliu International Airport","category":"Asia"},{"id":"DAC","source":[103.994003,1.35019],"value":null,"target":[90.397783,23.843347],"label":"Hazrat Shahjalal International Airport","category":"Asia"},{"id":"DAD","source":[103.994003,1.35019],"value":null,"target":[108.1989974975586,16.043899536132812],"label":"Da Nang International Airport","category":"Asia"},{"id":"DEL","source":[103.994003,1.35019],"value":null,"target":[77.103104,28.5665],"label":"Indira Gandhi International Airport","category":"Asia"},{"id":"DIL","source":[103.994003,1.35019],"value":null,"target":[125.526000977,-8.54640007019],"label":"Presidente Nicolau Lobato International Airport","category":"Asia"},{"id":"DME","source":[103.994003,1.35019],"value":null,"target":[37.90629959106445,55.40879821777344],"label":"Domodedovo International Airport","category":"Europe"},{"id":"DMK","source":[103.994003,1.35019],"value":null,"target":[100.607002258,13.9125995636],"label":"Don Mueang International Airport","category":"Asia"},{"id":"DOH","source":[103.994003,1.35019],"value":null,"target":[51.608056,25.273056],"label":"Hamad International Airport","category":"Asia"},{"id":"DPS","source":[103.994003,1.35019],"value":null,"target":[115.16699981689,-8.7481698989868],"label":"Ngurah Rai (Bali) International Airport","category":"Asia"},{"id":"DRW","source":[103.994003,1.35019],"value":null,"target":[130.8769989013672,-12.41469955444336],"label":"Darwin International Airport","category":"Oceania"},{"id":"DVO","source":[103.994003,1.35019],"value":null,"target":[125.64600372314453,7.1255202293396],"label":"Francisco Bangoy International Airport","category":"Asia"},{"id":"DXB","source":[103.994003,1.35019],"value":null,"target":[55.3643989563,25.2527999878],"label":"Dubai International Airport","category":"Asia"},{"id":"FCO","source":[103.994003,1.35019],"value":null,"target":[12.2388889,41.8002778],"label":"Leonardo da Vinci–Fiumicino Airport","category":"Europe"},{"id":"FOC","source":[103.994003,1.35019],"value":null,"target":[119.66300201416016,25.935100555419922],"label":"Fuzhou Changle International Airport","category":"Asia"},{"id":"FRA","source":[103.994003,1.35019],"value":null,"target":[8.570556,50.033333],"label":"Frankfurt am Main Airport","category":"Europe"},{"id":"FUK","source":[103.994003,1.35019],"value":null,"target":[130.4510040283203,33.585899353027344],"label":"Fukuoka Airport","category":"Asia"},{"id":"HAK","source":[103.994003,1.35019],"value":null,"target":[110.45899963378906,19.934900283813477],"label":"Haikou Meilan International Airport","category":"Asia"},{"id":"HAN","source":[103.994003,1.35019],"value":null,"target":[105.80699920654297,21.221200942993164],"label":"Noi Bai International Airport","category":"Asia"},{"id":"HDY","source":[103.994003,1.35019],"value":null,"target":[100.392997742,6.93320989609],"label":"Hat Yai International Airport","category":"Asia"},{"id":"HEL","source":[103.994003,1.35019],"value":null,"target":[24.963300704956,60.317199707031],"label":"Helsinki Vantaa Airport","category":"Europe"},{"id":"HGH","source":[103.994003,1.35019],"value":null,"target":[120.43399810791016,30.22949981689453],"label":"Hangzhou Xiaoshan International Airport","category":"Asia"},{"id":"HKG","source":[103.994003,1.35019],"value":null,"target":[113.915001,22.308901],"label":"Hong Kong International Airport","category":"Asia"},{"id":"HKT","source":[103.994003,1.35019],"value":null,"target":[98.316902,8.1132],"label":"Phuket International Airport","category":"Asia"},{"id":"HND","source":[103.994003,1.35019],"value":null,"target":[139.779999,35.552299],"label":"Tokyo Haneda International Airport","category":"Asia"},{"id":"HYD","source":[103.994003,1.35019],"value":null,"target":[78.4298553467,17.2313175201],"label":"Rajiv Gandhi International Airport","category":"Asia"},{"id":"ICN","source":[103.994003,1.35019],"value":null,"target":[126.45099639892578,37.46910095214844],"label":"Incheon International Airport","category":"Asia"},{"id":"ILO","source":[103.994003,1.35019],"value":null,"target":[122.493358,10.833017],"label":"Iloilo International Airport","category":"Asia"},{"id":"IPH","source":[103.994003,1.35019],"value":null,"target":[101.09200286865234,4.567969799041748],"label":"Sultan Azlan Shah Airport","category":"Asia"},{"id":"IST","source":[103.994003,1.35019],"value":null,"target":[28.8146,40.976898],"label":"Atatürk International Airport","category":"Asia"},{"id":"JED","source":[103.994003,1.35019],"value":null,"target":[39.156502,21.6796],"label":"King Abdulaziz International Airport","category":"Asia"},{"id":"JNB","source":[103.994003,1.35019],"value":null,"target":[28.246,-26.1392],"label":"OR Tambo International Airport","category":"Africa"},{"id":"JOG","source":[103.994003,1.35019],"value":null,"target":[110.43199920654297,-7.788179874420166],"label":"Adi Sutjipto International Airport","category":"Asia"},{"id":"KBR","source":[103.994003,1.35019],"value":null,"target":[102.29299926757812,6.1668500900268555],"label":"Sultan Ismail Petra Airport","category":"Asia"},{"id":"KBV","source":[103.994003,1.35019],"value":null,"target":[98.9861984253,8.09912014008],"label":"Krabi Airport","category":"Asia"},{"id":"KCH","source":[103.994003,1.35019],"value":null,"target":[110.34700012207031,1.4846999645233154],"label":"Kuching International Airport","category":"Asia"},{"id":"KHH","source":[103.994003,1.35019],"value":null,"target":[120.3499984741211,22.57710075378418],"label":"Kaohsiung International Airport","category":"Asia"},{"id":"KIX","source":[103.994003,1.35019],"value":null,"target":[135.24400329589844,34.42729949951172],"label":"Kansai International Airport","category":"Asia"},{"id":"KLO","source":[103.994003,1.35019],"value":null,"target":[122.375999451,11.679400444],"label":"Kalibo International Airport","category":"Asia"},{"id":"KMG","source":[103.994003,1.35019],"value":null,"target":[102.9291667,25.1019444],"label":"Kunming Changshui International Airport","category":"Asia"},{"id":"KTM","source":[103.994003,1.35019],"value":null,"target":[85.3591,27.6966],"label":"Tribhuvan International Airport","category":"Asia"},{"id":"KUA","source":[103.994003,1.35019],"value":null,"target":[103.20899963378906,3.7753899097442627],"label":"Kuantan Airport","category":"Asia"},{"id":"KUL","source":[103.994003,1.35019],"value":null,"target":[101.70999908447,2.745579957962],"label":"Kuala Lumpur International Airport","category":"Asia"},{"id":"KWE","source":[103.994003,1.35019],"value":null,"target":[106.8010025024414,26.53849983215332],"label":"Longdongbao Airport","category":"Asia"},{"id":"LGK","source":[103.994003,1.35019],"value":null,"target":[99.72869873046875,6.329730033874512],"label":"Langkawi International Airport","category":"Asia"},{"id":"LHR","source":[103.994003,1.35019],"value":null,"target":[-0.461941,51.4706],"label":"London Heathrow Airport","category":"Europe"},{"id":"LJG","source":[103.994003,1.35019],"value":null,"target":[100.246002197,26.6800003052],"label":"Lijiang Airport","category":"Asia"},{"id":"LOP","source":[103.994003,1.35019],"value":null,"target":[116.276675,-8.757322],"label":"Lombok International Airport","category":"Asia"},{"id":"MAA","source":[103.994003,1.35019],"value":null,"target":[80.16929626464844,12.990005493164062],"label":"Chennai International Airport","category":"Asia"},{"id":"MDC","source":[103.994003,1.35019],"value":null,"target":[124.9260025024414,1.5492600202560425],"label":"Sam Ratulangi Airport","category":"Asia"},{"id":"MEL","source":[103.994003,1.35019],"value":null,"target":[144.843002,-37.673302],"label":"Melbourne International Airport","category":"Oceania"},{"id":"MFM","source":[103.994003,1.35019],"value":null,"target":[113.592003,22.149599],"label":"Macau International Airport","category":"Asia"},{"id":"MLE","source":[103.994003,1.35019],"value":null,"target":[73.52909851074219,4.191830158233643],"label":"Malé International Airport","category":"Asia"},{"id":"MNL","source":[103.994003,1.35019],"value":null,"target":[121.019997,14.5086],"label":"Ninoy Aquino International Airport","category":"Asia"},{"id":"MUC","source":[103.994003,1.35019],"value":null,"target":[11.7861,48.353802],"label":"Munich Airport","category":"Europe"},{"id":"MXP","source":[103.994003,1.35019],"value":null,"target":[8.72811,45.6306],"label":"Malpensa International Airport","category":"Europe"},{"id":"MYY","source":[103.994003,1.35019],"value":null,"target":[113.98699951171875,4.322010040283203],"label":"Miri Airport","category":"Asia"},{"id":"NGB","source":[103.994003,1.35019],"value":null,"target":[121.46199798583984,29.82670021057129],"label":"Ningbo Lishe International Airport","category":"Asia"},{"id":"NGO","source":[103.994003,1.35019],"value":null,"target":[136.80499267578125,34.8583984375],"label":"Chubu Centrair International Airport","category":"Asia"},{"id":"NKG","source":[103.994003,1.35019],"value":null,"target":[118.86199951171875,31.742000579833984],"label":"Nanjing Lukou Airport","category":"Asia"},{"id":"NNG","source":[103.994003,1.35019],"value":null,"target":[108.1719970703125,22.608299255371094],"label":"Nanning Wuxu Airport","category":"Asia"},{"id":"NRT","source":[103.994003,1.35019],"value":null,"target":[140.386001587,35.7647018433],"label":"Narita International Airport","category":"Asia"},{"id":"OOL","source":[103.994003,1.35019],"value":null,"target":[153.505004883,-28.1644001007],"label":"Gold Coast Airport","category":"Oceania"},{"id":"PEK","source":[103.994003,1.35019],"value":null,"target":[116.58499908447266,40.080101013183594],"label":"Beijing Capital International Airport","category":"Asia"},{"id":"PEN","source":[103.994003,1.35019],"value":null,"target":[100.2770004272461,5.297140121459961],"label":"Penang International Airport","category":"Asia"},{"id":"PER","source":[103.994003,1.35019],"value":null,"target":[115.96700286865234,-31.94029998779297],"label":"Perth International Airport","category":"Oceania"},{"id":"PKU","source":[103.994003,1.35019],"value":null,"target":[101.44499969482422,0.46078601479530334],"label":"Sultan Syarif Kasim Ii (Simpang Tiga) Airport","category":"Asia"},{"id":"PLM","source":[103.994003,1.35019],"value":null,"target":[104.69999694824,-2.8982501029968],"label":"Sultan Mahmud Badaruddin II Airport","category":"Asia"},{"id":"PNH","source":[103.994003,1.35019],"value":null,"target":[104.84400177001953,11.546600341796875],"label":"Phnom Penh International Airport","category":"Asia"},{"id":"POM","source":[103.994003,1.35019],"value":null,"target":[147.22000122070312,-9.443380355834961],"label":"Port Moresby Jacksons International Airport","category":"Oceania"},{"id":"PVG","source":[103.994003,1.35019],"value":null,"target":[121.80500030517578,31.143400192260742],"label":"Shanghai Pudong International Airport","category":"Asia"},{"id":"RDN","source":[103.994003,1.35019],"value":null,"target":[103.00700378417969,5.765279769897461],"label":"LTS Pulau Redang Airport","category":"Asia"},{"id":"REP","source":[103.994003,1.35019],"value":null,"target":[103.81300354,13.410699844400002],"label":"Siem Reap International Airport","category":"Asia"},{"id":"RGN","source":[103.994003,1.35019],"value":null,"target":[96.1332015991,16.907300949099998],"label":"Yangon International Airport","category":"Asia"},{"id":"RUH","source":[103.994003,1.35019],"value":null,"target":[46.69879913330078,24.957599639892578],"label":"King Khaled International Airport","category":"Asia"},{"id":"SGN","source":[103.994003,1.35019],"value":null,"target":[106.652000427,10.8187999725],"label":"Tan Son Nhat International Airport","category":"Asia"},{"id":"SOC","source":[103.994003,1.35019],"value":null,"target":[110.75700378417969,-7.516089916229248],"label":"Adi Sumarmo Wiryokusumo Airport","category":"Asia"},{"id":"SRG","source":[103.994003,1.35019],"value":null,"target":[110.375,-6.97273],"label":"Achmad Yani Airport","category":"Asia"},{"id":"SUB","source":[103.994003,1.35019],"value":null,"target":[112.78700256347656,-7.3798298835754395],"label":"Juanda International Airport","category":"Asia"},{"id":"SWA","source":[103.994003,1.35019],"value":null,"target":[116.5033,23.552],"label":"Jieyang Chaoshan International Airport","category":"Asia"},{"id":"SYD","source":[103.994003,1.35019],"value":null,"target":[151.177001953125,-33.94609832763672],"label":"Sydney Kingsford Smith International Airport","category":"Oceania"},{"id":"SZB","source":[103.994003,1.35019],"value":null,"target":[101.54900360107422,3.130579948425293],"label":"Sultan Abdul Aziz Shah International Airport","category":"Asia"},{"id":"SZX","source":[103.994003,1.35019],"value":null,"target":[113.81099700927734,22.639299392700195],"label":"Shenzhen Bao'an International Airport","category":"Asia"},{"id":"TAO","source":[103.994003,1.35019],"value":null,"target":[120.374000549,36.2661018372],"label":"Liuting Airport","category":"Asia"},{"id":"TAS","source":[103.994003,1.35019],"value":null,"target":[69.2811965942,41.257900238],"label":"Tashkent International Airport","category":"Asia"},{"id":"TGG","source":[103.994003,1.35019],"value":null,"target":[103.10299682617188,5.3826398849487305],"label":"Sultan Mahmud Airport","category":"Asia"},{"id":"TPE","source":[103.994003,1.35019],"value":null,"target":[121.233002,25.0777],"label":"Taiwan Taoyuan International Airport","category":"Asia"},{"id":"TRV","source":[103.994003,1.35019],"value":null,"target":[76.9200973511,8.48211956024],"label":"Trivandrum International Airport","category":"Asia"},{"id":"TRZ","source":[103.994003,1.35019],"value":null,"target":[78.70970153808594,10.765399932861328],"label":"Tiruchirapally Civil Airport Airport","category":"Asia"},{"id":"TSN","source":[103.994003,1.35019],"value":null,"target":[117.346000671,39.124401092499994],"label":"Tianjin Binhai International Airport","category":"Asia"},{"id":"UPG","source":[103.994003,1.35019],"value":null,"target":[119.55400085449219,-5.061629772186279],"label":"Hasanuddin International Airport","category":"Asia"},{"id":"USM","source":[103.994003,1.35019],"value":null,"target":[100.06199646,9.547789573669998],"label":"Samui Airport","category":"Asia"},{"id":"VTE","source":[103.994003,1.35019],"value":null,"target":[102.56300354,17.988300323500003],"label":"Wattay International Airport","category":"Asia"},{"id":"VTZ","source":[103.994003,1.35019],"value":null,"target":[83.2245025635,17.721200943],"label":"Vishakhapatnam Airport","category":"Asia"},{"id":"WUH","source":[103.994003,1.35019],"value":null,"target":[114.208,30.7838],"label":"Wuhan Tianhe International Airport","category":"Asia"},{"id":"WUX","source":[103.994003,1.35019],"value":null,"target":[120.429000854,31.494400024399997],"label":"Sunan Shuofang International Airport","category":"Asia"},{"id":"XMN","source":[103.994003,1.35019],"value":null,"target":[118.12799835205078,24.54400062561035],"label":"Xiamen Gaoqi International Airport","category":"Asia"},{"id":"ZRH","source":[103.994003,1.35019],"value":null,"target":[8.54917,47.464699],"label":"Zürich Airport","category":"Europe"}]]</script><script id="globe-config" type="application/json">{"center":[16,103,1.9],"style":"dots","surface":{},"autoRotate":true,"rotationSpeed":0.16,"motion":true,"pixelRatio":1.75,"layers":[{"effect":"flight","style":{"glow":true,"glowRadius":6,"glowIntensity":0.55,"width":0.9,"trailColor":"#fff7ee","originRadius":3.2,"trailWidth":2.1,"trailGlow":3.5,"originColor":"#ffca95","trailLength":0.13,"duration":3600},"id":"flight","dataset":0}]}</script><script type="module">
+<section class="panel" aria-label="地球数据说明"><div class="eyebrow">MapDataFlow · GLOBE</div><h1>全球航空连接</h1><p class="description">从新加坡出发的历史航线，按目的地洲着色。</p><strong class="number">125</strong><span class="measure">条历史连接</span><div class="legend" id="legend" aria-label="数据图例"></div><div class="rule"></div><p class="note">弧线表示机场连接关系，飞行高度与动效均为视觉示意。</p><div class="actions"><button id="reset" type="button">回到主视角</button><button id="motion" type="button" aria-pressed="false">暂停旋转</button></div><div class="detail" id="detail" role="status"></div><div id="status" role="status">正在加载地球…</div></section><div class="globe-controls" role="group" aria-label="缩放地球"><button id="zoom-in" type="button" aria-label="放大地球" title="放大">+</button><button id="zoom-out" type="button" aria-label="缩小地球" title="缩小">−</button></div><p class="interaction-hint">拖动旋转 · 滚轮缩放 · 点击数据查看详情</p><label class="place-mode">地名<select id="place-mode" aria-label="地名显示"><option value="none">关闭</option><option value="countries">国家</option><option value="cities">城市</option><option value="both">国家和城市</option></select></label><details class="credit"><summary aria-label="数据来源">!</summary><div class="credit-body"><a href="https://openflights.org/data.php" target="_blank" rel="noopener noreferrer">OpenFlights · 2014</a></div></details>
+<script id="globe-data" type="application/json">[[{"id":"ADL","source":[103.994003,1.35019],"value":null,"target":[138.531006,-34.945],"label":"Adelaide International Airport","category":"Oceania"},{"id":"AKL","source":[103.994003,1.35019],"value":null,"target":[174.792007446,-37.008098602299995],"label":"Auckland International Airport","category":"Oceania"},{"id":"AMD","source":[103.994003,1.35019],"value":null,"target":[72.63469696039999,23.0771999359],"label":"Sardar Vallabhbhai Patel International Airport","category":"Asia"},{"id":"AMS","source":[103.994003,1.35019],"value":null,"target":[4.76389,52.308601],"label":"Amsterdam Airport Schiphol","category":"Europe"},{"id":"AUH","source":[103.994003,1.35019],"value":null,"target":[54.651100158691406,24.433000564575195],"label":"Abu Dhabi International Airport","category":"Asia"},{"id":"BCN","source":[103.994003,1.35019],"value":null,"target":[2.07846,41.2971],"label":"Barcelona International Airport","category":"Europe"},{"id":"BDO","source":[103.994003,1.35019],"value":null,"target":[107.57599639892578,-6.900629997253418],"label":"Husein Sastranegara International Airport","category":"Asia"},{"id":"BKI","source":[103.994003,1.35019],"value":null,"target":[116.0510025024414,5.9372100830078125],"label":"Kota Kinabalu International Airport","category":"Asia"},{"id":"BKK","source":[103.994003,1.35019],"value":null,"target":[100.74700164794922,13.681099891662598],"label":"Suvarnabhumi Airport","category":"Asia"},{"id":"BLR","source":[103.994003,1.35019],"value":null,"target":[77.706299,13.1979],"label":"Kempegowda International Airport","category":"Asia"},{"id":"BNE","source":[103.994003,1.35019],"value":null,"target":[153.11700439453125,-27.384199142456055],"label":"Brisbane International Airport","category":"Oceania"},{"id":"BOM","source":[103.994003,1.35019],"value":null,"target":[72.8678970337,19.0886993408],"label":"Chhatrapati Shivaji International Airport","category":"Asia"},{"id":"BPN","source":[103.994003,1.35019],"value":null,"target":[116.893997192,-1.26827001572],"label":"Sultan Aji Muhamad Sulaiman Airport","category":"Asia"},{"id":"BWN","source":[103.994003,1.35019],"value":null,"target":[114.9280014038086,4.944200038909912],"label":"Brunei International Airport","category":"Asia"},{"id":"CAN","source":[103.994003,1.35019],"value":null,"target":[113.29900360107422,23.39240074157715],"label":"Guangzhou Baiyun International Airport","category":"Asia"},{"id":"CCU","source":[103.994003,1.35019],"value":null,"target":[88.44670104980469,22.654699325561523],"label":"Netaji Subhash Chandra Bose International Airport","category":"Asia"},{"id":"CDG","source":[103.994003,1.35019],"value":null,"target":[2.55,49.012798],"label":"Charles de Gaulle International Airport","category":"Europe"},{"id":"CEB","source":[103.994003,1.35019],"value":null,"target":[123.97899627686,10.307499885559],"label":"Mactan Cebu International Airport","category":"Asia"},{"id":"CGK","source":[103.994003,1.35019],"value":null,"target":[106.65599823,-6.1255698204],"label":"Soekarno-Hatta International Airport","category":"Asia"},{"id":"CHC","source":[103.994003,1.35019],"value":null,"target":[172.53199768066406,-43.48939895629883],"label":"Christchurch International Airport","category":"Oceania"},{"id":"CJB","source":[103.994003,1.35019],"value":null,"target":[77.0434036255,11.029999733],"label":"Coimbatore International Airport","category":"Asia"},{"id":"CKG","source":[103.994003,1.35019],"value":null,"target":[106.64199829101562,29.719200134277344],"label":"Chongqing Jiangbei International Airport","category":"Asia"},{"id":"CMB","source":[103.994003,1.35019],"value":null,"target":[79.88410186767578,7.180759906768799],"label":"Bandaranaike International Colombo Airport","category":"Asia"},{"id":"CNX","source":[103.994003,1.35019],"value":null,"target":[98.962600708,18.766799926799997],"label":"Chiang Mai International Airport","category":"Asia"},{"id":"COK","source":[103.994003,1.35019],"value":null,"target":[76.401901,10.152],"label":"Cochin International Airport","category":"Asia"},{"id":"CPH","source":[103.994003,1.35019],"value":null,"target":[12.656000137329,55.617900848389],"label":"Copenhagen Kastrup Airport","category":"Europe"},{"id":"CRK","source":[103.994003,1.35019],"value":null,"target":[120.559998,15.186],"label":"Diosdado Macapagal International Airport","category":"Asia"},{"id":"CSX","source":[103.994003,1.35019],"value":null,"target":[113.220001221,28.189199447599997],"label":"Changsha Huanghua International Airport","category":"Asia"},{"id":"CTU","source":[103.994003,1.35019],"value":null,"target":[103.9469985961914,30.578500747680664],"label":"Chengdu Shuangliu International Airport","category":"Asia"},{"id":"DAC","source":[103.994003,1.35019],"value":null,"target":[90.397783,23.843347],"label":"Hazrat Shahjalal International Airport","category":"Asia"},{"id":"DAD","source":[103.994003,1.35019],"value":null,"target":[108.1989974975586,16.043899536132812],"label":"Da Nang International Airport","category":"Asia"},{"id":"DEL","source":[103.994003,1.35019],"value":null,"target":[77.103104,28.5665],"label":"Indira Gandhi International Airport","category":"Asia"},{"id":"DIL","source":[103.994003,1.35019],"value":null,"target":[125.526000977,-8.54640007019],"label":"Presidente Nicolau Lobato International Airport","category":"Asia"},{"id":"DME","source":[103.994003,1.35019],"value":null,"target":[37.90629959106445,55.40879821777344],"label":"Domodedovo International Airport","category":"Europe"},{"id":"DMK","source":[103.994003,1.35019],"value":null,"target":[100.607002258,13.9125995636],"label":"Don Mueang International Airport","category":"Asia"},{"id":"DOH","source":[103.994003,1.35019],"value":null,"target":[51.608056,25.273056],"label":"Hamad International Airport","category":"Asia"},{"id":"DPS","source":[103.994003,1.35019],"value":null,"target":[115.16699981689,-8.7481698989868],"label":"Ngurah Rai (Bali) International Airport","category":"Asia"},{"id":"DRW","source":[103.994003,1.35019],"value":null,"target":[130.8769989013672,-12.41469955444336],"label":"Darwin International Airport","category":"Oceania"},{"id":"DVO","source":[103.994003,1.35019],"value":null,"target":[125.64600372314453,7.1255202293396],"label":"Francisco Bangoy International Airport","category":"Asia"},{"id":"DXB","source":[103.994003,1.35019],"value":null,"target":[55.3643989563,25.2527999878],"label":"Dubai International Airport","category":"Asia"},{"id":"FCO","source":[103.994003,1.35019],"value":null,"target":[12.2388889,41.8002778],"label":"Leonardo da Vinci–Fiumicino Airport","category":"Europe"},{"id":"FOC","source":[103.994003,1.35019],"value":null,"target":[119.66300201416016,25.935100555419922],"label":"Fuzhou Changle International Airport","category":"Asia"},{"id":"FRA","source":[103.994003,1.35019],"value":null,"target":[8.570556,50.033333],"label":"Frankfurt am Main Airport","category":"Europe"},{"id":"FUK","source":[103.994003,1.35019],"value":null,"target":[130.4510040283203,33.585899353027344],"label":"Fukuoka Airport","category":"Asia"},{"id":"HAK","source":[103.994003,1.35019],"value":null,"target":[110.45899963378906,19.934900283813477],"label":"Haikou Meilan International Airport","category":"Asia"},{"id":"HAN","source":[103.994003,1.35019],"value":null,"target":[105.80699920654297,21.221200942993164],"label":"Noi Bai International Airport","category":"Asia"},{"id":"HDY","source":[103.994003,1.35019],"value":null,"target":[100.392997742,6.93320989609],"label":"Hat Yai International Airport","category":"Asia"},{"id":"HEL","source":[103.994003,1.35019],"value":null,"target":[24.963300704956,60.317199707031],"label":"Helsinki Vantaa Airport","category":"Europe"},{"id":"HGH","source":[103.994003,1.35019],"value":null,"target":[120.43399810791016,30.22949981689453],"label":"Hangzhou Xiaoshan International Airport","category":"Asia"},{"id":"HKG","source":[103.994003,1.35019],"value":null,"target":[113.915001,22.308901],"label":"Hong Kong International Airport","category":"Asia"},{"id":"HKT","source":[103.994003,1.35019],"value":null,"target":[98.316902,8.1132],"label":"Phuket International Airport","category":"Asia"},{"id":"HND","source":[103.994003,1.35019],"value":null,"target":[139.779999,35.552299],"label":"Tokyo Haneda International Airport","category":"Asia"},{"id":"HYD","source":[103.994003,1.35019],"value":null,"target":[78.4298553467,17.2313175201],"label":"Rajiv Gandhi International Airport","category":"Asia"},{"id":"ICN","source":[103.994003,1.35019],"value":null,"target":[126.45099639892578,37.46910095214844],"label":"Incheon International Airport","category":"Asia"},{"id":"ILO","source":[103.994003,1.35019],"value":null,"target":[122.493358,10.833017],"label":"Iloilo International Airport","category":"Asia"},{"id":"IPH","source":[103.994003,1.35019],"value":null,"target":[101.09200286865234,4.567969799041748],"label":"Sultan Azlan Shah Airport","category":"Asia"},{"id":"IST","source":[103.994003,1.35019],"value":null,"target":[28.8146,40.976898],"label":"Atatürk International Airport","category":"Asia"},{"id":"JED","source":[103.994003,1.35019],"value":null,"target":[39.156502,21.6796],"label":"King Abdulaziz International Airport","category":"Asia"},{"id":"JNB","source":[103.994003,1.35019],"value":null,"target":[28.246,-26.1392],"label":"OR Tambo International Airport","category":"Africa"},{"id":"JOG","source":[103.994003,1.35019],"value":null,"target":[110.43199920654297,-7.788179874420166],"label":"Adi Sutjipto International Airport","category":"Asia"},{"id":"KBR","source":[103.994003,1.35019],"value":null,"target":[102.29299926757812,6.1668500900268555],"label":"Sultan Ismail Petra Airport","category":"Asia"},{"id":"KBV","source":[103.994003,1.35019],"value":null,"target":[98.9861984253,8.09912014008],"label":"Krabi Airport","category":"Asia"},{"id":"KCH","source":[103.994003,1.35019],"value":null,"target":[110.34700012207031,1.4846999645233154],"label":"Kuching International Airport","category":"Asia"},{"id":"KHH","source":[103.994003,1.35019],"value":null,"target":[120.3499984741211,22.57710075378418],"label":"Kaohsiung International Airport","category":"Asia"},{"id":"KIX","source":[103.994003,1.35019],"value":null,"target":[135.24400329589844,34.42729949951172],"label":"Kansai International Airport","category":"Asia"},{"id":"KLO","source":[103.994003,1.35019],"value":null,"target":[122.375999451,11.679400444],"label":"Kalibo International Airport","category":"Asia"},{"id":"KMG","source":[103.994003,1.35019],"value":null,"target":[102.9291667,25.1019444],"label":"Kunming Changshui International Airport","category":"Asia"},{"id":"KTM","source":[103.994003,1.35019],"value":null,"target":[85.3591,27.6966],"label":"Tribhuvan International Airport","category":"Asia"},{"id":"KUA","source":[103.994003,1.35019],"value":null,"target":[103.20899963378906,3.7753899097442627],"label":"Kuantan Airport","category":"Asia"},{"id":"KUL","source":[103.994003,1.35019],"value":null,"target":[101.70999908447,2.745579957962],"label":"Kuala Lumpur International Airport","category":"Asia"},{"id":"KWE","source":[103.994003,1.35019],"value":null,"target":[106.8010025024414,26.53849983215332],"label":"Longdongbao Airport","category":"Asia"},{"id":"LGK","source":[103.994003,1.35019],"value":null,"target":[99.72869873046875,6.329730033874512],"label":"Langkawi International Airport","category":"Asia"},{"id":"LHR","source":[103.994003,1.35019],"value":null,"target":[-0.461941,51.4706],"label":"London Heathrow Airport","category":"Europe"},{"id":"LJG","source":[103.994003,1.35019],"value":null,"target":[100.246002197,26.6800003052],"label":"Lijiang Airport","category":"Asia"},{"id":"LOP","source":[103.994003,1.35019],"value":null,"target":[116.276675,-8.757322],"label":"Lombok International Airport","category":"Asia"},{"id":"MAA","source":[103.994003,1.35019],"value":null,"target":[80.16929626464844,12.990005493164062],"label":"Chennai International Airport","category":"Asia"},{"id":"MDC","source":[103.994003,1.35019],"value":null,"target":[124.9260025024414,1.5492600202560425],"label":"Sam Ratulangi Airport","category":"Asia"},{"id":"MEL","source":[103.994003,1.35019],"value":null,"target":[144.843002,-37.673302],"label":"Melbourne International Airport","category":"Oceania"},{"id":"MFM","source":[103.994003,1.35019],"value":null,"target":[113.592003,22.149599],"label":"Macau International Airport","category":"Asia"},{"id":"MLE","source":[103.994003,1.35019],"value":null,"target":[73.52909851074219,4.191830158233643],"label":"Malé International Airport","category":"Asia"},{"id":"MNL","source":[103.994003,1.35019],"value":null,"target":[121.019997,14.5086],"label":"Ninoy Aquino International Airport","category":"Asia"},{"id":"MUC","source":[103.994003,1.35019],"value":null,"target":[11.7861,48.353802],"label":"Munich Airport","category":"Europe"},{"id":"MXP","source":[103.994003,1.35019],"value":null,"target":[8.72811,45.6306],"label":"Malpensa International Airport","category":"Europe"},{"id":"MYY","source":[103.994003,1.35019],"value":null,"target":[113.98699951171875,4.322010040283203],"label":"Miri Airport","category":"Asia"},{"id":"NGB","source":[103.994003,1.35019],"value":null,"target":[121.46199798583984,29.82670021057129],"label":"Ningbo Lishe International Airport","category":"Asia"},{"id":"NGO","source":[103.994003,1.35019],"value":null,"target":[136.80499267578125,34.8583984375],"label":"Chubu Centrair International Airport","category":"Asia"},{"id":"NKG","source":[103.994003,1.35019],"value":null,"target":[118.86199951171875,31.742000579833984],"label":"Nanjing Lukou Airport","category":"Asia"},{"id":"NNG","source":[103.994003,1.35019],"value":null,"target":[108.1719970703125,22.608299255371094],"label":"Nanning Wuxu Airport","category":"Asia"},{"id":"NRT","source":[103.994003,1.35019],"value":null,"target":[140.386001587,35.7647018433],"label":"Narita International Airport","category":"Asia"},{"id":"OOL","source":[103.994003,1.35019],"value":null,"target":[153.505004883,-28.1644001007],"label":"Gold Coast Airport","category":"Oceania"},{"id":"PEK","source":[103.994003,1.35019],"value":null,"target":[116.58499908447266,40.080101013183594],"label":"Beijing Capital International Airport","category":"Asia"},{"id":"PEN","source":[103.994003,1.35019],"value":null,"target":[100.2770004272461,5.297140121459961],"label":"Penang International Airport","category":"Asia"},{"id":"PER","source":[103.994003,1.35019],"value":null,"target":[115.96700286865234,-31.94029998779297],"label":"Perth International Airport","category":"Oceania"},{"id":"PKU","source":[103.994003,1.35019],"value":null,"target":[101.44499969482422,0.46078601479530334],"label":"Sultan Syarif Kasim Ii (Simpang Tiga) Airport","category":"Asia"},{"id":"PLM","source":[103.994003,1.35019],"value":null,"target":[104.69999694824,-2.8982501029968],"label":"Sultan Mahmud Badaruddin II Airport","category":"Asia"},{"id":"PNH","source":[103.994003,1.35019],"value":null,"target":[104.84400177001953,11.546600341796875],"label":"Phnom Penh International Airport","category":"Asia"},{"id":"POM","source":[103.994003,1.35019],"value":null,"target":[147.22000122070312,-9.443380355834961],"label":"Port Moresby Jacksons International Airport","category":"Oceania"},{"id":"PVG","source":[103.994003,1.35019],"value":null,"target":[121.80500030517578,31.143400192260742],"label":"Shanghai Pudong International Airport","category":"Asia"},{"id":"RDN","source":[103.994003,1.35019],"value":null,"target":[103.00700378417969,5.765279769897461],"label":"LTS Pulau Redang Airport","category":"Asia"},{"id":"REP","source":[103.994003,1.35019],"value":null,"target":[103.81300354,13.410699844400002],"label":"Siem Reap International Airport","category":"Asia"},{"id":"RGN","source":[103.994003,1.35019],"value":null,"target":[96.1332015991,16.907300949099998],"label":"Yangon International Airport","category":"Asia"},{"id":"RUH","source":[103.994003,1.35019],"value":null,"target":[46.69879913330078,24.957599639892578],"label":"King Khaled International Airport","category":"Asia"},{"id":"SGN","source":[103.994003,1.35019],"value":null,"target":[106.652000427,10.8187999725],"label":"Tan Son Nhat International Airport","category":"Asia"},{"id":"SOC","source":[103.994003,1.35019],"value":null,"target":[110.75700378417969,-7.516089916229248],"label":"Adi Sumarmo Wiryokusumo Airport","category":"Asia"},{"id":"SRG","source":[103.994003,1.35019],"value":null,"target":[110.375,-6.97273],"label":"Achmad Yani Airport","category":"Asia"},{"id":"SUB","source":[103.994003,1.35019],"value":null,"target":[112.78700256347656,-7.3798298835754395],"label":"Juanda International Airport","category":"Asia"},{"id":"SWA","source":[103.994003,1.35019],"value":null,"target":[116.5033,23.552],"label":"Jieyang Chaoshan International Airport","category":"Asia"},{"id":"SYD","source":[103.994003,1.35019],"value":null,"target":[151.177001953125,-33.94609832763672],"label":"Sydney Kingsford Smith International Airport","category":"Oceania"},{"id":"SZB","source":[103.994003,1.35019],"value":null,"target":[101.54900360107422,3.130579948425293],"label":"Sultan Abdul Aziz Shah International Airport","category":"Asia"},{"id":"SZX","source":[103.994003,1.35019],"value":null,"target":[113.81099700927734,22.639299392700195],"label":"Shenzhen Bao'an International Airport","category":"Asia"},{"id":"TAO","source":[103.994003,1.35019],"value":null,"target":[120.374000549,36.2661018372],"label":"Liuting Airport","category":"Asia"},{"id":"TAS","source":[103.994003,1.35019],"value":null,"target":[69.2811965942,41.257900238],"label":"Tashkent International Airport","category":"Asia"},{"id":"TGG","source":[103.994003,1.35019],"value":null,"target":[103.10299682617188,5.3826398849487305],"label":"Sultan Mahmud Airport","category":"Asia"},{"id":"TPE","source":[103.994003,1.35019],"value":null,"target":[121.233002,25.0777],"label":"Taiwan Taoyuan International Airport","category":"Asia"},{"id":"TRV","source":[103.994003,1.35019],"value":null,"target":[76.9200973511,8.48211956024],"label":"Trivandrum International Airport","category":"Asia"},{"id":"TRZ","source":[103.994003,1.35019],"value":null,"target":[78.70970153808594,10.765399932861328],"label":"Tiruchirapally Civil Airport Airport","category":"Asia"},{"id":"TSN","source":[103.994003,1.35019],"value":null,"target":[117.346000671,39.124401092499994],"label":"Tianjin Binhai International Airport","category":"Asia"},{"id":"UPG","source":[103.994003,1.35019],"value":null,"target":[119.55400085449219,-5.061629772186279],"label":"Hasanuddin International Airport","category":"Asia"},{"id":"USM","source":[103.994003,1.35019],"value":null,"target":[100.06199646,9.547789573669998],"label":"Samui Airport","category":"Asia"},{"id":"VTE","source":[103.994003,1.35019],"value":null,"target":[102.56300354,17.988300323500003],"label":"Wattay International Airport","category":"Asia"},{"id":"VTZ","source":[103.994003,1.35019],"value":null,"target":[83.2245025635,17.721200943],"label":"Vishakhapatnam Airport","category":"Asia"},{"id":"WUH","source":[103.994003,1.35019],"value":null,"target":[114.208,30.7838],"label":"Wuhan Tianhe International Airport","category":"Asia"},{"id":"WUX","source":[103.994003,1.35019],"value":null,"target":[120.429000854,31.494400024399997],"label":"Sunan Shuofang International Airport","category":"Asia"},{"id":"XMN","source":[103.994003,1.35019],"value":null,"target":[118.12799835205078,24.54400062561035],"label":"Xiamen Gaoqi International Airport","category":"Asia"},{"id":"ZRH","source":[103.994003,1.35019],"value":null,"target":[8.54917,47.464699],"label":"Zürich Airport","category":"Europe"}]]</script><script id="globe-config" type="application/json">{"center":[16,103,1.9],"style":"dots","surface":{},"autoRotate":true,"rotationSpeed":0.16,"motion":true,"pixelRatio":1.75,"fieldOfView":50,"layers":[{"effect":"flight","style":{"glow":true,"glowRadius":6,"glowIntensity":0.55,"width":0.9,"trailColor":"#fff7ee","originRadius":3.2,"trailWidth":2.1,"trailGlow":3.5,"originColor":"#ffca95","trailLength":0.13,"duration":3600},"id":"flight","dataset":0}]}</script><script type="module">
 // Match the WGS84 declarations recognized by profile_geo.normalize_crs.
 function declaresWgs84(crs) {
   if (crs == null) return true;
@@ -255,16 +263,18 @@ export function normalizeGlobePoints(input, { valueField, labelField, metric = '
   });
 }
 
-const globeRules = {"surfaces":["dots","atlas-dark","atlas-light","satellite-dark","satellite-day"],"surface":{"backgroundColor":"color","landColor":"color","oceanColor":"color","dotRadius":[0.15,2],"dotSpacing":[0.7,5],"dotOpacity":[0,1],"atmosphere":"boolean","atmosphereColor":"color","atmosphereAltitude":[0,0.5],"ambientLight":[0,5],"directionalLight":[0,5],"bumpScale":[0,8],"rimColor":"color","rimIntensity":[0,2],"rimPower":[1,24],"graticules":"boolean"},"groups":{"points":"point","bubble":"point","pulse":"point","flight":"flight","column":"column","heatmap":"heat","heat-surface":"heat","hexagon":"hexagon","choropleth":"region"},"riseEffects":["column","heat-surface","hexagon"],"common":{"color":"color","opacity":[0,1],"colors":"palette","pickable":"boolean"},"metric":{"scale":["linear","sqrt","log"]},"glow":{"glow":"boolean","glowColor":"color","glowRadius":[0,96],"glowIntensity":[0,4],"falloff":[0.2,8],"blend":["normal","additive"]},"point":{"radius":["range",0.1,96],"intensity":["range",0,2],"altitude":[0,2],"strokeColor":"color","strokeWidth":[0,16],"pulse":"boolean","breathIntensity":[0,1],"duration":[100,120000],"rings":["integer",1,6],"pulseRadius":[1,96]},"flight":{"width":["range",0.05,48],"altitude":[0,3],"arcScale":[0,3],"trail":"boolean","trailLength":[0.01,1],"trailColor":"color","trailWidth":[0.1,6],"duration":[100,120000],"endpoints":"boolean","endpointRadius":[0.1,64],"originRadius":[0.1,64],"originColor":"color","lineOpacity":[0,1],"trailGlow":[0,32]},"rise":{"riseDuration":[0,120000],"riseDelay":[0,120000]},"column":{"radius":["range",0.001,8],"height":["range",0,3],"tipRadius":[0,24],"altitude":[0,2],"sides":["integer",3,64]},"hexagon":{"resolution":["integer",0,15],"aggregation":["count","sum","mean","min","max"],"gap":[0,0.95],"height":["range",0,3],"strokeColor":"color","sideColor":"color"},"region":{"missingColor":"color","height":["range",0,3],"strokeColor":"color","sideColor":"color"},"heat":{"bandwidth":[1.5,45],"intensity":[0.01,20],"altitude":[0,1]},"heat-surface":{"bandwidth":[0.9,45],"height":[0.001,2],"heightScale":["linear","sqrt","log"],"sharpness":[1,6],"threshold":[0,0.95]}};
+const globeRules = {"surfaces":["dots","atlas-dark","atlas-light","atlas-stars","satellite-dark","satellite-day"],"surface":{"backgroundColor":"color","landColor":"color","oceanColor":"color","dotRadius":[0.15,2],"dotSpacing":[0.7,5],"dotOpacity":[0,1],"atmosphere":"boolean","atmosphereColor":"color","atmosphereAltitude":[0,0.5],"ambientLight":[0,5],"directionalLight":[0,5],"bumpScale":[0,8],"rimColor":"color","rimIntensity":[0,2],"rimPower":[1,24],"graticules":"boolean","stars":"boolean"},"view":{"fieldOfView":[5,85]},"labels":{"mode":["none","countries","cities","both"],"language":["zh","en"],"maxCount":["integer",1,64],"fontSize":["integer",9,28],"color":"color","highlightColor":"color","highlight":"place","cities":"cities","countries":"countries"},"groups":{"points":"point","bubble":"point","pulse":"point","flight":"flight","column":"column","heatmap":"heat","heat-surface":"heat","hexagon":"hexagon","choropleth":"region"},"riseEffects":["column","heat-surface","hexagon"],"common":{"color":"color","opacity":[0,1],"colors":"palette","pickable":"boolean"},"metric":{"scale":["linear","sqrt","log"]},"glow":{"glow":"boolean","glowColor":"color","glowRadius":[0,96],"glowIntensity":[0,4],"falloff":[0.2,8],"blend":["normal","additive"]},"point":{"radius":["range",0.1,96],"intensity":["range",0,2],"altitude":[0,2],"strokeColor":"color","strokeWidth":[0,16],"pulse":"boolean","breathIntensity":[0,1],"duration":[100,120000],"rings":["integer",1,6],"pulseRadius":[1,96]},"flight":{"width":["range",0.05,48],"altitude":[0,3],"arcScale":[0,3],"trail":"boolean","trailLength":[0.01,1],"trailColor":"color","trailWidth":[0.1,6],"duration":[100,120000],"endpoints":"boolean","endpointRadius":[0.1,64],"originRadius":[0.1,64],"originColor":"color","lineOpacity":[0,1],"trailGlow":[0,32]},"rise":{"riseDuration":[0,120000],"riseDelay":[0,120000]},"column":{"radius":["range",0.001,8],"height":["range",0,3],"tipRadius":[0,24],"altitude":[0,2],"sides":["integer",3,64]},"hexagon":{"resolution":["integer",0,15],"aggregation":["count","sum","mean","min","max"],"gap":[0,0.95],"height":["range",0,3],"strokeColor":"color","sideColor":"color"},"region":{"missingColor":"color","height":["range",0,3],"strokeColor":"color","sideColor":"color"},"heat":{"bandwidth":[1.5,45],"intensity":[0.01,20],"altitude":[0,1]},"heat-surface":{"bandwidth":[0.9,45],"height":[0.001,2],"heightScale":["linear","sqrt","log"],"sharpness":[1,6],"threshold":[0,0.95]}};
 
 export const GLOBE_VERSION = '2.46.2';
 export const GLOBE_STYLES = Object.freeze([...globeRules.surfaces]);
+export const globeViewRules = globeRules.view;
+export const globeLabelRules = globeRules.labels;
 export const globeGroup = (effect) =>
   Object.hasOwn(globeRules.groups, effect) ? globeRules.groups[effect] : null;
 const globeHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const within = (v, lo, hi) => Number.isFinite(v) && lo <= v && v <= hi;
 
-function acceptsGlobeOption(rule, value) {
+export function acceptsGlobeOption(rule, value) {
   if (rule === 'color') return globeHex(value);
   if (rule === 'boolean') return typeof value === 'boolean';
   if (rule === 'palette')
@@ -409,6 +419,21 @@ const surfacePresets = {
     rimIntensity: 0.5,
     rimPower: 3,
   },
+  'atlas-stars': {
+    backgroundColor: '#0b1b23',
+    landColor: '#8ba1a2',
+    oceanColor: '#24404c',
+    atmosphereColor: '#82c6e4',
+    atmosphereAltitude: 0.195,
+    rimColor: '#94dbea',
+    rimIntensity: 0.44,
+    rimPower: 7,
+    ambientLight: 1.3,
+    directionalLight: 1.7,
+    bumpScale: 4.9,
+    stars: true,
+    graticules: true,
+  },
   'satellite-dark': { backgroundColor: '#040917', atmosphereColor: '#4067b1' },
   'satellite-day': { backgroundColor: '#040917', atmosphereColor: '#4987df' },
 };
@@ -453,7 +478,71 @@ function globeAtlas(style, options) {
   ctx.globalCompositeOperation = 'destination-over';
   ctx.fillStyle = options.oceanColor;
   ctx.fillRect(0, 0, width, height);
+  if (style === 'atlas-stars' && options.graticules) {
+    // Keep the meridians continuous through the polar caps and soften the grid at the limb.
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#d5edf117';
+    ctx.beginPath();
+    for (let i = 0; i <= 36; i++) {
+      const d = (i * width) / 36;
+      ctx.moveTo(d, 0);
+      ctx.lineTo(d, height);
+      if (i < 18) {
+        ctx.moveTo(0, d);
+        ctx.lineTo(width, d);
+      }
+    }
+    ctx.stroke();
+  }
   return canvas;
+}
+
+// Fixed seed keeps the sky still across captures, resizing and style switches.
+function starBackdrop(globe, three, color) {
+  const scene = globe.scene();
+  const previous = scene.background;
+  const canvas = document.createElement('canvas');
+  const size = 1536;
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d');
+  context.fillStyle = color;
+  context.fillRect(0, 0, size, size);
+  let seed = 1588;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  for (let i = 0; i < 6500; i++) {
+    const x = random() * size,
+      y = random() * size,
+      intensity = random() ** 4;
+    const radius = 0.42 + intensity * 0.83;
+    context.globalAlpha = 0.1 + intensity * 0.31;
+    context.fillStyle = i % 6 ? '#a0ccdd' : '#ffeccc';
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fill();
+    if (intensity > 0.77) {
+      context.globalAlpha = 0.05;
+      context.beginPath();
+      context.arc(x, y, radius * 2.6, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  const map = new three.CanvasTexture(canvas);
+  map.colorSpace = three.SRGBColorSpace;
+  map.wrapS = map.wrapT = three.RepeatWrapping;
+  const resize = () => map.repeat.set(globe.width() / size, globe.height() / size);
+  resize();
+  const observer = new ResizeObserver(resize);
+  observer.observe(globe.renderer().domElement);
+  scene.background = map;
+  return () => {
+    observer.disconnect();
+    if (scene.background === map) scene.background = previous;
+    map.dispose();
+  };
 }
 
 export function surfaceOptions(style, options = {}) {
@@ -472,6 +561,7 @@ export function surfaceOptions(style, options = {}) {
     directionalLight: 1.5,
     bumpScale: 0,
     graticules: false,
+    stars: false,
     ...surfacePresets[style],
     ...values,
   };
@@ -479,21 +569,46 @@ export function surfaceOptions(style, options = {}) {
 
 // Keep one material. A slow image from a previous style must never replace the newly selected one.
 export function createSurface(globe, three) {
+  let removeSky;
   let revision = 0,
     current;
   const material = globe.globeMaterial();
   // Add a view-dependent inner rim to Globe.GL's lit surface, without another sphere or draw call.
+  const highlands = { value: 0 };
   const rim = { tint: { value: new three.Color() }, intensity: { value: 0 }, power: { value: 1 } };
+  // Globe.GL clears its initially empty bumpImageUrl asynchronously. A warm texture
+  // cache can win that race. Keep ownership of the selected map across the first frame.
+  let relief;
+  const originalRender = material.onBeforeRender;
+  material.onBeforeRender = function (...args) {
+    originalRender.apply(this, args);
+    if (relief && !this.bumpMap) {
+      this.bumpMap = relief;
+      this.needsUpdate = true;
+    }
+  };
   const originalCompile = material.onBeforeCompile;
   material.onBeforeCompile = function (shader, renderer) {
     originalCompile.call(this, shader, renderer);
-    Object.assign(shader.uniforms, { rimTint: rim.tint, rimStrength: rim.intensity, rimPower: rim.power });
+    Object.assign(shader.uniforms, {
+      rimTint: rim.tint,
+      rimStrength: rim.intensity,
+      rimPower: rim.power,
+      highlands,
+    });
     shader.fragmentShader =
-      'uniform vec3 rimTint; uniform float rimStrength, rimPower;\n' +
+      'uniform vec3 rimTint; uniform float rimStrength, rimPower, highlands;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
         float rimAngle=1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);
+        #ifdef USE_BUMPMAP
+          if (highlands > 0.) {
+            float altitude = texture2D(bumpMap, vBumpMapUv).r;
+            outgoingLight *= 1. + highlands * altitude * vec3(1.27,1.1,1.);
+            outgoingLight *= (1. - .32*rimAngle);
+          }
+        #endif
         outgoingLight+=rimTint*rimStrength*pow(rimAngle,rimPower);
         #include <opaque_fragment>
       `
@@ -501,7 +616,8 @@ export function createSurface(globe, three) {
   };
   function disposeMaps() {
     material.map?.dispose();
-    material.bumpMap?.dispose();
+    relief?.dispose();
+    relief = null;
     material.map = material.bumpMap = null;
   }
   function set(style, options = {}, texture) {
@@ -511,18 +627,21 @@ export function createSurface(globe, three) {
       throw Error('Custom imagery needs a satellite style and HTTP(S) texture URL');
     const ticket = ++revision;
     current = style;
+    removeSky?.();
+    removeSky = s.stars ? starBackdrop(globe, three, s.backgroundColor) : null;
     globe
       .backgroundColor(s.backgroundColor)
       .showAtmosphere(s.atmosphere)
       .atmosphereColor(s.atmosphereColor)
       .atmosphereAltitude(s.atmosphereAltitude)
-      .showGraticules(s.graticules);
+      .showGraticules(s.graticules && style !== 'atlas-stars');
     for (const light of globe.lights()) {
       if (light.isAmbientLight) light.intensity = s.ambientLight;
       else if (light.isDirectionalLight) light.intensity = s.directionalLight;
     }
     disposeMaps();
     rim.tint.value.set(s.rimColor ?? s.atmosphereColor);
+    highlands.value = style === 'atlas-stars' ? 1 : 0;
     rim.power.value = s.rimPower;
     rim.intensity.value = s.rimIntensity;
     material.shininess = 4;
@@ -540,6 +659,7 @@ export function createSurface(globe, three) {
               return;
             }
             if (slot === 'map') tex.colorSpace = three.SRGBColorSpace;
+            else relief = tex;
             material[slot] = tex;
             material.needsUpdate = true;
           },
@@ -565,6 +685,9 @@ export function createSurface(globe, three) {
     },
     destroy() {
       revision++;
+      material.onBeforeRender = originalRender;
+      material.onBeforeCompile = originalCompile;
+      removeSky?.();
       disposeMaps();
     },
   };
@@ -646,6 +769,8 @@ export function bindGlobeMotion(globe, runtime) {
   const previous = scene.onBeforeRender;
   function beforeFrame(...args) {
     previous.apply(this, args);
+    // Camera controls also work with motion paused and reduced-motion preferences.
+    runtime.labels?.render();
     const now = performance.now();
     let active = false;
     for (const layer of runtime.layers.values()) {
@@ -654,7 +779,7 @@ export function bindGlobeMotion(globe, runtime) {
       if (layer.packet.rise || layer.packet.cycle) active = true;
     }
     // Release the render hook after the last one-shot animation.
-    if (!active) runtime.motion();
+    if (!active && !runtime.labels) runtime.motion();
   }
   function resetClocks() {
     for (const layer of runtime.layers.values()) layer.timeline.last = null;
@@ -749,7 +874,7 @@ export function globeRuntime(globe) {
       motion() {
         if (runtime.disposed) return;
         const active = [...layers.values()].filter((layer) => layer.visible && !layer.paused);
-        if (active.some(({ packet }) => packet.rise || packet.cycle)) {
+        if (runtime.labels || active.some(({ packet }) => packet.rise || packet.cycle)) {
           runtime.unbindMotion ??= bindGlobeMotion(globe, runtime);
         } else if (runtime.unbindMotion) {
           runtime.unbindMotion();
@@ -2166,6 +2291,390 @@ export function createViz(globe, { effect, data, ...options } = {}) {
   return new COMPONENTS[effect](globe, options).setData(data);
 }
 
+const globePlaces = {"source":"Natural Earth 1:10m Populated Places and 1:110m Admin 0 label points. Selected and localized for display, in priority order. Adjusted label positions for China, Russia and Indonesia. Singapore uses its city position.","columns":["zh","en","longitude","latitude"],"countries":[["\u4e2d\u56fd","China",102.6,35.5],["\u65e5\u672c","Japan",138.4422,36.1425],["\u5370\u5ea6","India",79.3581,22.6869],["\u4fc4\u7f57\u65af","Russia",95.8,62.3],["\u6fb3\u5927\u5229\u4e9a","Australia",134.0497,-24.1295],["\u5370\u5ea6\u5c3c\u897f\u4e9a","Indonesia",114.4,-1.8],["\u54c8\u8428\u514b\u65af\u5766","Kazakhstan",68.6855,49.0541],["\u8499\u53e4","Mongolia",104.1504,45.9975],["\u97e9\u56fd","South Korea",128.1295,36.3849],["\u6cf0\u56fd","Thailand",101.0732,15.4597],["\u9a6c\u6765\u897f\u4e9a","Malaysia",113.8371,2.5287],["\u83f2\u5f8b\u5bbe","Philippines",122.465,11.198],["\u8d8a\u5357","Vietnam",105.3873,21.7154],["\u5df4\u57fa\u65af\u5766","Pakistan",68.5456,29.3284],["\u4f0a\u6717","Iran",54.9315,32.1662],["\u6c99\u7279\u963f\u62c9\u4f2f","Saudi Arabia",44.6996,23.8069],["\u571f\u8033\u5176","Turkey",34.5083,39.3454],["\u57c3\u53ca","Egypt",29.4458,26.1862],["\u80af\u5c3c\u4e9a","Kenya",37.9076,0.549],["\u5357\u975e","South Africa",23.6657,-29.7088],["\u5df4\u897f","Brazil",-49.5594,-12.0987],["\u7f8e\u56fd","United States",-97.4826,39.5385],["\u52a0\u62ff\u5927","Canada",-101.9107,60.3243],["\u963f\u6839\u5ef7","Argentina",-64.1733,-33.5012],["\u58a8\u897f\u54e5","Mexico",-102.2894,23.92],["\u82f1\u56fd","United Kingdom",-2.1163,54.4027],["\u6cd5\u56fd","France",2.5523,46.6961],["\u5fb7\u56fd","Germany",9.6783,50.9617],["\u610f\u5927\u5229","Italy",11.0769,44.7325],["\u897f\u73ed\u7259","Spain",-3.4647,40.091],["\u745e\u5178","Sweden",19.0171,65.8592],["\u65b0\u897f\u5170","New Zealand",172.787,-39.759],["\u79d8\u9c81","Peru",-72.9002,-12.9767],["\u54e5\u4f26\u6bd4\u4e9a","Colombia",-73.1743,3.3731],["\u667a\u5229","Chile",-72.3189,-38.1518],["\u5c3c\u65e5\u5229\u4e9a","Nigeria",7.5032,9.4398],["\u57c3\u585e\u4fc4\u6bd4\u4e9a","Ethiopia",39.0886,8.0328],["\u963f\u5c14\u53ca\u5229\u4e9a","Algeria",2.8082,27.3974],["\u521a\u679c\uff08\u91d1\uff09","DR Congo",23.4588,-1.8582],["\u65b0\u52a0\u5761","Singapore",103.8539,1.295],["\u632a\u5a01","Norway",9.68,61.3571],["\u82ac\u5170","Finland",27.2764,63.2524],["\u51b0\u5c9b","Iceland",-18.6737,64.7793],["\u6ce2\u5170","Poland",19.4905,51.9903],["\u4e4c\u514b\u5170","Ukraine",32.1409,49.7247],["\u745e\u58eb","Switzerland",7.464,46.7191],["\u5e0c\u814a","Greece",21.7257,39.4928],["\u8377\u5170","Netherlands",5.6114,52.4222],["\u5965\u5730\u5229","Austria",14.1305,47.5189],["\u8461\u8404\u7259","Portugal",-8.2718,39.6067],["\u7231\u5c14\u5170","Ireland",-7.7986,53.0787],["\u4e39\u9ea6","Denmark",9.0182,55.967],["\u5b5f\u52a0\u62c9\u56fd","Bangladesh",89.685,24.215],["\u65af\u91cc\u5170\u5361","Sri Lanka",80.7048,7.5811],["\u5c3c\u6cca\u5c14","Nepal",83.6399,28.2979],["\u67ec\u57d4\u5be8","Cambodia",104.5049,12.6476],["\u8001\u631d","Laos",102.5339,19.4318],["\u7f05\u7538","Myanmar",95.8045,21.5739],["\u963f\u5bcc\u6c57","Afghanistan",66.4966,34.1643],["\u4e4c\u5179\u522b\u514b\u65af\u5766","Uzbekistan",64.0054,41.6936],["\u571f\u5e93\u66fc\u65af\u5766","Turkmenistan",58.6766,39.8552],["\u5409\u5c14\u5409\u65af\u65af\u5766","Kyrgyzstan",74.5326,41.6685],["\u5854\u5409\u514b\u65af\u5766","Tajikistan",72.5873,38.1998],["\u963f\u8054\u914b","UAE",54.5473,23.4663],["\u4f0a\u62c9\u514b","Iraq",43.2618,33.094],["\u963f\u66fc","Oman",57.3366,22.1204],["\u7ea6\u65e6","Jordan",36.376,30.805],["\u5361\u5854\u5c14","Qatar",51.1435,25.2374],["\u5df4\u5e03\u4e9a\u65b0\u51e0\u5185\u4e9a","Papua New Guinea",143.9102,-5.6953],["\u6590\u6d4e","Fiji",177.9754,-17.8261],["\u8d5e\u6bd4\u4e9a","Zambia",26.3953,-14.6608],["\u6469\u6d1b\u54e5","Morocco",-7.1873,31.6507],["\u5229\u6bd4\u4e9a","Libya",18.011,26.6389],["\u82cf\u4e39","Sudan",29.2607,16.3307],["\u5766\u6851\u5c3c\u4e9a","Tanzania",34.9592,-6.0519],["\u9a6c\u8fbe\u52a0\u65af\u52a0","Madagascar",46.7042,-18.6283],["\u5b89\u54e5\u62c9","Angola",17.9842,-12.1828],["\u7eb3\u7c73\u6bd4\u4e9a","Namibia",17.1082,-20.5753],["\u535a\u8328\u74e6\u7eb3","Botswana",24.1792,-22.1026],["\u9a6c\u91cc","Mali",-2.0385,18.6927],["\u5c3c\u65e5\u5c14","Niger",9.5044,17.4462],["\u4e4d\u5f97","Chad",18.645,15.143],["\u585e\u5185\u52a0\u5c14","Senegal",-14.7786,15.1381],["\u52a0\u7eb3","Ghana",-1.0369,7.7176],["\u6d25\u5df4\u5e03\u97e6","Zimbabwe",29.9254,-18.9116],["\u83ab\u6851\u6bd4\u514b","Mozambique",37.8379,-13.9432],["\u7a81\u5c3c\u65af","Tunisia",9.0079,33.6873],["\u4e4c\u5e72\u8fbe","Uganda",32.9486,1.9726],["\u5580\u9ea6\u9686","Cameroon",12.4735,4.585],["\u7d22\u9a6c\u91cc","Somalia",45.1924,3.5689],["\u79d1\u7279\u8fea\u74e6","C\u00f4te d\u2019Ivoire",-5.5686,7.4914],["\u59d4\u5185\u745e\u62c9","Venezuela",-64.5994,7.1825],["\u73bb\u5229\u7ef4\u4e9a","Bolivia",-64.5934,-16.666],["\u5384\u74dc\u591a\u5c14","Ecuador",-78.1884,-1.2591],["\u5df4\u62c9\u572d","Paraguay",-60.1464,-21.6745],["\u4e4c\u62c9\u572d","Uruguay",-55.9669,-32.9611],["\u53e4\u5df4","Cuba",-77.9759,21.334],["\u5df4\u62ff\u9a6c","Panama",-80.3521,8.722],["\u54e5\u65af\u8fbe\u9ece\u52a0","Costa Rica",-84.0779,10.0651],["\u5371\u5730\u9a6c\u62c9","Guatemala",-90.4971,14.9821],["\u591a\u7c73\u5c3c\u52a0","Dominican Republic",-70.654,19.1041],["\u6bd4\u5229\u65f6","Belgium",4.8004,50.7854],["\u6377\u514b","Czech Republic",15.3776,49.8824],["\u7f57\u9a6c\u5c3c\u4e9a","Romania",24.9726,45.7332],["\u5308\u7259\u5229","Hungary",19.4479,47.0868],["\u585e\u5c14\u7ef4\u4e9a","Serbia",20.788,44.1899],["\u4fdd\u52a0\u5229\u4e9a","Bulgaria",25.1571,42.5088],["\u767d\u4fc4\u7f57\u65af","Belarus",28.4177,53.8219],["\u7231\u6c99\u5c3c\u4e9a","Estonia",25.8671,58.7249],["\u62c9\u8131\u7ef4\u4e9a","Latvia",25.4587,57.0669],["\u7acb\u9676\u5b9b","Lithuania",24.0899,55.1037],["\u514b\u7f57\u5730\u4e9a","Croatia",16.3724,45.8058],["\u65af\u6d1b\u4f10\u514b","Slovakia",19.0499,48.734],["\u963f\u585e\u62dc\u7586","Azerbaijan",47.211,40.4024],["\u683c\u9c81\u5409\u4e9a","Georgia",43.7357,41.8701],["\u4e9a\u7f8e\u5c3c\u4e9a","Armenia",44.8006,40.4591],["\u4e5f\u95e8","Yemen",45.8744,15.3282],["\u79d1\u5a01\u7279","Kuwait",47.314,29.4136],["\u9ece\u5df4\u5ae9","Lebanon",35.9929,34.1334],["\u4e0d\u4e39","Bhutan",90.0403,27.5367],["\u671d\u9c9c","North Korea",126.4445,39.8853],["\u4e1c\u5e1d\u6c76","East Timor",125.8547,-8.8037],["\u6587\u83b1","Brunei",114.5519,4.4483],["\u5e03\u57fa\u7eb3\u6cd5\u7d22","Burkina Faso",-1.3639,12.673],["\u4e2d\u975e\u5171\u548c\u56fd","Central African Republic",20.9069,6.9897],["\u52a0\u84ec","Gabon",11.8359,-0.4377],["\u521a\u679c\uff08\u5e03\uff09","Congo",15.9005,0.1423],["\u51e0\u5185\u4e9a","Guinea",-10.0164,10.6185],["\u9a6c\u62c9\u7ef4","Malawi",33.6081,-13.3867],["\u5362\u65fa\u8fbe","Rwanda",30.1039,-1.8972],["\u8d1d\u5b81","Benin",2.352,10.3248],["\u585e\u62c9\u5229\u6602","Sierra Leone",-11.7637,8.6174],["\u572d\u4e9a\u90a3","Guyana",-58.9426,5.1243],["\u82cf\u91cc\u5357","Suriname",-55.9109,4.144],["\u6d2a\u90fd\u62c9\u65af","Honduras",-86.8876,14.7948],["\u5c3c\u52a0\u62c9\u74dc","Nicaragua",-85.0693,12.6707],["\u5df4\u54c8\u9a6c","The Bahamas",-77.1467,26.4018],["\u7259\u4e70\u52a0","Jamaica",-77.3188,18.1371]],"cities":[["\u5317\u4eac","Beijing",116.3942,39.9017],["\u4e1c\u4eac","Tokyo",139.7495,35.687],["\u65b0\u5fb7\u91cc","New Delhi",77.2,28.6],["\u65b0\u52a0\u5761","Singapore",103.8539,1.295],["\u8fea\u62dc","Dubai",55.2869,25.2149],["\u6089\u5c3c","Sydney",151.2125,-33.8714],["\u66fc\u8c37","Bangkok",100.5147,13.7519],["\u9a6c\u5c3c\u62c9","Manila",120.9803,14.6061],["\u4e0a\u6d77","Shanghai",121.4346,31.2184],["\u5580\u4ec0","Kashgar",75.9699,39.4763],["\u73c0\u65af","Perth",115.8381,-31.9531],["\u5f00\u7f57","Cairo",31.248,30.0519],["\u5185\u7f57\u6bd5","Nairobi",36.8147,-1.2814],["\u4f0a\u65af\u5766\u5e03\u5c14","Istanbul",28.9743,41.0176],["\u96f7\u514b\u96c5\u672a\u514b","Reykjavik",-21.9365,64.1435],["\u5927\u7406","Dali",100.2503,25.5937],["\u4f26\u6566","London",-0.1187,51.5019],["\u83ab\u65af\u79d1","Moscow",37.6136,55.7541],["\u5df4\u9ece","Paris",2.353,48.8581],["\u5f00\u666e\u6566","Cape Town",18.433,-33.9181],["\u62c9\u5404\u65af","Lagos",3.3896,6.4452],["\u7ebd\u7ea6","New York",-73.9957,40.7216],["\u6d1b\u6749\u77f6","Los Angeles",-118.232,34.0492],["\u58a8\u897f\u54e5\u57ce","Mexico City",-99.1329,19.4444],["\u5723\u4fdd\u7f57","Sao Paulo",-46.627,-23.5567],["\u5e03\u5b9c\u8bfa\u65af\u827e\u5229\u65af","Buenos Aires",-58.4325,-34.6107],["\u5229\u9a6c","Lima",-77.052,-12.0461],["\u6e29\u54e5\u534e","Vancouver",-123.1236,49.2754],["\u5965\u514b\u5170","Auckland",174.763,-36.8481],["\u9a6c\u5fb7\u91cc","Madrid",-3.6853,40.402],["\u9996\u5c14","Seoul",126.9978,37.5683],["\u9999\u6e2f","Hong Kong",114.1831,22.3069],["\u96c5\u52a0\u8fbe","Jakarta",106.8275,-6.1725],["\u5b5f\u4e70","Mumbai",72.8758,19.0684],["\u5409\u9686\u5761","Kuala Lumpur",101.6887,3.1398],["\u67cf\u6797","Berlin",13.3996,52.5238],["\u7f57\u9a6c","Rome",12.4813,41.8979],["\u591a\u4f26\u591a","Toronto",-79.3895,43.6646],["\u829d\u52a0\u54e5","Chicago",-87.6352,41.848],["\u91cc\u7ea6\u70ed\u5185\u5362","Rio de Janeiro",-43.2121,-22.9073],["\u6ce2\u54e5\u5927","Bogota",-74.0853,4.5984],["\u8d6b\u5c14\u8f9b\u57fa","Helsinki",24.9325,60.1638],["\u5361\u8428\u5e03\u5170\u5361","Casablanca",-7.6183,33.6019],["\u7ea6\u7ff0\u5185\u65af\u5821","Johannesburg",28.0281,-26.1681],["\u4e9a\u7684\u65af\u4e9a\u8d1d\u5df4","Addis Ababa",38.6981,9.0353],["\u5fb7\u9ed1\u5170","Tehran",51.4224,35.6739],["\u4e4c\u5170\u5df4\u6258","Ulaanbaatar",106.9147,47.9186],["\u65b0\u897f\u4f2f\u5229\u4e9a","Novosibirsk",82.9581,55.0319],["\u58a8\u5c14\u672c","Melbourne",144.9731,-37.8181],["\u6a80\u9999\u5c71","Honolulu",-157.8583,21.3034],["\u5b89\u514b\u96f7\u5947","Anchorage",-149.8874,61.214],["\u5e7f\u5dde","Guangzhou",113.2618,23.1247],["\u6210\u90fd","Chengdu",104.0681,30.6719],["\u6df1\u5733","Shenzhen",114.0612,22.5481],["\u676d\u5dde","Hangzhou",120.1681,30.2519],["\u6b66\u6c49","Wuhan",114.2681,30.582],["\u5357\u4eac","Nanjing",118.778,32.052],["\u91cd\u5e86","Chongqing",106.593,29.5669],["\u897f\u5b89","Xian",108.8931,34.277],["\u54c8\u5c14\u6ee8","Harbin",126.648,45.7519],["\u5929\u6d25","Tianjin",117.1966,39.0828],["\u53f0\u5317","Taipei",121.5683,25.0358],["\u4e4c\u9c81\u6728\u9f50","Urumqi",87.5731,43.807],["\u62c9\u8428","Lhasa",91.1,29.645],["\u6606\u660e","Kunming",102.6974,25.0429],["\u5927\u8fde","Dalian",121.6279,38.9248],["\u9752\u5c9b","Qingdao",120.3281,36.0919],["\u957f\u6c99","Changsha",112.968,28.2019],["\u82cf\u5dde","Suzhou",116.9769,33.6381],["\u53a6\u95e8","Xiamen",118.0781,24.4519],["\u90d1\u5dde","Zhengzhou",113.6631,34.7569],["\u798f\u5dde","Fuzhou",119.2981,26.0819],["\u5170\u5dde","Lanzhou",103.7901,36.058],["\u5927\u962a","Osaka",135.5038,34.6911],["\u672d\u5e4c","Sapporo",141.3381,43.0769],["\u91dc\u5c71","Busan",129.0081,35.097],["\u6cb3\u5185","Hanoi",105.8481,21.0353],["\u80e1\u5fd7\u660e\u5e02","Ho Chi Minh City",106.703,10.7621],["\u8fbe\u5361","Dhaka",90.4066,23.725],["\u52a0\u5c14\u5404\u7b54","Kolkata",88.3691,22.5696],["\u73ed\u52a0\u7f57\u5c14","Bengaluru",77.5581,12.9719],["\u52a0\u5fb7\u6ee1\u90fd","Kathmandu",85.3147,27.7186],["\u79d1\u4f26\u5761","Colombo",79.8578,6.932],["\u5361\u62c9\u5947","Karachi",66.9881,24.8719],["\u4f0a\u65af\u5170\u5821","Islamabad",73.0806,33.6894],["\u5229\u96c5\u5f97","Riyadh",46.7205,24.6345],["\u591a\u54c8","Doha",51.533,25.2866],["\u963f\u5e03\u624e\u6bd4","Abu Dhabi",54.3666,24.4667],["\u5df4\u683c\u8fbe","Baghdad",44.3919,33.3406],["\u5b89\u66fc","Amman",35.9314,31.952],["\u5854\u4ec0\u5e72","Tashkent",69.2688,41.3038],["\u963f\u62c9\u6728\u56fe","Almaty",76.9131,43.3269],["\u4f0a\u5c14\u5e93\u8328\u514b","Irkutsk",104.2839,52.2846],["\u7b26\u62c9\u8fea\u6c83\u65af\u6258\u514b","Vladivostok",131.91,43.13],["\u96c5\u5e93\u8328\u514b","Yakutsk",129.735,62.035],["\u83ab\u5c14\u5179\u6bd4\u6e2f","Port Moresby",147.1925,-9.4647],["\u5e03\u91cc\u65af\u73ed","Brisbane",153.0331,-27.4531],["\u963f\u5fb7\u83b1\u5fb7","Adelaide",138.5981,-34.933],["\u60e0\u7075\u987f","Wellington",174.7772,-41.2921],["\u82cf\u74e6","Suva",178.4417,-18.133],["\u96c5\u5178","Athens",23.7314,37.9853],["\u5df4\u585e\u7f57\u90a3","Barcelona",2.1814,41.3852],["\u91cc\u65af\u672c","Lisbon",-9.1468,38.7247],["\u963f\u59c6\u65af\u7279\u4e39","Amsterdam",4.9147,52.3519],["\u65af\u5fb7\u54e5\u5c14\u6469","Stockholm",18.0663,59.3241],["\u54e5\u672c\u54c8\u6839","Copenhagen",12.5615,55.6805],["\u90fd\u67cf\u6797","Dublin",-6.257,53.3467],["\u5965\u65af\u9646","Oslo",10.748,59.9186],["\u534e\u6c99","Warsaw",21.0053,52.2309],["\u82cf\u9ece\u4e16","Zurich",8.5481,47.3819],["\u7ef4\u4e5f\u7eb3","Vienna",16.3647,48.202],["\u5e03\u62c9\u683c","Prague",14.4229,50.087],["\u5e03\u8fbe\u4f69\u65af","Budapest",19.0814,47.502],["\u7c73\u5170","Milan",9.2031,45.4719],["\u5e03\u9c81\u585e\u5c14","Brussels",4.3314,50.8353],["\u6155\u5c3c\u9ed1","Munich",11.573,48.1319],["\u65e5\u5185\u74e6","Geneva",6.14,46.21],["\u6cd5\u5170\u514b\u798f","Frankfurt",8.675,50.1],["\u57fa\u8f85","Kyiv",30.5147,50.4353],["\u5723\u5f7c\u5f97\u5821","St. Petersburg",30.3141,59.941],["\u8fbe\u5580\u5c14","Dakar",-17.4751,14.7178],["\u963f\u514b\u62c9","Accra",-0.2187,5.552],["\u963f\u5c14\u53ca\u5c14","Algiers",3.0486,36.765],["\u7a81\u5c3c\u65af","Tunis",10.1797,36.8028],["\u7f57\u5b89\u8fbe","Luanda",13.2325,-8.8363],["\u5580\u571f\u7a46","Khartoum",32.5322,15.59],["\u8fbe\u7d2f\u65af\u8428\u62c9\u59c6","Dar es Salaam",39.2664,-6.7981],["\u91d1\u6c99\u8428","Kinshasa",15.313,-4.3278],["\u5854\u90a3\u90a3\u5229\u4f5b","Antananarivo",47.5147,-18.9147],["\u6e29\u5f97\u548c\u514b","Windhoek",17.0835,-22.57],["\u65e7\u91d1\u5c71","San Francisco",-122.3996,37.7843],["\u897f\u96c5\u56fe","Seattle",-122.3153,47.6004],["\u6ce2\u58eb\u987f","Boston",-71.072,42.3319],["\u534e\u76db\u987f","Washington, D.C.",-77.0114,38.9015],["\u8fc8\u963f\u5bc6","Miami",-80.2261,25.7896],["\u4e9a\u7279\u5170\u5927","Atlanta",-84.3676,33.7395],["\u8fbe\u62c9\u65af","Dallas",-96.7947,32.772],["\u4e39\u4f5b","Denver",-104.986,39.7411],["\u4f11\u65af\u6566","Houston",-95.3484,29.7413],["\u8499\u7279\u5229\u5c14","Montreal",-73.5852,45.5019],["\u5361\u5c14\u52a0\u91cc","Calgary",-114.0819,51.0849],["\u54c8\u74e6\u90a3","Havana",-82.3661,23.1339],["\u5df4\u62ff\u9a6c\u57ce","Panama City",-79.535,8.97],["\u5723\u5730\u4e9a\u54e5","Santiago",-70.6505,-33.4402],["\u52a0\u62c9\u52a0\u65af","Caracas",-66.919,10.5029],["\u57fa\u591a","Quito",-78.502,-0.213],["\u5df4\u897f\u5229\u4e9a","Brasilia",-47.918,-15.7814],["\u9a6c\u7459\u65af","Manaus",-60.002,-3.0981],["\u62c9\u5df4\u65af","La Paz",-68.1519,-16.496],["\u8499\u5f97\u7ef4\u7684\u4e9a","Montevideo",-56.1868,-34.9054]]};
+
+const placeNames = {};
+for (const kind of ['cities', 'countries']) {
+  placeNames[kind] = new Set(globePlaces[kind].flatMap(([zh, en]) => [zh, en]));
+}
+const labelDefaults = {
+  mode: 'none',
+  language: 'zh',
+  cities: [],
+  countries: [],
+  highlight: '',
+  highlightColor: '#ffda86',
+};
+
+export function labelOptions(input, previous = labelDefaults) {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw Error('Expected a globe labels object');
+  for (const [key, value] of Object.entries(input)) {
+    const rule = Object.hasOwn(globeLabelRules, key) && globeLabelRules[key];
+    const valid =
+      rule === 'place'
+        ? value === '' || placeNames.cities.has(value) || placeNames.countries.has(value)
+        : rule === 'cities' || rule === 'countries'
+          ? Array.isArray(value) && value.every((name) => placeNames[rule].has(name))
+          : rule && acceptsGlobeOption(rule, value);
+    if (!valid) throw Error('Invalid globe labels.' + key);
+  }
+  return {
+    ...previous,
+    ...input,
+    cities: [...(input.cities ?? previous.cities)],
+    countries: [...(input.countries ?? previous.countries)],
+  };
+}
+
+// Interleave the two lists so a crowded view cannot spend its entire label budget on one type.
+export function globeLabelPlaces(options) {
+  const places = [];
+  for (const kind of ['cities', 'countries']) {
+    if (options.mode !== kind && options.mode !== 'both') continue;
+    const allowed = new Set(options[kind]);
+    globePlaces[kind].forEach(([zh, en, lng, lat], rank) => {
+      if (allowed.size && !allowed.has(zh) && !allowed.has(en)) return;
+      const highlighted = zh === options.highlight || en === options.highlight;
+      places.push({
+        name: options.language === 'zh' ? zh : en,
+        lng,
+        lat,
+        city: kind === 'cities',
+        explicit: allowed.size > 0,
+        highlighted,
+        rank,
+      });
+    });
+  }
+  return places.sort(
+    (a, b) =>
+      Number(b.highlighted) - Number(a.highlighted) ||
+      Number(b.explicit) - Number(a.explicit) ||
+      a.rank - b.rank
+  );
+}
+
+export function listGlobePlaces(language = 'zh') {
+  if (!globeLabelRules.language.includes(language)) throw Error('Invalid globe labels.language');
+  const name = ([zh, en]) => (language === 'zh' ? zh : en);
+  return { cities: globePlaces.cities.map(name), countries: globePlaces.countries.map(name) };
+}
+
+const glyphSize = 24;
+function placeFont(place) {
+  const size = glyphSize * (place.highlighted ? 1.2 : place.city ? 1 : 1.07);
+  return `${place.highlighted ? 600 : place.city ? 400 : 550} ${size}px "PingFang SC","Microsoft YaHei",system-ui,sans-serif`;
+}
+
+function paintPlace(ctx, place, options, light) {
+  const { width, height, anchor, highlighted, city, name } = place;
+  const accent = options.highlightColor;
+  const textColor = options.color ?? (light ? '#153649' : '#f4faf9');
+  const halo = light ? '#f6fbff' : '#091a25';
+  const cx = width / 2,
+    cy = height - (highlighted ? 32 : 24);
+  if (city) {
+    if (highlighted) {
+      const glow = ctx.createRadialGradient(cx, anchor, 1, cx, anchor, 31);
+      glow.addColorStop(0, accent + 'ea');
+      glow.addColorStop(0.38, accent + '85');
+      glow.addColorStop(1, accent + '00');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, anchor, 19, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+    ctx.shadowColor = halo;
+    ctx.shadowBlur = highlighted ? 0 : 8;
+    ctx.strokeStyle = highlighted ? '#fff6d6' : textColor;
+    ctx.fillStyle = highlighted ? accent : light ? '#f3f8fbb0' : '#152b38a0';
+    ctx.lineWidth = highlighted ? 2.8 : 2.2;
+    ctx.beginPath();
+    ctx.arc(cx, anchor, highlighted ? 9 : 6, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (highlighted) {
+    ctx.shadowColor = '#081c26a0';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#102732f5';
+    ctx.beginPath();
+    ctx.roundRect(6, cy - 24, width - 12, 49, 15);
+    ctx.fill();
+  }
+  ctx.font = placeFont(place);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = halo;
+  ctx.shadowBlur = highlighted ? 0 : 6;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = halo + (light ? 'd0' : '65');
+  ctx.fillStyle = highlighted ? accent : textColor;
+  if (!highlighted) ctx.strokeText(name, cx, cy);
+  ctx.fillText(name, cx, cy);
+}
+
+// Rasterize once per choice of labels. Rotation only moves the visible quads.
+function placeTexture(places, options, light, three, renderer) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const width = 1024;
+  let x = 0,
+    y = 0,
+    line = 0;
+  for (const place of places) {
+    ctx.font = placeFont(place);
+    place.width = Math.ceil(ctx.measureText(place.name).width) + (place.highlighted ? 46 : 24);
+    place.pinHeight = place.city ? (place.highlighted ? 50 : 22) : 0;
+    place.height = (place.highlighted ? 64 : 48) + place.pinHeight;
+    place.anchor = place.city ? (place.highlighted ? 30 : 14) : place.height / 2;
+    if (x + place.width > width) {
+      x = 0;
+      y += line;
+      line = 0;
+    }
+    place.x = x;
+    place.y = y;
+    line = Math.max(line, place.height);
+    x += place.width;
+  }
+  const ratio = Math.min(
+    Math.max(1.25, renderer.getPixelRatio()),
+    2,
+    renderer.capabilities.maxTextureSize / Math.max(width, y + line)
+  );
+  canvas.width = Math.ceil(width * ratio);
+  canvas.height = Math.ceil((y + line) * ratio);
+  for (const place of places) {
+    ctx.save();
+    ctx.setTransform(ratio, 0, 0, ratio, ratio * place.x, ratio * place.y);
+    ctx.beginPath();
+    ctx.rect(0, 0, place.width, place.height);
+    ctx.clip();
+    paintPlace(ctx, place, options, light);
+    ctx.restore();
+    place.u = (ratio * place.x) / canvas.width;
+    place.v = 1 - (ratio * place.y) / canvas.height;
+    place.u2 = (ratio * (place.x + place.width)) / canvas.width;
+    place.split = 1 - (ratio * (place.y + place.pinHeight)) / canvas.height;
+    place.v2 = 1 - (ratio * (place.y + place.height)) / canvas.height;
+  }
+  const texture = new three.CanvasTexture(canvas);
+  texture.colorSpace = three.SRGBColorSpace;
+  return texture;
+}
+
+// Perspective horizon: a surface point P faces camera C exactly when P·C > R².
+// Work in globe-local coordinates, including the initial spin and scale of Globe.GL.
+export function layoutGlobeLabels(places, options, { eye, radius, transform, width, height, focalLength }) {
+  const distance = eye.length() / radius;
+  if (distance <= 1) return [];
+  const screenRadius = focalLength / Math.sqrt(distance * distance - 1);
+  const size =
+    options.fontSize ??
+    Math.max(11, Math.min(24, Math.round(Math.min(width, height, screenRadius * 2.2) * 0.02)));
+  const scale = size / glyphSize;
+  const limit = options.maxCount ?? Math.min(40, Math.max(4, Math.round(screenRadius / 25)));
+  const projected = eye.clone().set(0, 0, 0).applyMatrix4(transform);
+  const cx = (width * (1 + projected.x)) / 2,
+    cy = (height * (1 - projected.y)) / 2;
+  const boxes = [];
+  for (const place of places) {
+    const facing = (place.position.dot(eye) / (radius * radius) - 1) / (distance - 1);
+    if (facing <= 0.035) continue;
+    projected.copy(place.position).applyMatrix4(transform);
+    const x = (width * (1 + projected.x)) / 2;
+    const y = (height * (1 - projected.y)) / 2;
+    const l = x - (place.width * scale) / 2,
+      r = x + (place.width * scale) / 2;
+    // At the lower limb, keep the pin fixed and put its caption above the city.
+    const marker = y - place.anchor * scale;
+    const below = marker + place.height * scale;
+    const above =
+      place.city &&
+      (below > height || (y > cy && Math.hypot(x - cx, below - cy - size * 0.5) > screenRadius));
+    const t = above ? marker - (place.height - place.pinHeight) * scale : marker;
+    const b = t + place.height * scale;
+    if (l < 0 || t < 0 || r > width || b > height) continue;
+    const overlaps = boxes.some((box) => {
+      // A country name has no pin. It can sit a little closer to a city without losing the distinction.
+      const gap = (place.explicit ? 0.1 : place.city === box.place.city ? 1.15 : 0.32) * size;
+      return l < box.r + gap && r > box.l - gap && t < box.b + gap && b > box.t - gap;
+    });
+    if (overlaps) continue;
+    const fade = Math.min(1, (facing - 0.035) / 0.14);
+    boxes.push({ place, l, r, t, b, marker, above, alpha: fade * fade * (3 - 2 * fade) });
+    if (boxes.length >= limit) break;
+  }
+  return boxes;
+}
+
+function placeBatch(three, map, count) {
+  const geometry = new three.BufferGeometry();
+  const position = new three.BufferAttribute(new Float32Array(count * 12), 3).setUsage(
+    three.DynamicDrawUsage
+  );
+  const uv = new three.BufferAttribute(new Float32Array(count * 8), 2).setUsage(three.DynamicDrawUsage);
+  geometry.setAttribute('position', position);
+  geometry.setAttribute('uv', uv);
+  const index = [];
+  for (let i = 0; i < count * 4; i += 4) index.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  geometry.setIndex(index);
+  geometry.setDrawRange(0, 0);
+  const material = new three.ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+    uniforms: { atlas: { value: map } },
+    vertexShader: `
+      varying vec2 glyphUV;
+      varying float opacity;
+      void main() {
+        glyphUV = uv;
+        opacity = position.z;
+        gl_Position = vec4(position.xy,0.,1.);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D atlas;
+      varying vec2 glyphUV;
+      varying float opacity;
+      void main() {
+        gl_FragColor = texture2D(atlas,glyphUV);
+        gl_FragColor.a *= opacity;
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const mesh = new three.Mesh(geometry, material);
+  mesh.name = 'MapDataFlow place names';
+  mesh.renderOrder = 1000;
+  mesh.frustumCulled = false;
+  mesh.raycast = () => {};
+  function upload(boxes, width, height) {
+    let quads = 0;
+    for (const { place, l, r, t, b, marker, above, alpha } of boxes) {
+      const left = (2 * l) / width - 1,
+        right = (2 * r) / width - 1;
+      function draw(y1, y2, v1, v2) {
+        const top = 1 - (2 * y1) / height,
+          bottom = 1 - (2 * y2) / height;
+        const n = 4 * quads++;
+        position.setXYZ(n, left, top, alpha);
+        position.setXYZ(n + 1, left, bottom, alpha);
+        position.setXYZ(n + 2, right, bottom, alpha);
+        position.setXYZ(n + 3, right, top, alpha);
+        uv.setXY(n, place.u, v1);
+        uv.setXY(n + 1, place.u, v2);
+        uv.setXY(n + 2, place.u2, v2);
+        uv.setXY(n + 3, place.u2, v1);
+      }
+      if (above) {
+        draw(t, marker, place.split, place.v2);
+        draw(marker, b, place.v, place.split);
+      } else draw(t, b, place.v, place.v2);
+    }
+    geometry.setDrawRange(0, quads * 6);
+    position.needsUpdate = uv.needsUpdate = true;
+  }
+  return { mesh, upload };
+}
+
+export function createGlobeLabels(globe, three, options, light) {
+  const places = globeLabelPlaces(options);
+  if (!places.length) return null;
+  const scene = globe.scene();
+  const radius = globe.getGlobeRadius();
+  for (const place of places)
+    place.position = new three.Vector3().copy(globe.getCoords(place.lat, place.lng));
+  const map = placeTexture(places, options, light, three, globe.renderer());
+  const { mesh, upload } = placeBatch(three, map, 2 * Math.min(places.length, options.maxCount ?? 40));
+  const transform = new three.Matrix4(),
+    last = new three.Matrix4(),
+    inverse = new three.Matrix4();
+  const eye = new three.Vector3();
+  let lastWidth, lastHeight, surface;
+  scene.add(mesh);
+  return {
+    render() {
+      surface ??= scene.getObjectByProperty('material', globe.globeMaterial())?.parent;
+      if (!surface || !surface.visible || surface.matrixWorld.getMaxScaleOnAxis() < 0.98) {
+        mesh.visible = false;
+        return;
+      }
+      mesh.visible = true;
+      const camera = globe.camera(),
+        width = globe.width(),
+        height = globe.height();
+      transform
+        .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        .multiply(surface.matrixWorld);
+      if (lastWidth === width && lastHeight === height && last.equals(transform)) return;
+      lastWidth = width;
+      lastHeight = height;
+      last.copy(transform);
+      inverse.copy(surface.matrixWorld).invert();
+      eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse);
+      upload(
+        layoutGlobeLabels(places, options, {
+          eye,
+          radius,
+          transform,
+          width,
+          height,
+          focalLength: (height * camera.projectionMatrix.elements[5]) / 2,
+        }),
+        width,
+        height
+      );
+    },
+    destroy() {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      map.dispose();
+    },
+  };
+}
+
+
+function defaultGlobeCenter(fieldOfView) {
+  const relative = Math.tan((50 * Math.PI) / 360) / Math.tan((fieldOfView * Math.PI) / 360);
+  return { lat: 16, lng: 12, altitude: Math.hypot(1, Math.sqrt(3.1 ** 2 - 1) * relative) - 1 };
+}
+
+// A narrow lens gives an atlas-like, nearly parallel view. Scale input sensitivity
+// to the apparent globe diameter, not the much larger camera distance.
+function configureLens(globe, fieldOfView) {
+  const camera = globe.camera();
+  if (fieldOfView === camera.fov) return;
+  const controls = globe.controls();
+  const relative = Math.tan((fieldOfView * Math.PI) / 360) / Math.tan((camera.fov * Math.PI) / 360);
+  const radius = globe.getGlobeRadius();
+  camera.fov = fieldOfView;
+  camera.updateProjectionMatrix();
+  function adjust() {
+    const distance = camera.position.length() / radius;
+    const altitude = Math.hypot(1, Math.sqrt(Math.max(0, distance * distance - 1)) * relative) - 1;
+    controls.rotateSpeed = Math.min(1.2, altitude * 0.3);
+    controls.zoomSpeed = Math.min(1.2, Math.sqrt(altitude) * 0.5);
+    // Keep a usable depth buffer for the graticules and near-surface layers.
+    const near = Math.max(0.05, (distance - 6) * radius * 0.05);
+    if (Math.abs(camera.near - near) > 0.001) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
+  }
+  adjust();
+  controls.addEventListener('change', adjust);
+  return () => controls.removeEventListener('change', adjust);
+}
 
 export function createGlobe(
   host,
@@ -2176,8 +2685,10 @@ export function createGlobe(
     h3 = globalThis.h3,
     style = 'dots',
     surface = {},
+    labels = {},
     texture,
-    center = { lat: 16, lng: 12, altitude: 2.1 },
+    fieldOfView = 50,
+    center = defaultGlobeCenter(fieldOfView),
     autoRotate = true,
     rotationSpeed = 0.16,
     motion = true,
@@ -2188,7 +2699,9 @@ export function createGlobe(
   if (!host || typeof GlobeCtor !== 'function') throw Error('Globe.GL is unavailable');
   if (!three?.CanvasTexture) throw Error('Provide the Three.js module via { three }');
   surfaceOptions(style, surface);
+  let currentLabels = labelOptions(labels);
   if (
+    !acceptsGlobeOption(globeViewRules.fieldOfView, fieldOfView) ||
     !center ||
     ![center.lat, center.lng, center.altitude].every(Number.isFinite) ||
     Math.abs(center.lat) > 90 ||
@@ -2217,6 +2730,7 @@ export function createGlobe(
     controls = globe.controls();
   globe.renderer().setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, pixelRatio));
   globe.pointOfView(center, 0);
+  const releaseLens = configureLens(globe, fieldOfView);
   controls.autoRotateSpeed = rotationSpeed;
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -2226,12 +2740,27 @@ export function createGlobe(
     if (!found) throw Error('Unknown globe layer: ' + id);
     return found;
   };
+  let light;
+  const setLabels = (patch) => {
+    if (runtime.disposed) throw Error('Globe has been destroyed');
+    const options = labelOptions(patch, currentLabels);
+    const next = createGlobeLabels(globe, three, options, base.style === 'atlas-light');
+    runtime.labels?.destroy();
+    runtime.labels = next;
+    currentLabels = options;
+    runtime.motion();
+    return globe;
+  };
   const setStyle = (preset, settings = {}, url) => {
     if (runtime.disposed) throw Error('Globe has been destroyed');
     globe.surfaceReady = base.set(preset, settings, url).then((applied) => {
       if (applied) runtime.surfaceLoaded = true;
       return applied;
     });
+    if (light !== (preset === 'atlas-light')) {
+      light = preset === 'atlas-light';
+      if (currentLabels.mode !== 'none') setLabels({});
+    }
     return globe.surfaceReady;
   };
   const setMotion = (enabled, finish = false) => {
@@ -2251,6 +2780,8 @@ export function createGlobe(
   };
   Object.assign(globe, {
     setStyle,
+    setLabels,
+    getLabels: () => labelOptions({}, currentLabels),
     getStyle: () => base.style,
     addLayer: (spec) => createViz(globe, spec),
     getLayer: (id) => runtime.layers.get(id),
@@ -2272,7 +2803,10 @@ export function createGlobe(
     destroy() {
       if (runtime.disposed) return;
       runtime.disposed = true;
+      releaseLens?.();
       runtime.unbindMotion?.();
+      runtime.labels?.destroy();
+      runtime.labels = null;
       for (const unlink of runtime.links ?? []) unlink();
       for (const layer of runtime.layers.values()) layer.destroy();
       base.destroy();
@@ -2444,7 +2978,7 @@ try {
       ? [0, (stageHeight - innerHeight) / 2]
       : [Math.min(left / 2, innerWidth * 0.22), -8];
     // Fit both the sphere and its tallest rotating marks. Keep the camera still during the rise.
-    const halfFov = ((instance?.camera().fov ?? 50) * Math.PI) / 360;
+    const halfFov = ((instance?.camera().fov ?? settings.fieldOfView) * Math.PI) / 360;
     const scale = (span) => innerHeight / (Math.max(1, span) * Math.tan(halfFov));
     const width = small ? innerWidth * 0.92 : innerWidth - left - 16;
     const height = small ? Math.min(innerHeight * 0.51, stageHeight - 24) : innerHeight * 0.94;
@@ -2469,6 +3003,9 @@ try {
     center: initial(),
     motion: !reduced(),
   }));
+  const placeMode = document.getElementById('place-mode');
+  placeMode.value = globe.getLabels().mode;
+  placeMode.addEventListener('change', () => globe.setLabels({ mode: placeMode.value }));
   const ready = new Promise((resolve) => globe.onGlobeReady(resolve));
   let previousFit = initial().altitude;
   const resize = new ResizeObserver(() => {

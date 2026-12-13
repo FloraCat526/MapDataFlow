@@ -81,7 +81,7 @@ export function globeRuntime(globe) {
       motion() {
         if (runtime.disposed) return;
         const active = [...layers.values()].filter((layer) => layer.visible && !layer.paused);
-        if (active.some(({ packet }) => packet.rise || packet.cycle)) {
+        if (runtime.labels || active.some(({ packet }) => packet.rise || packet.cycle)) {
           runtime.unbindMotion ??= bindGlobeMotion(globe, runtime);
         } else if (runtime.unbindMotion) {
           runtime.unbindMotion();

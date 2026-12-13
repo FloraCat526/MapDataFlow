@@ -74,6 +74,8 @@ export function bindGlobeMotion(globe, runtime) {
   const previous = scene.onBeforeRender;
   function beforeFrame(...args) {
     previous.apply(this, args);
+    // Camera controls also work with motion paused and reduced-motion preferences.
+    runtime.labels?.render();
     const now = performance.now();
     let active = false;
     for (const layer of runtime.layers.values()) {
@@ -82,7 +84,7 @@ export function bindGlobeMotion(globe, runtime) {
       if (layer.packet.rise || layer.packet.cycle) active = true;
     }
     // Release the render hook after the last one-shot animation.
-    if (!active) runtime.motion();
+    if (!active && !runtime.labels) runtime.motion();
   }
   function resetClocks() {
     for (const layer of runtime.layers.values()) layer.timeline.last = null;

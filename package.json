@@ -24,6 +24,7 @@
     "src/providers/capabilities.json",
     "src/globe/options.json",
     "src/globe/land.json",
+    "src/globe/places.json",
     "templates/html/**/*.html",
     "templates/video/geojson/gitignore.txt",
     "templates/video/geojson/remotion.config.ts",

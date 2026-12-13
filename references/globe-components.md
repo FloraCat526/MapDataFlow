@@ -2,7 +2,7 @@
 
 用 `style` 选择球面，用 `surface` 调整陆地、海洋和光照。数据效果通过 `addLayer` 独立叠加。更换球面时，现有数据、筛选和相机保持不变。
 
-运行 `python3 scripts/list_providers.py --domain globe` 可查询球面、图层 ID 及对应的中文名 `effectLabels`。五种球面和九种图层使用同一套 [JavaScript 入口](../src/globe/index.mjs)。[Globe.GL](https://globe.gl/) 负责球体、相机和原生图层，Three.js 渲染自定义几何和着色器，蜂窝热力柱使用 [H3](https://h3geo.org/docs/api/indexing/)。渲染归属为 `third-party`，图商标识为 `globe.gl`。指定其他图商时先核对[图商能力](providers.md)，生成器会拒绝不匹配的指定。
+运行 `python3 scripts/list_providers.py --domain globe` 可查询球面、图层 ID 及对应的中文名 `effectLabels`。六种球面和九种图层使用同一套 [JavaScript 入口](../src/globe/index.mjs)。[Globe.GL](https://globe.gl/) 负责球体、相机和原生图层，Three.js 渲染自定义几何和着色器，蜂窝热力柱使用 [H3](https://h3geo.org/docs/api/indexing/)。渲染归属为 `third-party`，图商标识为 `globe.gl`。指定其他图商时先核对[图商能力](providers.md)，生成器会拒绝不匹配的指定。
 
 ## 1. 初始化与切换球面
 
@@ -11,6 +11,7 @@
 | `dots`（默认） | 疏朗点阵勾勒大陆，无国界 | 呼吸点、跨洲飞线、对比节点 |
 | `atlas-dark` | 深蓝海陆与地形明暗 | 地震密度、带发光顶端的热力柱 |
 | `atlas-light` | 浅蓝海洋、浅色浮雕陆地 | 蜂窝热力柱、逐点热力柱 |
+| `atlas-stars` | 星空浮雕，灰青地形、深色海洋与经纬网 | 城市与国家定位、航空网络、地理叙事 |
 | `satellite-dark` | 调暗的自然色影像 | 发光散点、消费或人口分布 |
 | `satellite-day` | 自然色影像 | 三维起伏热力图和事件分布 |
 
@@ -58,6 +59,9 @@ const lights = globe.addLayer({
 | 初始化参数 | 说明 |
 | --- | --- |
 | `center` | JS 使用 `{lat,lng,altitude}`，高度以地球半径为单位。HTML 配置使用 `[纬度,经度,高度]`。数据坐标始终用 `[经度,纬度]` |
+| `fieldOfView` | 垂直视场角 5°–85°，默认 50°。角度越小，呈现相同球体大小所需的相机距离越远 |
+| `labels` | 地名标注对象，默认关闭。见下方配置 |
+| `surface.stars` | 星空背景开关，星空浮雕默认开启。可与 `surface.graticules` 分别控制 |
 | `autoRotate`、`rotationSpeed`、`motion`、`pixelRatio` | 默认自转、速度 0.16、开启动画，像素比上限 1.75。关闭自转可保留呼吸和飞线动画 |
 | `surface.backgroundColor`、`landColor`、`oceanColor` | 六位十六进制颜色。卫星影像自带海陆颜色 |
 | `surface.dotSpacing`、`dotRadius`、`dotOpacity` | 仅点阵。间距、半径以球面角度表示，默认 1.55°、0.18°、0.75。点阵不参与数据统计和拾取 |
@@ -65,6 +69,65 @@ const lights = globe.addLayer({
 | `surface.rimColor`、`rimIntensity`、`rimPower` | 球缘高光的颜色、强度和收束程度。强度为零可关闭 |
 | `surface.ambientLight`、`directionalLight`、`bumpScale`、`graticules` | 环境光、方向光、地形明暗、经纬网。`bumpScale: 0` 跳过地形纹理加载 |
 | `texture` | 仅 JS，卫星风格可传允许跨域的 HTTP(S) 等距圆柱投影影像 URL |
+
+### 地名标注与星空浮雕
+
+地名属于地球视图，独立于九种数据图层。六种球面都能使用标注。切换风格、暂停动效或关闭业务图层时，地名设置保持不变。它们不会加入 `getLayers()`、参与统计或拦截数据点击。
+
+`atlas-stars` 用灰青浮雕陆地、深蓝海洋、细经纬网和星空表现地球。下面的视角适用于接近方形的画布，使用较窄的透视视角让欧亚大陆和澳大利亚同时入镜。`center.altitude` 仍以地球半径为单位。可直接用下列配置初始化一个只显示地名的地球，再按需添加数据图层。
+
+```js
+import Globe from 'globe.gl';
+import * as three from 'three';
+import { createGlobe, listGlobePlaces } from '@floracat/geo-data-viz/globe';
+
+const earth = createGlobe(document.getElementById('earth'), {
+  GlobeCtor: Globe, three, style: 'atlas-stars',
+  fieldOfView: 5, center: { lat: 28, lng: 101, altitude: 24.65 },
+  autoRotate: false,
+  labels: {mode: 'cities', language: 'zh', highlight: '北京'}
+});
+await earth.surfaceReady;
+```
+
+需要调整时，按需调用下面的接口。最后一行会隐藏地名。
+
+```js
+const {cities, countries} = listGlobePlaces('zh');
+earth.setLabels({mode: 'countries', highlight: '中国'});
+earth.setLabels({
+  mode: 'both', cities: ['北京', '东京', '新加坡', '悉尼'],
+  countries: ['中国', '印度', '澳大利亚'], highlight: '北京'
+});
+console.log(earth.getLabels());
+earth.setLabels({mode: 'none'});
+```
+
+| `labels` 参数 | 用法 |
+| --- | --- |
+| `mode` | `none`（默认）、`countries`、`cities`、`both`，依次表示关闭、仅国家、仅城市和同时显示 |
+| `language` | `zh`（默认）或 `en`。切换语言时按同一位置显示译名 |
+| `countries`、`cities` | 分别从内置名称中选取，接受中英文名称数组。传 `[]` 恢复该类的自动选择。`listGlobePlaces('zh')` 和 `listGlobePlaces('en')` 返回可用名单 |
+| `highlight` | 传入一个名称，优先标注并高亮。传 `''` 取消。仍遵循显示模式、名单和可见半球限制 |
+| `fontSize`、`maxCount` | 基础字号为 9–28 的整数，单位为 CSS 像素。显示上限为 1–64 的整数。省略时随画布及球体大小调整，放大后可显示更多地名 |
+| `color`、`highlightColor` | 六位十六进制颜色。普通地名默认适配深浅底色，选中地名默认使用暖金色 |
+
+`setLabels(patch)` 合并更新，`getLabels()` 返回当前设置的副本。标注先按高亮、指定名单与内置顺序排序，再剔除球背、画布外和相互遮挡的文字。国家名使用代表点，城市名带定位圈。代表点不表示首都。名单仅控制候选范围，无法保证所有名字同时可见。切换标注不会改变镜头，也不会绘制国界。
+
+在 Skill 的 JSON 中，将 `labels`、`fieldOfView` 与 `style` 放在顶层。下面的配置可配合仓库中的 `examples/data/flights.json` 使用。生成的 HTML 左下角可切换地名模式。页面按屏幕自动调整起始距离。
+
+```json
+{
+  "domain": "globe",
+  "style": "atlas-stars",
+  "fieldOfView": 5,
+  "center": [28, 101, 2.1],
+  "autoRotate": false,
+  "labels": {"mode": "cities", "language": "zh", "highlight": "北京", "maxCount": 10},
+  "title": "全球航空连接",
+  "effect": "flight"
+}
+```
 
 ## 2. 选择图层
 
@@ -193,6 +256,7 @@ globe.setLayerVisibility('routes', true);
 | 操作 | 接口 |
 | --- | --- |
 | 管理球面 | `await globe.surfaceReady`、`await globe.setStyle(name, surface, texture)`、`globe.getStyle()` |
+| 管理地名 | `globe.setLabels(patch)`、`globe.getLabels()`。用模块导出的 `listGlobePlaces(language)` 查询可选名称 |
 | 管理图层 | `addLayer(spec)`、`getLayer(id)`、`getLayers()`、`setData(id, data)`、`setLayerStyle(id, patch)`、`setLayerVisibility(id, visible)`、`removeLayer(id)` |
 | 直接操作图层 | `setData(data)`、`setStyle(patch)`、`setVisible(visible)`、`pause()`、`play()`、`inspect()`、`destroy()` |
 | 交互 | `onPick(row, event, layer)` 返回对应图层的记录。地球支持 `pause()`、`play()`、`setAutoRotate(enabled, speed)`、`resetView(duration)`，退出时调用 `destroy()` |
@@ -223,5 +287,7 @@ python3 scripts/build_visual_html.py WORK/events.geojson --spec WORK/spec.json -
 ```
 
 不同图层使用各自的数据时，输入文件可写成 `{"sources":{"cities":...,"routes":...}}`，各层用 `source` 引用名称。图层只嵌入展示所需字段和通过筛选的记录。热力图和蜂窝热力柱仍会嵌入点坐标与权重，涉及敏感位置时要在生成前做空间聚合或脱敏。已有输出需显式传 `--overwrite`。HTML 支持多层切换、旋转、缩放、复位和减少动态效果偏好。打开 HTML 需要支持 WebGL2 和 import map 的浏览器，联网加载 esm.sh、jsDelivr 上的依赖和选定纹理。
+
+[地名表](../src/globe/places.json) 从 Natural Earth [1:10m 人口聚居地](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/)和 [1:110m 国家标注点](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/)中选取，包含 150 座城市和 138 个国家的中英文名称。为球面显示调整了部分名称、代表点和标注顺序。这是一份精选名单，不表示人口排名。
 
 点阵和图集使用 [Natural Earth 公共领域陆地轮廓](https://www.naturalearthdata.com/about/terms-of-use/)，由 [world-atlas](https://github.com/topojson/world-atlas) 的 1:110m 陆地数据转换得到，不含国界。自然色和地形纹理来自 [three-globe](https://github.com/vasturiano/three-globe/tree/master/example/img)。发布前应核对数据与纹理来源，并检查另一半球、交互拾取、窄屏可见性及目标设备帧率。

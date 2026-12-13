@@ -7,6 +7,11 @@ from mapdataflow.globe.inputs import coordinate, scalar
 from mapdataflow.paths import SRC
 
 RULES = json.loads((SRC / 'globe/options.json').read_text(encoding='utf-8'))
+PLACE_NAMES = {
+    key: {name for row in entries for name in row[:2]}
+    for key, entries in json.loads((SRC / 'globe/places.json').read_text(encoding='utf-8')).items()
+    if key in ('cities', 'countries')
+}
 LAYER_KEYS = (
     'id',
     'effect',
@@ -29,6 +34,14 @@ def _color(value):
 
 
 def _accepts(rule, value):
+    if rule == 'place':
+        return isinstance(value, str) and (
+            value == '' or any(value in names for names in PLACE_NAMES.values())
+        )
+    if rule in ('cities', 'countries'):
+        return isinstance(value, list) and all(
+            isinstance(name, str) and name in PLACE_NAMES[rule] for name in value
+        )
     if rule == 'color':
         return _color(value)
     if rule == 'boolean':
@@ -78,10 +91,18 @@ def validate_view(options):
     if preset not in RULES['surfaces']:
         raise ValueError('Unknown globe style')
     validate_style('surface', surface)
+    labels = options.get('labels', {})
+    if not isinstance(labels, dict):
+        raise ValueError('Expected a globe labels object')
+    for key, value in labels.items():
+        if key not in RULES['labels'] or not _accepts(RULES['labels'][key], value):
+            raise ValueError(f'Invalid globe labels.{key}')
     if preset != 'dots' and any(k.startswith('dot') for k in surface):
         raise ValueError('Dot options require dots style')
     if preset.startswith('satellite') and {'landColor', 'oceanColor'}.intersection(surface):
         raise ValueError('Satellite imagery uses its own colors')
+    if not _accepts(RULES['view']['fieldOfView'], options.get('fieldOfView', 50)):
+        raise ValueError('Invalid globe fieldOfView')
     center = options['center']
     if (
         not isinstance(center, (list, tuple))

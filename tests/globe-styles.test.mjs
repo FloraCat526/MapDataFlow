@@ -7,7 +7,14 @@ import { globeDensity } from '../src/globe/layers/heat.mjs';
 import { globeBins } from '../src/globe/layers/hexagon.mjs';
 
 test('surface presets are independent of markers and component styles fail closed', () => {
-  assert.deepEqual(GLOBE_STYLES, ['dots', 'atlas-dark', 'atlas-light', 'satellite-dark', 'satellite-day']);
+  assert.deepEqual(GLOBE_STYLES, [
+    'dots',
+    'atlas-dark',
+    'atlas-light',
+    'atlas-stars',
+    'satellite-dark',
+    'satellite-day',
+  ]);
   for (const preset of GLOBE_STYLES)
     assert.equal(surfaceOptions(preset, { atmosphere: false }).atmosphere, false);
   assert.equal(surfaceOptions('dots', { dotSpacing: 2.5 }).dotSpacing, 2.5);
